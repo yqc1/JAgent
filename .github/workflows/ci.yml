@@ -76,7 +76,8 @@ jobs:
       - name: Run the actual release JAR
         run: |
           java scripts/AssemblePlayground.java
-          java -jar dist/jagent-playground.jar --proof
+          java -jar dist/jagent-playground.jar --proof --json
+          java -cp dist/jagent-playground.jar examples/Quote.java
           npm --prefix sdk/vue run test:playground
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.repository == 'yqc1/JAgent' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

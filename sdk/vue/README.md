@@ -4,10 +4,10 @@
 
 ## 快速接入悬浮小机器人
 
-在已有 Vue 3.5 项目中安装本地包。Java 0.2.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
+在已有 Vue 3.5 项目中安装本地包。0.5.1 版本包含样式的 TypeScript 声明，无需额外配置 Vite 全局类型。Java 0.2.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
 
 ```sh
-npm install ./jagent-vue-0.5.0.tgz
+npm install ./jagent-vue-0.5.1.tgz
 ```
 
 在布局组件中放一个实例，路由变化时更新关联单据。以下示例使用体验包的 `finance` 角色。换成你的 Java 服务注册的角色即可。省略 `worker` 时可从服务端角色列表选择。
@@ -136,17 +136,17 @@ const bot = mountJAgentWidget({ worker: 'finance', title: '差旅助手' })
 
 ## 接入一张业务单据
 
-### 0.5.0 团队复核
+### 0.5.1 团队复核
 
 `JAgentTeamReview` 可单独挂载，也能放在 `JAgentWidget` 的 `#panel` 内。示例见 `example/TravelAssistant.vue`。使用已有的 `client`、`record`、`preset` 和 `goal`，通过 `v-model:board-id` 保留工作区编号。组件支持 `locale="zh"` 或 `locale="en"`，文字材料由宿主提供。使用 `@workspace` 传递当前工作区给完整任务板。
 
-服务端需要提供 `projections.review`，至少包含当前单据标识、证据版本、可选项目及凭证、已确认值和提交状态。`#evidence` 可展示宿主凭证，`#choices` 可扩展选择方式，`#result` 可替换验收结果。`fillDraft(record, review)` 应在宿主校验当前记录和原值后更新草稿，返回布尔值。发生冲突返回 false，界面保留已验收结果，不覆盖现有输入。
+服务端需要提供 `projections.review`，至少包含当前面板标识 `panelId`、单据标识 `recordId`、证据版本、可选项目及凭证、已确认值和提交状态。`#evidence` 可展示宿主凭证，`#choices` 可扩展选择方式，`#result` 可替换验收结果。`fillDraft(record, review)` 应在宿主校验当前记录和原值后更新草稿，返回布尔值。发生冲突返回 false，界面保留已验收结果，不覆盖现有输入。
 
 `allow-rework` 默认为 true，未接入局部重做策略的宿主请关闭。网关需允许 `GET /boards/{id}/tasks/{task}/impact` 和工作区命令 `rework`。通用协作使用 `JAgentBoard`。`useTeamReview` 为希望自己控制全部界面的宿主提供相同的状态、订阅和命令。
 
 ### 自定义单据
 
-本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.5.0.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.5.0.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
+本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.5.1.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.5.1.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
 
 ```vue
 <script setup lang="ts">

@@ -110,7 +110,11 @@ for (const source of ['files', 'skills']) {
 copyFileSync(jar, join(resources, 'jagent.jar'))
 copyFileSync(join(project, 'LICENSE'), join(image, 'LICENSE-JAgent.txt'))
 copyFileSync(join(project, 'SECURITY.md'), join(image, 'SECURITY.md'))
-copyFileSync(join(desktop, 'README.md'), join(image, 'README.md'))
+const portableReadme = readFileSync(join(desktop, 'README.md'), 'utf8').replaceAll(
+  '](../docs/',
+  '](https://github.com/yqc1/JAgent/blob/v' + pkg.version + '/docs/',
+)
+writeFileSync(join(image, 'README.md'), portableReadme)
 notices()
 
 console.log('Creating the Java runtime…')

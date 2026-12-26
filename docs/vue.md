@@ -5,7 +5,7 @@
 Install the release artifact into a Vue 3.5 application.
 
 ```sh
-npm install https://github.com/yqc1/JAgent/releases/download/v0.5.0/jagent-vue-0.5.0.tgz
+npm install https://github.com/yqc1/JAgent/releases/download/v0.5.1/jagent-vue-0.5.1.tgz
 ```
 
 ## Floating assistant
@@ -50,6 +50,6 @@ const boardId = ref<string>()
 </template>
 ```
 
-The component previews a plan, shows each handoff, presents source choices, checks rework impact, and requests a decision on one specific artifact. The locale controls the review UI. Role names, questions and evidence are supplied by your backend. The sample server returns those in Chinese. Pass a `fillDraft` callback for an explicit host update, and set `allowRework` to false if the host does not support a branch rerun.
+The component previews a plan, shows each handoff, presents source choices, checks rework impact, and requests a decision on one specific artifact. The review projection includes `panelId` and `recordId`, which must match the selected business record. The locale controls the review UI. Role names, questions and evidence are supplied by your backend. The sample server returns those in Chinese. Pass a `fillDraft` callback for an explicit host update, and set `allowRework` to false if the host does not support a branch rerun.
 
 When changing accounts, use a new client, component key and board ID. Only associate a board with the same panel and record. The reference identifies a record, it does not authorize access. Recheck scope for lists, streams, approvals and attachments. See [the API](api.md) and [security boundaries](../SECURITY.md).

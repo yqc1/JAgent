@@ -11,7 +11,14 @@
 
 A trip request charges a hotel stay to one project. The event notice names another. Two workers check the documents in parallel. A third compares their evidence and asks you once. Send back just the expense check and JAgent keeps the itinerary result, reruns the affected branch, and asks for approval on the new delivery.
 
-[![Interactive team review with two conflicting project codes and an owner decision](docs/images/team-replay.png)](https://yqc1.github.io/JAgent/?lang=en)
+<a href="https://yqc1.github.io/JAgent/?lang=en">
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" srcset="https://github.com/yqc1/JAgent/releases/download/v0.5.0/JAgent-tour.gif">
+    <img src="docs/images/team-replay.png" width="960" alt="Interactive team review. Resolve conflicting project codes, recheck expenses and keep the original itinerary.">
+  </picture>
+</a>
+
+[Watch the 14-second demo](https://github.com/yqc1/JAgent/releases/download/v0.5.0/JAgent-tour.webm) · [Static view](docs/images/team-replay.png) · [Inspect the rerun plan](docs/images/review-impact.png)
 
 The browser tour replays eight runs recorded by [a Java program](jagent-examples/src/main/java/dev/jagent/examples/ReviewTour.java). The downloadable app runs the same workflow locally with Java workers and synthetic data. Neither needs a model account.
 
@@ -28,9 +35,11 @@ The proof executes three roles, reopens the expense check, and verifies the new 
 ```text
 T-01 + T-02 -> T-03
 Recomputed [T-02, T-03]
-Retained   [T-01 …]
-Role executions: 5 | remote models: 0 | business submissions: 0
+Retained   [T-01]
+Role executions: 5 | model calls: 0 | business submissions: 0
 ```
+
+Use `--proof --json` for a machine-readable check. It exits with an error if the workflow violates its invariants.
 
 Omit `--proof` to start a loopback web app. Open the printed URL, select **BX-1043**, click the blue droplet and choose **组队复核** (team review). The business app and desktop currently use Chinese labels. The [browser replay](https://yqc1.github.io/JAgent/?lang=en) is available in English and Chinese.
 
@@ -39,6 +48,7 @@ Omit `--proof` to start a loopback web app. Open the printed URL, select **BX-10
 | Need | Starting point |
 | --- | --- |
 | Embed a review team in a Java service | [Branch rework](docs/rework.md) · [Domain adapter](jagent-examples/src/main/java/dev/jagent/examples/EvidenceReview.java) · [Regression test](jagent-examples/src/test/java/dev/jagent/examples/EvidenceReviewTest.java) |
+| Connect Spring Boot | [Starter setup](docs/spring.md) · [Integration test](jagent-spring-boot-starter/src/test/java/dev/jagent/spring/SpringTest.java) |
 | Give a model tools and enforce limits | [Java guide](docs/en.md) · [Runtime](jagent-core/src/main/java/dev/jagent/core/Agent.java) · [Model configuration](docs/configuration.md) |
 | Add a floating assistant to a Vue 3.5 app | [Quick start](docs/vue.md) · [Working component](sdk/vue/example/TravelAssistant.vue) · [Full contract](sdk/vue/README.md) |
 | Turn a Java method into a tool and a form | [Annotated purchase request](jagent-server/src/main/java/dev/jagent/server/PurchaseRequests.java) · [Spring Boot](jagent-spring-boot-starter) |
@@ -79,7 +89,7 @@ Register the service with `Catalog.builder().actions(service).build()`. Give ind
 ## Add the assistant to Vue
 
 ```sh
-npm install https://github.com/yqc1/JAgent/releases/download/v0.5.0/jagent-vue-0.5.0.tgz
+npm install https://github.com/yqc1/JAgent/releases/download/v0.5.1/jagent-vue-0.5.1.tgz
 ```
 
 ```vue
@@ -117,6 +127,6 @@ On Windows, use `.\mvnw.cmd` and `.\jagent.cmd`. Use `./mvnw install` to install
 
 ## Contributing
 
-A useful first contribution is a small business case with two conflicting inputs and an executable acceptance test. Please use synthetic data. [Contributing](CONTRIBUTING.md) · [Security and limitations](SECURITY.md) · [Report a reproducible issue](https://github.com/yqc1/JAgent/issues/new/choose).
+A useful first contribution is a small business case with two conflicting inputs and an executable acceptance test. Please use synthetic data. [Contributing](CONTRIBUTING.md) · [Community guidelines](CODE_OF_CONDUCT.md) · [Security and limitations](SECURITY.md) · [Report a reproducible issue](https://github.com/yqc1/JAgent/issues/new/choose).
 
 JAgent is an independent project under the [MIT license](LICENSE). Third-party notices are [listed here](third-party).

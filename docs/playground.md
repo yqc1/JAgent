@@ -7,7 +7,7 @@ java -jar jagent-playground.jar --proof
 java -jar jagent-playground.jar
 ```
 
-The first command runs a complete review and exits. The second prints a loopback URL. Use `--port 7080` for an explicit port. Open the URL on the same machine, then follow these steps.
+The first command runs a complete review, checks the retained file and run identifiers, verifies the new artifact versions, and exits. Add `--json` to print the measured counts and decisions as JSON. The second prints a loopback URL. Use `--port 7080` for an explicit port. Open the URL on the same machine, then follow these steps.
 
 | In the local UI | What changes |
 | --- | --- |

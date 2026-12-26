@@ -1,6 +1,6 @@
 {
   "name": "@jagent/vue",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Vue 3 floating assistant, embeddable workspace, chat, approvals, collaboration and business panels for JAgent",
   "repository": {
     "type": "git",
@@ -24,7 +24,8 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "style.css.d.ts"
   ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -38,7 +39,10 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./style.css": "./dist/style.css",
+    "./style.css": {
+      "types": "./style.css.d.ts",
+      "default": "./dist/style.css"
+    },
     "./global.js": "./dist/jagent-vue.global.js",
     "./package.json": "./package.json"
   },

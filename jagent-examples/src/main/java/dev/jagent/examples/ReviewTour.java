@@ -75,9 +75,43 @@ public final class ReviewTour {
             service.execute(BOARD, retry(impact));
             var rerun = waitFor(service, "review");
             var approved = accept(service, rerun);
+            int calls = backend.runs().stream().mapToInt(r -> r.usage().modelCalls()).sum();
+            long submitted = backend.panel("travel").items().stream().filter(i -> i.id().equals(EvidenceReview.CLAIM))
+                    .filter(i -> !"待处理".equals(i.status())).count();
             return Map.of("waiting", waiting, "report", decided, "impact", impact, "rerun", rerun,
-                    "approved", approved, "runs", backend.runs().size());
+                    "approved", approved, "runs", backend.runs().size(), "modelCalls", calls, "submissions", submitted);
         }
+    }
+
+    public record Proof(String claim, List<String> recomputed, List<String> retained, int executions,
+                        int modelCalls, long businessSubmissions, long questions, String status, String project) {}
+
+    /** Throws on a broken invariant so the exact same command can gate a smoke test in CI. */
+    public static Proof proof() throws Exception {
+        var trace = capture(0, "T-02");
+        var impact = (ReworkPlan) trace.get("impact");
+        var initial = ((BoardService.View) trace.get("report")).board();
+        var end = ((BoardService.View) trace.get("approved")).board();
+        var result = new Proof(EvidenceReview.CLAIM, impact.rerun().stream().map(ReworkPlan.Delivery::task).toList(),
+                impact.retained().stream().map(ReworkPlan.Delivery::task).toList(), (int)trace.get("runs"),
+                (int)trace.get("modelCalls"), (long)trace.get("submissions"),
+                end.messages.stream().filter(m -> m.kind().equals("question") && m.to().equals("me")).count(),
+                end.task("T-03").status, end.data.get("project"));
+        if (!result.recomputed().equals(List.of("T-02", "T-03")) || !result.retained().equals(List.of("T-01"))
+                || result.executions() != 5 || result.modelCalls() != 0 || result.businessSubmissions() != 0
+                || result.questions() != 1 || !result.status().equals("done") || !result.project().startsWith("P-204"))
+            throw new IllegalStateException("Review invariants changed: " + result);
+        for (String id : result.retained()) {
+            var before = initial.task(id);
+            var after = end.task(id);
+            if (!Objects.equals(before.output, after.output) || !Objects.equals(before.run, after.run))
+                throw new IllegalStateException("Retained output changed for " + id);
+        }
+        for (String id : result.recomputed()) {
+            if (Objects.equals(initial.task(id).run, end.task(id).run) || end.file(end.task(id).output).version()!=2)
+                throw new IllegalStateException("Missing replacement for " + id);
+        }
+        return result;
     }
 
     public static void main(String[] args) throws Exception {
@@ -90,14 +124,13 @@ public final class ReviewTour {
             System.out.println(Json.write(tours));
             return;
         }
-        var trace = capture(0, "T-02");
-        var impact = (ReworkPlan) trace.get("impact");
-        var finalBoard = ((BoardService.View) trace.get("approved")).board();
-        System.out.println("JAgent | Offline review | " + EvidenceReview.CLAIM);
-        System.out.println("T-01 + T-02 -> T-03 | conflicting evidence sent to the owner once");
-        System.out.println("Recomputed " + impact.rerun().stream().map(ReworkPlan.Delivery::task).toList());
-        System.out.println("Retained   " + impact.retained().stream().map(d -> d.task() + " " + d.file()).toList());
-        System.out.println("Role executions: " + trace.get("runs") + " | remote models: 0 | business submissions: 0");
-        System.out.println("Review " + finalBoard.task("T-03").status + " | " + finalBoard.data.get("project"));
+        var result = proof();
+        System.out.println("JAgent | Offline review | " + result.claim());
+        System.out.println("T-01 + T-02 -> T-03 | owner questions: " + result.questions());
+        System.out.println("Recomputed " + result.recomputed());
+        System.out.println("Retained   " + result.retained());
+        System.out.println("Role executions: " + result.executions() + " | model calls: " + result.modelCalls()
+                + " | business submissions: " + result.businessSubmissions());
+        System.out.println("Review " + result.status() + " | " + result.project());
     }
 }

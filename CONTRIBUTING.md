@@ -1,6 +1,6 @@
 # Contributing to JAgent
 
-Small, reproducible contributions are especially welcome. Describe the user-visible behavior, the synthetic input, and how to verify it. Public discussions and pull requests can be in English or Chinese.
+Read our [community guidelines](CODE_OF_CONDUCT.md). Small, reproducible contributions are especially welcome. Describe the user-visible behavior, the synthetic input, and how to verify it. Public discussions and pull requests can be in English or Chinese.
 
 - **Start with a failing test.** Use in-process Java workers or the local HTTP fixtures. No provider keys are required. Use latches and timeouts for concurrency tests.
 - **Keep the boundary explicit.** A workflow should declare its tools, skill versions, dependencies and whether repeating it is safe. Treat changes to stored snapshots and API routes as compatibility work.

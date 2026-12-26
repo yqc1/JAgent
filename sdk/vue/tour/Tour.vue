@@ -5,6 +5,7 @@ import drop from '../src/water-drop.webp?inline'
 import { createReplay } from './replay'
 
 const repo = 'https://github.com/yqc1/JAgent'
+const film = repo + '/releases/download/v0.5.0/JAgent-tour.webm'
 const download = repo + '/releases/latest/download/jagent-playground.jar'
 const query = new URLSearchParams(location.search).get('lang')
 const zh = ref(query ? query === 'zh' : navigator.language.startsWith('zh'))
@@ -109,12 +110,12 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
         <div class="case" :aria-label="t('模拟报销单', 'Sample claim')">
           <div class="price">
             <div>
-              <small>{{ t('成都 · 季度培训', 'Chengdu · Workshop stay') }}</small
-              ><strong>¥1,260.00</strong>
+              <small>{{ t('成都 · 季度培训', 'Chengdu · Workshop stay') }}</small><strong>¥1,260.00</strong>
             </div>
             <div>
-              <small>{{ t('草稿归属', 'Draft project') }}</small
-              ><b>{{ applied || t('未选择', 'Unassigned') }}</b>
+              <small>{{ t('草稿归属', 'Draft project') }}</small><b>{{
+                applied || t('未选择', 'Unassigned')
+              }}</b>
             </div>
           </div>
           <div class="versions" v-if="roles.length">
@@ -185,14 +186,16 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
         >{{ t('下载 JAR', 'Download JAR') }}</a
       >
       <div class="command">
-        <code id="proof">{{ command }}</code
-        ><button type="button" @click="copy">{{ copied ? t('已复制', 'Copied') : t('复制', 'Copy') }}</button>
+        <code id="proof">{{ command }}</code><button type="button" @click="copy">
+          {{ copied ? t('已复制', 'Copied') : t('复制', 'Copy') }}
+        </button>
       </div>
     </section>
     <footer class="tour-foot">
       <span>JAgent · MIT</span
       ><a :href="repo + '/blob/main/jagent-examples/src/main/java/dev/jagent/examples/ReviewTour.java'"
         >{{ t('查看记录生成代码', 'Recording source') }} ↗</a
+      ><a :href="film">{{ t('下载 14 秒演示', '14s demo · WebM') }}</a
       ><a href="./vue-license.txt">{{ t('第三方许可', 'Notices') }}</a>
     </footer>
   </div>

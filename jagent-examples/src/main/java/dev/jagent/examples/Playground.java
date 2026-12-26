@@ -153,12 +153,16 @@ public final class Playground implements AutoCloseable {
 
     public static void main(String[] args) throws Exception {
         System.setOut(new PrintStream(System.out, true, java.nio.charset.StandardCharsets.UTF_8));
+        if (Arrays.equals(args, new String[]{"--proof", "--json"})) {
+            System.out.println(dev.jagent.core.Json.write(ReviewTour.proof()));
+            return;
+        }
         if (args.length == 1 && args[0].equals("--proof")) {
             ReviewTour.main(new String[0]);
             return;
         }
         if (args.length == 1 && args[0].equals("--help")) {
-            System.out.println("java -jar jagent-playground.jar [--port PORT | --proof]");
+            System.out.println("java -jar jagent-playground.jar [--port PORT | --proof [--json]]");
             return;
         }
         boolean managed = args.length == 1 && args[0].equals("--managed");

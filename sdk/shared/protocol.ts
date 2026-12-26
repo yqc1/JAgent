@@ -174,6 +174,7 @@ export interface ReviewEvidence {
   excerpt: string
 }
 export interface ReviewProjection {
+  panelId: string
   recordId: string
   revision: string
   sources: ReviewEvidence[]

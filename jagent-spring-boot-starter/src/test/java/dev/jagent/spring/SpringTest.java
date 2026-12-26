@@ -26,6 +26,18 @@ class SpringTest {
         public String lookup(@dev.jagent.business.annotation.Field("编号") String code) { return "stock " + code; }
     }
 
+    @Test void aHostCanUseBusinessPanelsWithoutAModelOrDefaultAgent() {
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.register(App.class, Stock.class);
+            context.refresh();
+            assertTrue(context.getBeansOfType(Agent.class).isEmpty());
+            var catalog = context.getBean(dev.jagent.business.Catalog.class);
+            assertEquals("stock SO2", catalog.panel("lookup")
+                    .prepare("lookup", Map.of("code", "SO2"))
+                    .start(RunOptions.defaults()).await().requireText());
+        }
+    }
+
     @Test void businessMethodsInstallAsToolsAndPanels() {
         try (var context = new AnnotationConfigApplicationContext()) {
             context.register(App.class, Stock.class);

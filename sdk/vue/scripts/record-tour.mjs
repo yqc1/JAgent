@@ -82,3 +82,5 @@ mkdirSync(join(root, 'tour/public'), { recursive: true })
 copyFileSync(join(root, 'node_modules/vue/LICENSE'), join(root, 'tour/public/vue-license.txt'))
 copyFileSync(join(root, 'LICENSE'), join(root, 'tour/public/license.txt'))
 console.log('Verified 8 Java traces · 2 decisions × (direct acceptance + 3 rerun paths)')
+
+copyFileSync(join(repo, 'docs/images/team-replay.png'), join(root, 'tour/public/preview.png'))

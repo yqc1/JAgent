@@ -15,6 +15,10 @@ try {
   assert.ok(existsSync(join(packed, 'dist/index.js')))
   assert.ok(!existsSync(join(packed, 'node_modules/vue')))
   assert.ok(!existsSync(join(packed, 'src')))
+  assert.ok(existsSync(join(packed, 'style.css.d.ts')))
+  const compiler = JSON.parse(readFileSync(join(host, 'tsconfig.json'), 'utf8')).compilerOptions
+  assert.deepEqual(compiler.types, [])
+  assert.equal(compiler.noUncheckedSideEffectImports, true)
   assert.ok(!existsSync(join(host, 'node_modules/react')))
   for (const word of ['electron', 'DEEPSEEK_API_KEY', 'JAGENT_TOKEN', 'node:fs']) {
     assert.ok(!readFileSync(join(packed, 'dist/index.js'), 'utf8').includes(word))
@@ -30,6 +34,11 @@ try {
   writeFileSync(
     join(host, 'example', 'mount-widget.ts'),
     mount[1] + '\nbot.update({badge:1})\nbot.unmount()\n',
+  )
+  // No vite/client or wildcard module declaration. Check the standalone public imports too.
+  writeFileSync(
+    join(host, 'example', 'StrictImport.ts'),
+    "import '@jagent/vue/style.css'\nexport { JAgentTeamReview, JAgentWidget, mountJAgentWidget } from '@jagent/vue'\n",
   )
   npm(host, 'run', 'build')
   console.log(

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 export const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const project = dirname(desktop)
-export const jar = join(project, 'jagent-server', 'target', 'jagent-server-0.5.0-all.jar')
+export const jar = join(project, 'jagent-server', 'target', 'jagent-server-0.5.1-all.jar')
 export const require = createRequire(import.meta.url)
 
 export function copyTree(source, target, skip = () => false) {

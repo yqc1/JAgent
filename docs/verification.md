@@ -15,7 +15,7 @@ npm --prefix sdk/vue run test:tour
 npm --prefix sdk/vue run verify
 npm --prefix sdk/vue run test:consumer
 java scripts/AssemblePlayground.java
-java -jar dist/jagent-playground.jar --proof
+java -jar dist/jagent-playground.jar --proof --json
 java -cp dist/jagent-playground.jar examples/Quote.java
 npm --prefix sdk/vue run test:playground
 npm --prefix desktop ci --ignore-scripts
@@ -35,7 +35,7 @@ To test the desktop windows, run `npm ci` with install scripts enabled inside `d
 | Both project choices, all rerun roots, unchanged artifact ID and rejected stale review | [EvidenceReviewTest](../jagent-examples/src/test/java/dev/jagent/examples/EvidenceReviewTest.java) |
 | Real UI, same-origin SSE and separate approval in a standalone JAR | [Playground check](../sdk/vue/tests/playground.mjs) |
 | Floating assistant, host extension slots, user decision, draft mutation, touch and keyboard input | [Widget check](../sdk/vue/tests/widget.mjs) |
-| Fresh Vue installation and packaged type declarations | [Consumer test](../sdk/vue/tests/consumer.mjs) |
+| Clean Vue installation, packaged declarations, strict CSS import without Vite globals | [Consumer test](../sdk/vue/tests/consumer.mjs) |
 | Bilingual playback in narrow and desktop windows | [Tour test](../sdk/vue/tests/tour.mjs) |
 
 ## 本机验收路径

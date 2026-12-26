@@ -8,6 +8,8 @@
 
 [![小岚交互回放](docs/images/team-replay-zh.png)](https://yqc1.github.io/JAgent/?lang=zh)
 
+[14 秒操作演示](https://github.com/yqc1/JAgent/releases/download/v0.5.0/JAgent-tour.webm) · [局部重做预览](docs/images/review-impact.png) · [Spring Boot 接入](docs/spring.md)
+
 ## 两种体验方式
 
 **先体验**　上方链接是由 8 条真实 Java 执行记录生成的浏览器回放。无需模型或注册。选择项目后，点「退回一项」，查看受影响的分支与保留的交付。
@@ -18,7 +20,7 @@
 java -jar jagent-playground.jar
 ```
 
-只看执行结果时加 `--proof`。初次执行 3 项，退回费用核对后只增加 2 次执行，行程交付的文件编号保持不变。选择项目、采纳意见和送审是三个独立动作。
+只看执行结果时加 `--proof`，持续集成可加 `--proof --json`。初次执行 3 项，退回费用核对后只增加 2 次执行，行程交付的文件编号保持不变。选择项目、采纳意见和送审是三个独立动作。
 
 [Java 协作实例](jagent-examples/src/main/java/dev/jagent/examples/ReviewTour.java) · [局部重做契约](docs/rework.md) · [水滴协作设计](design/reviews/water-team-collaboration.md) · [验收与边界](docs/verification.md)
 
@@ -70,7 +72,7 @@ chmod +x mvnw jagent
 
 启动脚本首次执行时可自动构建缺失的后端 JAR。源码有修改时请重新构建。只需要后端可以执行 `./mvnw -pl jagent-server -am verify`。
 
-离线演示使用确定性规则。需要完全基于 Java 的轻量客户端时，完整构建后也可通过 `java -jar jagent-desktop/target/jagent-desktop-0.5.0-all.jar` 启动 [Swing 版](docs/images/studio.png)。
+离线演示使用确定性规则。需要完全基于 Java 的轻量客户端时，完整构建后也可通过 `java -jar jagent-desktop/target/jagent-desktop-0.5.1-all.jar` 启动 [Swing 版](docs/images/studio.png)。
 
 ## 在已有 Vue 3 应用中使用
 
@@ -80,7 +82,7 @@ chmod +x mvnw jagent
 
 ![Vue 3 业务系统中的报销复核页](docs/images/vue-expense.png)
 
-运行 `npm pack` 生成本地包。在业务应用中执行 `npm install ./jagent-vue-0.5.0.tgz` 后调用组件。示例中 `/api/jagent` 由业务网关转发到 Java 服务 `/v1`，网关负责登录与数据权限。
+运行 `npm pack` 生成本地包。在业务应用中执行 `npm install ./jagent-vue-0.5.1.tgz` 后调用组件。示例中 `/api/jagent` 由业务网关转发到 Java 服务 `/v1`，网关负责登录与数据权限。
 
 ```vue
 <script setup lang="ts">
@@ -111,7 +113,7 @@ import '@jagent/vue/style.css'
 
 ## Java 接入
 
-在根目录执行 `./mvnw install`，当前版本以本地 Maven 仓库分发。基础依赖为 `dev.jagent:jagent-core:0.5.0`。需要内置模型和协作模块时再加入同版本的 `jagent-models` 与 `jagent-team`。
+在根目录执行 `./mvnw install`，当前版本以本地 Maven 仓库分发。基础依赖为 `dev.jagent:jagent-core:0.5.1`。需要内置模型和协作模块时再加入同版本的 `jagent-models` 与 `jagent-team`。
 
 ```java
 import dev.jagent.core.*;

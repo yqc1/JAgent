@@ -75,6 +75,7 @@ export function useTeamReview(props: Readonly<TeamReviewProps>, events: Events) 
     if (
       next.board.preset !== props.preset ||
       !projection ||
+      projection.panelId !== props.record.panelId ||
       projection.recordId !== props.record.recordId ||
       !Array.isArray(projection.sources) ||
       projection.sources.some((source) => source.recordId !== props.record.recordId)

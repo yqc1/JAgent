@@ -111,7 +111,7 @@ final class EvidenceReview {
             int i = AGENTS.indexOf(task.spec.agent());
             if (i >= 0 && i < 2 && task.is("done") && task.output != null) sources.add(SOURCES.get(i));
         }
-        return Map.of("review", Map.of("recordId", CLAIM, "revision", REVISION, "sources", sources,
+        return Map.of("review", Map.of("panelId", "travel", "recordId", CLAIM, "revision", REVISION, "sources", sources,
                 "project", selected(board), "submitted", submitted.getAsBoolean()));
     }
 
