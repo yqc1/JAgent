@@ -1,0 +1,311 @@
+.ja {
+  container: studio / inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--typeBase)/1.52 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: 0;
+  --shadow: 0 16px 50px #0003, 0 3px 10px #0001;
+  --halo: 0 0 0 3px color-mix(in srgb, var(--action) 19%, transparent);
+  --soft: color-mix(in srgb, var(--purple) 10%, transparent);
+  --transition: var(--normal) cubic-bezier(0.2, 0.75, 0.3, 1);
+}
+.ja[data-mode='light'] {
+  --shadow: 0 12px 30px #1c19470e, 0 3px 10px #1414330a;
+}
+.ja *,
+.ja *::after,
+.ja *::before {
+  box-sizing: border-box;
+}
+.ja :where(h1, h2, h3, h4, p, figure, ul, ol, pre, blockquote, dl, dt, dd) {
+  margin: 0;
+  padding: 0;
+}
+.ja :where(h1, h2, h3, h4, b, strong) {
+  font-weight: 600;
+  line-height: 1.45;
+}
+.ja h1 {
+  font-size: var(--typePage);
+  letter-spacing: -0.6px;
+}
+.ja h2 {
+  font-size: var(--typeTitle);
+  letter-spacing: -0.32px;
+}
+.ja h3 {
+  font-size: var(--typeSection);
+}
+.ja h4 {
+  font-size: var(--typeBody);
+}
+.ja svg {
+  display: block;
+  flex-shrink: 0;
+}
+.ja a {
+  text-decoration: none;
+  color: inherit;
+}
+.ja a:hover {
+  color: var(--purple);
+}
+.ja small {
+  font-size: var(--typeMeta);
+  color: var(--muted);
+  line-height: 1.55;
+}
+.ja :where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.ja :where(button, a, select, summary, label.tick) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ja button {
+  padding: 0;
+  margin: 0;
+  outline-offset: 2px;
+  text-align: left;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.42;
+  border: 0;
+  white-space: nowrap;
+  color: inherit;
+  background: transparent;
+  transition:
+    background var(--transition),
+    box-shadow var(--transition),
+    color var(--transition),
+    border-color var(--transition);
+}
+.ja button:disabled,
+.ja .disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.ja [hidden] {
+  display: none !important;
+}
+.ja :where(button, a, input, select, summary, textarea):focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.ja ::selection {
+  background: #8964d8;
+  color: #fff;
+}
+.ja .r,
+.ja .split,
+.ja .stack,
+.ja .center {
+  display: flex;
+  align-items: center;
+  gap: var(--gap2);
+  min-width: 0;
+}
+.ja .split {
+  justify-content: space-between;
+}
+.ja .center {
+  justify-content: center;
+}
+.ja .stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ja .wrap {
+  flex-wrap: wrap;
+}
+.ja .tight {
+  gap: 2px;
+}
+.ja .gap4 {
+  gap: 4px;
+}
+.ja .gap6 {
+  gap: 6px;
+}
+.ja .gap10 {
+  gap: 10px;
+}
+.ja .gap12 {
+  gap: 12px;
+}
+.ja .gap16 {
+  gap: 16px;
+}
+.ja .gap20 {
+  gap: 20px;
+}
+.ja .gap24 {
+  gap: 24px;
+}
+.ja .grow {
+  min-width: 0;
+  flex: 1;
+}
+.ja .end {
+  margin-left: auto;
+}
+.ja .fill {
+  width: 100%;
+}
+.ja .nowrap {
+  white-space: nowrap;
+}
+.ja .clip {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ja .break {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ja .sm {
+  font-size: var(--typeLabel);
+}
+.ja .micro {
+  font-size: var(--typeMicro);
+}
+.ja .meta {
+  font-size: var(--typeMeta);
+}
+.ja .mono,
+.ja code,
+.ja pre,
+.ja kbd {
+  font-family: var(--mono);
+}
+.ja .medium {
+  font-weight: 500;
+}
+.ja .muted {
+  color: var(--muted);
+}
+.ja .sub {
+  color: var(--sub);
+}
+.ja .mainink {
+  color: var(--text);
+}
+.ja .bodyink {
+  color: var(--body);
+}
+.ja .sp8 {
+  margin-top: 8px;
+}
+.ja .sp12 {
+  margin-top: 12px;
+}
+.ja .sp16 {
+  margin-top: 16px;
+}
+.ja .sp20 {
+  margin-top: 20px;
+}
+.ja .sp24 {
+  margin-top: 24px;
+}
+.ja .purple {
+  --tone: var(--purple);
+  color: var(--purple);
+}
+.ja .blue {
+  --tone: var(--blue);
+  color: var(--blue);
+}
+.ja .red {
+  --tone: var(--red);
+  color: var(--red);
+}
+.ja .pink {
+  --tone: var(--pink);
+  color: var(--pink);
+}
+.ja .green {
+  --tone: var(--green);
+  color: var(--green);
+}
+.ja .amber {
+  --tone: var(--amber);
+  color: var(--amber);
+}
+.ja .gray {
+  --tone: var(--muted);
+  color: var(--muted);
+}
+.ja .gold {
+  --tone: var(--gold);
+  color: var(--gold);
+}
+.ja .box-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.ja .box-scroll:hover,
+.ja .box-scroll:focus-within {
+  scrollbar-color: var(--strong) transparent;
+}
+.ja .divider {
+  height: 1px;
+  flex: none;
+  background: var(--line);
+}
+.ja .vr {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  flex-shrink: 0;
+}
+.ja .eyebrow {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.25px;
+}
+.ja kbd {
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--muted);
+  font-weight: 400;
+  box-shadow: inset 0 0 0 1px var(--strong);
+  padding: 0 5px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ja *,
+  .ja *:before,
+  .ja *:after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.ja[data-motion='off'] *,
+.ja[data-motion='off'] *:before,
+.ja[data-motion='off'] *:after {
+  animation: none !important;
+  transition: none !important;
+}

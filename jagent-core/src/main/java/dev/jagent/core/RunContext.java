@@ -1,0 +1,147 @@
+package dev.jagent.core;
+
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.CancellationException;
+
+import static dev.jagent.core.RunEvent.Type.*;
+
+/** Per-worker view of shared lifecycle, budgets and event log. Children start with private history. */
+public final class RunContext {
+    private final RunHandle run;
+    private final String path;
+    private final int depth;
+    private final List<Message> history;
+    private List<Message> turn;
+
+    RunContext(RunHandle run, String path, int depth, List<Message> history) {
+        this.run = run;
+        this.path = path;
+        this.depth = depth;
+        this.history = history;
+    }
+
+    public String runId() { return run.id(); }
+    public String path() { return path; }
+    public Duration remaining() { return run.remaining(); }
+    public List<Message> history() { return history; }
+    public Limits limits() { return run.options.limits(); }
+
+    public void check() {
+        if (remaining().isZero()) run.stop(RunResult.Status.TIMED_OUT, "Run deadline exceeded");
+        if (run.stopped() || Thread.currentThread().isInterrupted()) throw new CancellationException("Run stopped");
+    }
+
+    public String child(String name, Worker worker, String task) throws Exception {
+        check();
+        if (depth >= limits().depth()) run.limit("Delegation depth exceeded");
+        return new RunContext(run, path + "/" + Names.check(name), depth + 1, List.of()).invoke(worker, task);
+    }
+
+    public void skipped(String name, String reason) {
+        run.events.publish(path + "/" + Names.check(name), NODE_SKIPPED, Map.of("reason", reason));
+    }
+
+    String invoke(Worker worker, String task) throws Exception {
+        check();
+        emit(WORKER_STARTED, Map.of("name", worker.name()));
+        try {
+            String text = Objects.requireNonNull(worker.execute(task, this), "Worker returned null");
+            check();
+            run.outputs.add(new RunResult.Output(path, text));
+            emit(WORKER_FINISHED, Map.of("characters", text.length()));
+            return text;
+        } catch (Exception e) {
+            emit(WORKER_FAILED, Map.of("error", RunHandle.errorMessage(e)));
+            throw e;
+        }
+    }
+
+    void emit(RunEvent.Type type, Map<String, Object> data) {
+        run.events.publish(path, type, data);
+    }
+
+    Model.Reply complete(Model model, Model.Request request) throws Exception {
+        check();
+        run.models.acquire();
+        try {
+            check();
+            run.reserve(true);
+            emit(MODEL_STARTED, Map.of("messages", request.messages().size()));
+            var streamed = new java.util.concurrent.atomic.AtomicBoolean();
+            Model.Reply reply = model.complete(request, delta -> {
+                check();
+                if (!delta.isEmpty()) {
+                    streamed.set(true);
+                    emit(TEXT_DELTA, Map.of("text", delta));
+                }
+            });
+            check();
+            run.account(reply);
+            if (!streamed.get() && !reply.message().text().isEmpty()) {
+                emit(TEXT_DELTA, Map.of("text", reply.message().text()));
+            }
+            emit(MODEL_FINISHED, Map.of("inputTokens", reply.inputTokens(), "outputTokens", reply.outputTokens()));
+            return reply;
+        } finally {
+            run.models.release();
+        }
+    }
+
+    /** Invoke a declared business operation with the same controls as model-generated tool calls. */
+    public String call(Tool tool, com.fasterxml.jackson.databind.JsonNode arguments) throws Exception {
+        var call = new Message.Call(UUID.randomUUID().toString(), tool.spec().name(), Json.write(arguments));
+        return invokeTool(call, tool, true);
+    }
+
+    String tool(Message.Call call, Tool tool) throws Exception {
+        return invokeTool(call, tool, false);
+    }
+
+    private String invokeTool(Message.Call call, Tool tool, boolean strict) throws Exception {
+        check();
+        run.reserve(false);
+        emit(TOOL_REQUESTED, Map.of("id", call.id(), "tool", call.name()));
+        String value;
+        String status = "ok";
+        try {
+            if (tool == null) throw new IllegalArgumentException("No such tool");
+            var args = Json.parse(call.arguments());
+            if (!args.isObject()) throw new IllegalArgumentException("Arguments must be an object");
+            var spec = tool.spec();
+            Arguments.validate(spec.schema(), args);
+            var decision = Objects.requireNonNull(run.options.policy().decide(path, spec, args.deepCopy()));
+            var prepared = decision == Policy.Decision.DENY ? null : tool.prepare(args.deepCopy());
+            check();
+            boolean allowed = prepared != null && (decision == Policy.Decision.ALLOW && !prepared.requireApproval()
+                    || run.ask(path, spec, Json.write(args), prepared.preview()));
+            check();
+            if (allowed) {
+                value = Objects.requireNonNull(prepared.handler().invoke(args, this), "Tool returned null");
+            } else {
+                status = "denied";
+                value = "Tool denied by policy or user";
+            }
+        } catch (InterruptedException | CancellationException e) {
+            throw e;
+        } catch (Exception e) {
+            check();
+            status = "error";
+            value = "Tool failed: " + RunHandle.errorMessage(e);
+        }
+        check();
+        int max = limits().toolResultChars();
+        if (value.length() > max) value = value.substring(0, max - 16) + "\n...[truncated]";
+        emit(TOOL_FINISHED, Map.of("id", call.id(), "tool", call.name(), "status", status, "characters", value.length()));
+        if (strict && !"ok".equals(status)) throw new IllegalStateException(value);
+        return value;
+    }
+
+    void remember(List<Message> messages) {
+        turn = messages.stream().map(Message::forHistory).toList();
+    }
+
+    List<Message> turn(String task, String answer) {
+        return turn == null ? List.of(Message.user(task), Message.assistant(answer)) : turn;
+    }
+}

@@ -1,0 +1,21 @@
+name: Workflow idea / 协作场景
+description: Propose an agent, a host integration or a missing step.
+title: "[Workflow] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: User task / 用户要完成的任务
+      description: Describe one concrete workflow using synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: authority
+    attributes:
+      label: Which steps need human confirmation? / 哪些步骤需要人做决定？
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: What would a passing test show? / 如何验证？

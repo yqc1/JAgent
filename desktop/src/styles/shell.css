@@ -1,0 +1,270 @@
+.ja .shell {
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+.ja .workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.ja .stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.ja .rail {
+  width: var(--navWidth);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--rail);
+  border-right: 1px solid var(--line);
+  z-index: 6;
+}
+.ja .railtop {
+  padding: 0 15px 0 19px;
+  height: var(--headHeight);
+  flex-shrink: 0;
+}
+.ja .wordmark {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  color: var(--text);
+  font:
+    620 17px/1 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.65px;
+}
+.ja .brand {
+  width: 23px;
+  height: 24px;
+  color: var(--action);
+}
+.ja .navblock,
+.ja .navtree {
+  padding: 5px 12px;
+}
+.ja .navtree {
+  flex: 1;
+}
+.ja .side-entry {
+  display: flex;
+  padding: 0 10px;
+  width: 100%;
+  gap: 10px;
+  height: 36px;
+  margin-bottom: 1px;
+  justify-content: flex-start;
+  font-size: 13.5px;
+  font-weight: 450;
+  border-radius: 8px;
+  color: var(--body);
+}
+.ja .side-entry:hover,
+.ja .person:hover,
+.ja .crumb:hover {
+  background: var(--field);
+  color: var(--text);
+}
+.ja .side-entry.current {
+  background: var(--selected);
+  color: var(--text);
+  font-weight: 500;
+}
+.ja .keytail {
+  font-size: 11px;
+  color: var(--sub);
+  font-weight: 400;
+  flex-shrink: 0;
+}
+.ja .menuhead {
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  color: var(--sub);
+  font-weight: 500;
+  margin: 14px 4px 5px 10px;
+}
+.ja .menuhead .ib {
+  color: var(--sub);
+}
+.ja .side-entry.groupTitle {
+  font-weight: 500;
+  color: var(--body);
+  margin-top: 4px;
+  height: 34px;
+}
+.ja .side-entry.groupTitle svg {
+  color: var(--muted);
+}
+.ja .space-tree {
+  margin-bottom: 10px;
+}
+.ja .thread {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  padding: 0 9px 0 32px;
+  height: 32px;
+  gap: 4px;
+  position: relative;
+}
+.ja .thread .dot {
+  position: absolute;
+  left: 15px;
+}
+.ja .rosterhead {
+  margin-top: 21px;
+}
+.ja .side-entry.member {
+  font-size: 13px;
+  color: var(--text);
+  height: 34px;
+  gap: 9px;
+}
+.ja .side-entry.member b {
+  max-width: 48%;
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.ja .side-entry.member span.clip {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.ja .railbase {
+  margin: 0 13px;
+  padding: 13px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.ja .person {
+  color: var(--text);
+  font-weight: 500;
+  font-size: 13px;
+  gap: 10px;
+  border-radius: 8px;
+  padding: 3px 6px;
+}
+.ja .railmini {
+  display: none;
+}
+.ja .mast {
+  display: flex;
+  align-items: center;
+  padding: 0 18px 0 20px;
+  gap: 15px;
+  min-height: var(--headHeight);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.ja .mast-left,
+.ja .mast-end {
+  flex: 1;
+  min-width: 0;
+}
+.ja .mast-end {
+  justify-content: flex-end;
+  gap: 14px;
+}
+.ja .crumb {
+  padding: 5px 4px;
+  color: var(--muted);
+  gap: 9px;
+  font-size: 12.5px;
+  border-radius: 7px;
+  flex: none;
+}
+.ja .mast-left b {
+  font-size: 14px;
+  font-weight: 550;
+}
+.ja .show-team {
+  border-radius: 20px;
+}
+.ja .assign-btn {
+  border-radius: 10px;
+  min-height: 34px;
+}
+.ja .mast-mid .segments {
+  background: var(--surface);
+}
+.ja .mast-mid .segments button {
+  padding: 0 15px;
+}
+.ja .rosterPane {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ja .memberRow {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  gap: 12px;
+  border-radius: 10px;
+}
+.ja .memberRow:hover {
+  background: var(--field);
+}
+.ja .memberRow > svg {
+  color: var(--muted);
+}
+.ja .veil {
+  display: none;
+}
+.ja .splitstage {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.ja .team-session {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  position: relative;
+}
+.ja .inspector {
+  width: clamp(322px, 24.2cqw, 396px);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  min-height: 0;
+  position: relative;
+  z-index: 3;
+}
+.ja .panel-header {
+  padding: 0 19px 0 23px;
+  min-height: 53px;
+  font-size: 14px;
+}
+.ja .panel-header > b {
+  font-weight: 550;
+}
+.ja .infoBody {
+  padding: 0 22px 20px;
+  flex: 1;
+}
+.ja .infofoot {
+  border-top: 1px solid var(--line);
+  padding: 16px 21px;
+}
+.ja .infotabs {
+  padding: 0 23px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.ja .infofoot .btn {
+  flex: 1;
+}

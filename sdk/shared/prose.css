@@ -1,0 +1,86 @@
+.jagent-prose {
+  font: inherit;
+  color: inherit;
+  user-select: text;
+  line-height: 1.78;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.jagent-prose :is(p, h3, h4, ol, ul, pre, blockquote, table) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+.jagent-prose > * + * {
+  margin-top: 0.7em;
+}
+.jagent-prose :is(p, li, blockquote) {
+  white-space: pre-wrap;
+}
+.jagent-prose :is(h3, h4, strong) {
+  font-weight: 650;
+}
+.jagent-prose h3 {
+  font-size: 1.16em;
+}
+.jagent-prose ul {
+  list-style: disc outside;
+  padding-left: 1.45em;
+}
+.jagent-prose ol {
+  list-style: decimal outside;
+  padding-left: 1.6em;
+}
+.jagent-prose li::marker {
+  color: var(--jagent-accent, var(--purple, currentColor));
+}
+.jagent-prose blockquote {
+  border-inline-start: 3px solid currentColor;
+  padding-left: 12px;
+  opacity: 0.82;
+}
+.jagent-prose code {
+  font:
+    0.91em/1.65 ui-monospace,
+    'Cascadia Code',
+    Consolas,
+    monospace;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  padding: 0.12em 0.36em;
+  border-radius: 5px;
+}
+.jagent-prose pre,
+.jagent-prose > div {
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+}
+.jagent-prose pre {
+  padding: 12px 15px;
+  white-space: pre;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.jagent-prose pre code {
+  background: transparent;
+  padding: 0;
+}
+.jagent-prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.93em;
+  text-align: left;
+}
+.jagent-prose :is(td, th) {
+  padding: 7px 13px;
+  text-align: start;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+.jagent-prose th {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font-weight: 600;
+}
+.jagent-prose tbody tr:last-child td {
+  border: 0;
+}

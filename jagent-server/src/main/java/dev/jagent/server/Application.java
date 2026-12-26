@@ -1,0 +1,63 @@
+package dev.jagent.server;
+
+import dev.jagent.core.*;
+import dev.jagent.business.*;
+import dev.jagent.mcp.McpClient;
+
+import java.nio.file.Path;
+import java.util.*;
+
+/** Owns the processes created by one manifest and releases them on startup failure or shutdown. */
+public final class Application implements AutoCloseable {
+    private final List<McpClient> clients = new ArrayList<>();
+    private Backend backend;
+
+    private Application() {}
+
+    public static Application offline(SessionStore store) {
+        var app = new Application();
+        var support = new AfterSales();
+        var catalog = Catalog.builder().workers(Demo.workers()).install(support).install(new Inventory())
+                .actions(new PurchaseRequests()).build();
+        app.backend = new Backend(catalog, store, RunOptions.defaults().withPolicy(Policy.confirmChanges()))
+                .profile(new Backend.Profile("demo", "北辰零售", List.of()))
+                .library(new RetailLibrary(support));
+        return app;
+    }
+
+    public static Application open(Path config) throws Exception {
+        return config == null ? open(AppConfig.environment(), Path.of("").toRealPath())
+                : open(AppConfig.load(config), config.toRealPath().getParent());
+    }
+
+    public static Application open(AppConfig config, Path base, AgentModule... modules) throws Exception {
+        var app = new Application();
+        try {
+            var options = config.options();
+            var available = new LinkedHashMap<String, Model>();
+            var workers = config.assemble(base, app.clients::add, available);
+            var builder = Catalog.builder().workers(workers);
+            config.installPanels(builder, workers);
+            for (var module : modules) builder.install(module);
+            var catalog = builder.build();
+            var bindings = new TreeMap<>(config.models()).entrySet().stream()
+                    .map(entry -> new Backend.ModelInfo(entry.getKey(),
+                            Objects.requireNonNullElse(entry.getValue().provider(), "openai"), entry.getValue().model()))
+                    .toList();
+            app.backend = new Backend(catalog, config.sessions(base), options)
+                    .profile(new Backend.Profile("configured", "", bindings))
+                    .library(new ConfiguredLibrary(catalog.workers(), config, available));
+            return app;
+        } catch (Exception e) {
+            app.close();
+            throw e;
+        }
+    }
+
+    public Backend backend() { return backend; }
+
+    @Override public void close() {
+        if (backend != null) backend.close();
+        clients.forEach(McpClient::close);
+    }
+}

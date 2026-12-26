@@ -1,0 +1,32 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { Bridge, Invoke, Notice } from '../shared/contracts'
+
+let counter = 0
+const listeners = new Map<number, (notice: Notice) => void>()
+ipcRenderer.on('jagent:notice', (_, key: number, notice: Notice) => listeners.get(key)?.(notice))
+
+const api: Bridge = {
+  pickLocal: (kind) => ipcRenderer.invoke('local:choose', kind),
+  openLocal: (request) => ipcRenderer.invoke('local:open', request),
+  showLocal: () => ipcRenderer.invoke('local:reveal'),
+  clearLocal: () => ipcRenderer.send('local:clear'),
+  modelBook: () => ipcRenderer.invoke('models:read'),
+  testModel: (item) => ipcRenderer.invoke('models:test', item),
+  listModels: (item) => ipcRenderer.invoke('models:list', item),
+  pickModelFile: (kind) => ipcRenderer.invoke('models:file', kind),
+  applyModels: (book) => ipcRenderer.invoke('models:apply', book),
+  call: ((method: string, payload?: unknown) => ipcRenderer.invoke('jagent:call', method, payload)) as Invoke,
+  appearance: (mode) => ipcRenderer.send('jagent:appearance', mode),
+  connect: (kind) => ipcRenderer.invoke('jagent:connect', kind),
+  watch(topic, id, cursor, listener) {
+    const key = ++counter
+    listeners.set(key, listener)
+    ipcRenderer.send('jagent:watch', key, topic, id, cursor)
+    return () => {
+      listeners.delete(key)
+      ipcRenderer.send('jagent:unwatch', key)
+    }
+  },
+}
+
+contextBridge.exposeInMainWorld('jagent', Object.freeze(api))

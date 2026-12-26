@@ -1,0 +1,533 @@
+.ja .overlayPane,
+.ja .railVeil {
+  position: absolute;
+  inset: 0;
+  background: #04040b70;
+  z-index: 2;
+}
+.ja .railVeil {
+  z-index: 5;
+}
+.ja .inspector {
+  box-shadow: 0 0 0 transparent;
+}
+@container studio (width<1370px) {
+  .ja .rail {
+    width: 208px;
+  }
+  .ja .mast-end {
+    gap: 10px;
+  }
+  .ja .mast-mid .segments button {
+    padding: 0 11px;
+  }
+  .ja .mast {
+    gap: 12px;
+    padding-inline: 15px;
+  }
+  .ja .mast-left {
+    gap: 6px;
+  }
+  .ja .mast-left b {
+    font-size: 13px;
+  }
+  .ja .navblock,
+  .ja .navtree {
+    padding-inline: 8px;
+  }
+  .ja .infoBody {
+    padding-inline: 18px;
+  }
+  .ja .infotabs,
+  .ja .taskBanner,
+  .ja .panel-header,
+  .ja .infofoot {
+    padding-inline: 18px;
+  }
+  .ja .decision-card {
+    padding: 13px;
+  }
+  .ja .taskBanner {
+    padding-block: 3px 9px;
+  }
+  .ja .groupCap {
+    margin-top: 17px;
+  }
+  .ja .goalBlock .groupCap,
+  .ja .infoBody > .groupCap:first-child {
+    margin-top: 0;
+  }
+}
+@container studio (width<1230px) {
+  .ja .show-team {
+    display: none;
+  }
+  .ja .mast-mid .segments button {
+    padding: 0 10px;
+  }
+  .ja .mast-end {
+    flex: 0 0 auto;
+  }
+  .ja .crumb {
+    gap: 5px;
+  }
+  .ja .mast-left {
+    flex: 1;
+  }
+  .ja .mast {
+    gap: 16px;
+  }
+  .ja .context-side {
+    display: none;
+  }
+}
+@container studio (width<1140px) {
+  .ja .inspector {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 346px;
+    max-width: 100%;
+    box-shadow: var(--shadow);
+  }
+  .ja .context-side {
+    display: none;
+  }
+  .ja .stage {
+    isolation: isolate;
+  }
+  .ja .gallery {
+    padding: 20px;
+  }
+  .ja .show-team {
+    display: none;
+  }
+  .ja .mast-mid .segments button {
+    padding: 0 9px;
+  }
+  .ja .mast-left .crumb .space-name {
+    display: none;
+  }
+  .ja .mast-left .crumb {
+    gap: 3px;
+  }
+  .ja .mast {
+    gap: 10px;
+  }
+  .ja .channels {
+    width: 205px;
+    padding-inline: 12px;
+  }
+}
+@container studio (width<960px) {
+  .ja .rail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 224px;
+    z-index: 6;
+    box-shadow: var(--shadow);
+  }
+  .ja .mast-left > .crumb {
+    display: none;
+  }
+  .ja .entry-limit {
+    width: min(720px, calc(100% - 40px));
+  }
+}
+@container studio (width<780px) {
+  .ja .channels {
+    display: none;
+  }
+  .ja .mast-mid .segments svg {
+    display: none;
+  }
+  .ja .mast .assign-btn {
+    padding-inline: 10px;
+  }
+  .ja .mast {
+    padding-inline: 12px;
+    gap: 8px;
+    min-height: 56px;
+  }
+  .ja .chat-reader {
+    padding: 16px 20px;
+  }
+  .ja .chat-dock {
+    padding: 10px 18px 15px;
+  }
+  .ja .examples {
+    grid-template-columns: 1fr;
+  }
+  .ja .example-card {
+    padding: 12px 14px;
+  }
+  .ja .example-card .stack {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+}
+@container studio (width<640px) {
+  .ja .railmini {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 46px;
+    padding: 0 11px;
+  }
+  .ja .mast-left .ib:first-child {
+    display: none;
+  }
+  .ja .mast {
+    flex-wrap: wrap;
+    padding: 0 12px 8px;
+    min-height: 43px;
+  }
+  .ja .mast-left {
+    max-width: calc(100% - 172px);
+  }
+  .ja .mast-left b {
+    font-size: 13px;
+  }
+  .ja .mast-mid:has(.segments) {
+    order: 3;
+    width: 100%;
+  }
+  .ja .mast-mid .segments {
+    width: 100%;
+  }
+  .ja .mast-mid button {
+    flex: 1;
+  }
+  .ja .mast-end {
+    margin-left: auto;
+  }
+  .ja .mast-mid .segments svg {
+    display: block;
+  }
+  .ja .mast .assign-btn {
+    font-size: 12px;
+    min-height: 30px;
+  }
+  .ja .inspector {
+    width: min(360px, 100%);
+  }
+  .ja .step-list {
+    grid-template-columns: 1fr;
+  }
+  .ja .user-bubble {
+    max-width: 95%;
+  }
+  .ja .chat-reader {
+    padding: 12px;
+  }
+  .ja .chat-dock {
+    padding: 10px 12px 13px;
+  }
+  .ja .prompt-box {
+    padding: 10px;
+  }
+  .ja .prompt-box .vr,
+  .ja .prompt-box .ghost,
+  .ja .enter-hint {
+    display: none;
+  }
+  .ja .prompt-box .file-chip {
+    max-width: 98px;
+  }
+  .ja .ledger {
+    padding-inline: 11px;
+  }
+  .ja .ledger-row {
+    grid-template-columns: minmax(0, 1fr) 79px 16px;
+    padding: 11px 9px;
+    gap: 7px;
+  }
+  .ja .ledger-row .colDeps,
+  .ja .ledger-row .ledgerMsg {
+    display: none;
+  }
+  .ja .entry-limit {
+    padding: 14px 0 26px;
+    width: calc(100% - 32px);
+  }
+  .ja .hero-orbit .orbits {
+    width: 132px;
+  }
+  .ja .entry h1 {
+    font-size: 21px;
+  }
+  .ja .entry p {
+    font-size: 12px;
+  }
+  .ja .library-tab .tabs {
+    gap: 12px;
+  }
+}
+@media (max-height: 865px) {
+  .ja .panel-header {
+    min-height: 45px;
+  }
+  .ja .infotabs {
+    margin-bottom: 14px;
+  }
+  .ja .decision-card {
+    margin-top: 12px;
+    padding: 12px;
+  }
+  .ja .decision-card h3 {
+    margin-top: 5px;
+  }
+  .ja .decision-card p {
+    margin-top: 4px;
+  }
+  .ja .decision-cols {
+    margin-top: 10px;
+  }
+  .ja .decision-option {
+    padding: 8px 11px;
+    gap: 4px;
+  }
+  .ja .decision-option strong {
+    font-size: 18px;
+  }
+  .ja .groupCap {
+    margin: 16px 0 8px;
+  }
+  .ja .goalBlock .groupCap {
+    margin-top: 0;
+  }
+  .ja .infofoot {
+    padding-block: 11px;
+  }
+  .ja .feedRow {
+    min-height: 36px;
+  }
+  .ja .rail .thread {
+    height: 29px;
+  }
+  .ja .side-entry.member {
+    height: 31px;
+  }
+  .ja .menuhead {
+    margin-top: 10px;
+  }
+  .ja .space-tree {
+    margin-bottom: 6px;
+  }
+}
+@media (max-height: 760px) {
+  .ja .feed:not(.wideFeed) {
+    height: 212px;
+  }
+  .ja .comm-foot {
+    padding-block: 5px 11px;
+  }
+  .ja .map-head {
+    padding-top: 9px;
+  }
+  .ja .feed-top {
+    min-height: 40px;
+  }
+  .ja .feed-top .tabs button {
+    min-height: 39px;
+  }
+  .ja .mast,
+  .ja .railtop {
+    min-height: 51px;
+    height: 51px;
+  }
+  .ja .feed-content {
+    padding-top: 5px;
+  }
+  .ja .feedRow {
+    min-height: 34px;
+  }
+  .ja .taskBanner > .portrait {
+    width: 39px;
+    height: 39px;
+  }
+  .ja .taskBanner h2 {
+    font-size: 17px;
+  }
+  .ja .navblock .side-entry {
+    height: 32px;
+  }
+  .ja .navblock .side-entry,
+  .ja .side-entry.groupTitle {
+    height: 31px;
+  }
+  .ja .space-tree {
+    margin-bottom: 4px;
+  }
+  .ja .railbase {
+    padding-block: 8px;
+  }
+  .ja .rail .thread,
+  .ja .side-entry.member {
+    height: 27px;
+  }
+  .ja .rail .menuhead {
+    margin-top: 6px;
+  }
+}
+@container studio (width<640px) {
+  .ja .mast {
+    height: auto;
+    min-height: 42px;
+  }
+}
+@container map (height<430px) {
+  .ja .many .task-node {
+    padding-block: 7px;
+    gap: 5px;
+  }
+  .ja .many .node-foot {
+    padding-top: 6px;
+  }
+  .ja .many .task-node .portrait {
+    width: 30px;
+    height: 30px;
+  }
+}
+@container map (height<355px) {
+  .ja .many .node-foot {
+    padding: 0;
+    border: 0;
+  }
+  .ja .many .task-node {
+    padding-block: 6px;
+    gap: 4px;
+  }
+  .ja .many .node-head .n-name {
+    display: none;
+  }
+  .ja .many .task-node .portrait {
+    width: 26px;
+    height: 26px;
+  }
+  .ja .many .node-head b {
+    font-size: 13px;
+  }
+}
+@media (max-height: 625px) {
+  .ja .feed:not(.wideFeed) {
+    height: 193px;
+  }
+  .ja .mapSpace {
+    inset-block: 42px 35px;
+  }
+  .ja .legend,
+  .ja .progress-head > .ticks {
+    display: none;
+  }
+  .ja .map-base {
+    justify-content: flex-end;
+  }
+  .ja .map-base .zoomPad {
+    padding: 1px 3px;
+  }
+}
+@media (max-height: 545px) {
+  .ja .team-session {
+    overflow: auto;
+  }
+  .ja .graphArea {
+    min-height: 303px;
+  }
+  .ja .feed.wideFeed {
+    min-height: 100%;
+  }
+  .ja .railbase {
+    padding-block: 6px;
+  }
+}
+
+@container studio (width<960px) {
+  .ja .identity-live .stellar i:nth-child(3) {
+    width: 142%;
+  }
+}
+@container map (height<510px) {
+  .ja .many .map-head {
+    padding-top: 9px;
+    padding-bottom: 3px;
+  }
+  .ja .many .task-node {
+    padding-block: 9px;
+    gap: 8px;
+  }
+  .ja .many .node-foot {
+    padding-top: 7px;
+  }
+  .ja .many .mapSpace {
+    inset-block: 56px 48px;
+  }
+}
+@container map (height<418px) {
+  .ja .many .mapSpace {
+    inset-block: 54px 41px;
+  }
+  .ja .many .task-node {
+    padding-block: 7px;
+    gap: 5px;
+  }
+  .ja .many .node-foot {
+    padding-top: 4px;
+  }
+  .ja .many .map-head {
+    padding-top: 6px;
+  }
+}
+@container map (height<370px) {
+  .ja .many .mapSpace {
+    inset-block: 54px 40px;
+  }
+  .ja .many .node-foot {
+    padding: 0;
+    border: 0;
+  }
+  .ja .many .task-node {
+    padding-block: 6px;
+    gap: 4px;
+  }
+  .ja .many .node-head .n-name {
+    display: none;
+  }
+  .ja .many .task-node .portrait {
+    width: 26px;
+    height: 26px;
+  }
+  .ja .many .node-head b {
+    font-size: 13px;
+  }
+}
+.ja .chat-reader .chat-limit {
+  gap: 18px;
+}
+.ja .chat-reader .agent-chat {
+  gap: 13px;
+}
+.ja .chat-reader .decision-card {
+  padding-block: 13px;
+}
+.ja .chat-reader .decision-option {
+  padding-block: 8px;
+}
+.ja .chat-reader .decision-card p {
+  margin-top: 3px;
+}
+.ja .chat-reader .decision-card h3 {
+  margin-top: 5px;
+}
+.ja .chat-reader .decision-cols {
+  margin-top: 10px;
+}
+.ja .chat-reader .chat-step {
+  padding-block: 12px;
+}
+.ja .chat-reader .agent-chat > p {
+  font-size: 14px;
+}
+.ja .chat-reader {
+  padding-top: 19px;
+}

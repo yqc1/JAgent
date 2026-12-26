@@ -1,0 +1,26 @@
+name: Bug report / 问题反馈
+description: Share a small, reproducible failure. 请使用脱敏的最小示例。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: Do not post credentials, customer documents or private logs. Report security issues privately using SECURITY.md.
+  - type: input
+    id: env
+    attributes:
+      label: JAgent version, OS and Java or Node version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this? / 复现步骤
+      description: Include the command and synthetic input. Does the key-free playground reproduce the problem?
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected vs observed / 预期和实际结果
+    validations:
+      required: true

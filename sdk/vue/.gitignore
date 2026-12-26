@@ -1,0 +1,8 @@
+dist/
+demo-dist/
+test-results/
+*.tsbuildinfo
+*.tgz
+tour-dist/
+tour/recording.gen.json
+tour/public/

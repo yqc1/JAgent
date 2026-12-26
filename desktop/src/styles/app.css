@@ -1,0 +1,140 @@
+html,
+body,
+#root,
+#ja-v2 {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+html {
+  background: #101116;
+}
+.ja .mast,
+.ja .railtop,
+.ja .draggable {
+  app-region: drag;
+}
+.ja button,
+.ja input,
+.ja textarea,
+.ja select,
+.ja a,
+.ja .segments,
+.ja .scrim {
+  app-region: no-drag;
+}
+.ja[data-os='win32'] .mast,
+.ja[data-os='linux'] .mast {
+  padding-right: calc(100vw - env(titlebar-area-width, 100vw) + 13px);
+}
+.ja[data-os='darwin'] .railtop {
+  padding-left: 84px;
+}
+.ja[data-os='darwin'] .workspace:first-child .mast {
+  padding-left: 88px;
+}
+.ja .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ja .boot {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 20px;
+}
+.ja .boot .empty {
+  min-height: 0;
+  width: min(500px, 80vw);
+}
+.ja .side-scrim {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0;
+  backdrop-filter: none;
+}
+.ja .side-scrim.left {
+  justify-content: flex-start;
+}
+.ja .side-content {
+  height: 100%;
+  position: relative;
+  outline: none;
+}
+.ja .side-content .inspector,
+.ja .side-content .rail {
+  position: relative;
+  height: 100%;
+  max-width: 100vw;
+}
+.ja .side-content .inspector {
+  padding-top: 38px;
+}
+.ja .side-content .rail {
+  padding-top: 5px;
+}
+.ja .dialog {
+  outline: none;
+}
+.ja .jbody {
+  overflow: auto;
+}
+.ja .toaster {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 101;
+  max-width: min(620px, 80vw);
+  box-shadow: var(--shadow);
+  background: var(--surface);
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--strong);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.ja .toaster svg {
+  color: var(--green);
+}
+.ja .toaster.error svg {
+  color: var(--red);
+}
+.ja .hit:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.ja .muted-link {
+  font-size: 12px;
+  color: var(--purple);
+  cursor: pointer;
+}
+.ja .wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ja .stack > * {
+  min-width: 0;
+}
+.ja .gap16 {
+  gap: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ja *,
+  .ja *::before,
+  .ja *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

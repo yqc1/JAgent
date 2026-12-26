@@ -1,0 +1,45 @@
+import type { ApiMethods, Topic, Notice } from '../../sdk/shared/protocol'
+export type * from '../../sdk/shared/protocol'
+
+export interface Methods extends Omit<ApiMethods, 'act'> {
+  act: [ApiMethods['act'][0], ApiMethods['act'][1] | { field: string; error: string }]
+  runtime: [undefined, Runtime]
+}
+
+export type ConnectionKind = 'config' | 'demo' | 'restart' | 'startup'
+export interface Runtime {
+  localTasks?: import('./local').LocalSummary
+  canRestore?: boolean
+  localModel?: boolean
+  personal?: boolean
+  modelLabels?: Record<string, string>
+  mode: 'demo' | 'config' | 'external'
+  name: string
+  platform: string
+  namespace: string
+}
+export type Invoke = <K extends keyof Methods>(
+  method: K,
+  ...args: Methods[K][0] extends undefined ? [] : [Methods[K][0]]
+) => Promise<Methods[K][1]>
+export type Appearance = 'dark' | 'light'
+export interface Bridge {
+  pickLocal(kind: import('./local').LocalKind | 'example'): Promise<import('./local').Picks | null>
+  openLocal(request: import('./local').LocalRequest | null): Promise<Runtime>
+  showLocal(): Promise<void>
+  clearLocal(): void
+  modelBook(): Promise<import('./models').ModelBook>
+  testModel(item: import('./models').ModelEntry): Promise<import('./models').ModelCheck>
+  listModels(item: import('./models').ModelEntry): Promise<string[]>
+  pickModelFile(kind: import('./models').FileKind): Promise<string | null>
+  applyModels(settings: import('./models').ModelBook): Promise<Runtime>
+  call: Invoke
+  watch(topic: Topic, id: string, cursor: number, listener: (event: Notice) => void): () => void
+  appearance(mode: Appearance): void
+  connect(kind: ConnectionKind): Promise<Runtime | null>
+}
+declare global {
+  interface Window {
+    jagent: Bridge
+  }
+}

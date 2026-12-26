@@ -1,0 +1,384 @@
+/* The Water skin uses the same host tokens as the rest of the SDK. */
+.jg-kit.jg-widget[data-skin='water'] {
+  --jg-widget-size: clamp(44px, var(--jagent-launcher-size, 74px), 100px);
+  --jg-drop-ink: var(--jagent-text, light-dark(#171e32, #f3f6ff));
+  --jg-drop-muted: var(--jagent-muted, light-dark(#66728a, #a5b0c5));
+  --jg-drop-accent: var(--jagent-accent, light-dark(#355eea, #a2baff));
+  --jg-drop-base: var(--jagent-subtle, light-dark(#f5f8fc, #2a2e39));
+  --jg-drop-surface: var(--jagent-surface, light-dark(#fff, #20232c));
+  --jg-drop-shadow: light-dark(#2435522e, #08090e84);
+  --jg-drop-line: var(--jagent-border, light-dark(#dde3ef, #434c60));
+  --jg-drop-on: var(--jagent-on-accent, light-dark(#fff, #132149));
+  --jg-drop-pad: 23px;
+  --jg-drop-action: var(--jagent-accent, light-dark(#203050, #ecf2ff));
+  --jg-drop-action-text: var(--jagent-on-accent, light-dark(#fff, #1d2b42));
+}
+.jg-kit.jg-widget[data-skin='water'][data-docked='true'] {
+  padding-bottom: calc(var(--jg-widget-base) + var(--jg-widget-size) + 8px);
+}
+.jg-kit.jg-widget[data-skin='water'][data-docked='true'] .jg-widget-launcher:not([data-moving='true']) {
+  bottom: var(--jg-widget-base);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-launcher[data-default-launcher='true']::before {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 0;
+  height: 10%;
+  border-radius: 50%;
+  background: var(--jg-drop-accent);
+  opacity: 0.22;
+  filter: blur(6px);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-img {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 7px 8px light-dark(#264fb632, #06174347));
+  transition: transform 0.32s cubic-bezier(0.14, 0.63, 0.26, 1.38);
+}
+@media (hover: hover) {
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-launcher[data-moving='false']:hover {
+    transform: none;
+  }
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-launcher[data-moving='false']:hover .jg-drop-img {
+    transform: translateY(-4px) rotate(-8deg) scale(1.055);
+  }
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window {
+  --jg-accent: var(--jg-drop-accent);
+  --jg-fg: var(--jg-drop-ink);
+  --jg-base: var(--jg-drop-base);
+  position: relative;
+  isolation: isolate;
+  border: 1px solid light-dark(#ffffffb8, #c8d7ff22);
+  background: var(--jg-drop-surface);
+  border-radius: var(--jagent-widget-radius, 27px);
+  box-shadow:
+    0 26px 64px -15px var(--jg-drop-shadow),
+    0 8px 22px -10px var(--jg-drop-shadow),
+    0 1px 2px var(--jg-drop-shadow);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window[data-expanded='false'] {
+  width: min(100%, var(--jagent-widget-width, 392px));
+  height: min(100%, var(--jagent-widget-height, 472px));
+}
+.jg-widget .jg-drop-sky {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 224px;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 90% 0, light-dark(#cfc8ff83, #806bd944), transparent 62%),
+    radial-gradient(ellipse at 50% -8%, light-dark(#82c7ffc9, #346cb477), transparent 67%),
+    linear-gradient(170deg, light-dark(#edf5ff, #27334b), transparent 78%);
+  mask-image: linear-gradient(to bottom, black 45%, transparent 100%);
+}
+.jg-widget .jg-drop-sky i {
+  position: absolute;
+  width: 590px;
+  height: 240px;
+  left: -96px;
+  top: -154px;
+  border-radius: 0 0 60% 45%;
+  transform: rotate(-11deg);
+  background: linear-gradient(
+    169deg,
+    transparent 73%,
+    light-dark(#fafcff7d, #b3eeff14) 93%,
+    light-dark(#ffffffa3, #bfebff40)
+  );
+  filter: blur(1px);
+}
+.jg-widget .jg-drop-sky i:nth-child(2) {
+  left: 40px;
+  top: -175px;
+  height: 294px;
+  transform: rotate(-17deg);
+  opacity: 0.76;
+  filter: blur(5px);
+}
+.jg-widget .jg-drop-sky i:nth-child(3) {
+  top: -195px;
+  left: -220px;
+  transform: rotate(16deg);
+  opacity: 0.62;
+  filter: blur(3px);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window > .jg-chat,
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-custom {
+  --jg-accent: var(--jg-drop-accent);
+  --jg-muted: var(--jg-drop-muted);
+  --jg-fg: var(--jg-drop-ink);
+  --jg-on: var(--jg-drop-on);
+  --jg-base: var(--jg-drop-base);
+  --jg-bg: var(--jg-drop-surface);
+  padding: 0 var(--jg-drop-pad) 15px;
+  position: relative;
+  gap: 8px;
+  color: var(--jg-drop-ink);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-chat > .jg-toolbar,
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-custom > .jg-toolbar {
+  margin: 0 -8px 0 0;
+  min-height: 63px;
+  gap: 3px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-avatar {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  margin-right: 5px;
+}
+.jg-widget .jg-drop-mark {
+  color: var(--jg-drop-accent);
+  transform: rotate(-4deg);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-toolbar h2 {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  line-height: 1.4;
+  font-weight: 620;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-toolbar .jg-icon-btn {
+  width: 32px;
+  height: 32px;
+  color: light-dark(#424b5e, #cdd3e2);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window > .jg-chat > .jg-scroll {
+  gap: 19px;
+  margin: 0 -10px;
+  padding: 2px 10px 5px;
+  min-height: 80px;
+  scrollbar-gutter: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window > .jg-chat > .jg-scroll:hover {
+  scrollbar-color: var(--jg-drop-line) transparent;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-scroll > .jg-bubble:first-child {
+  margin-top: auto;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-scroll > .jg-answer:last-child {
+  margin-bottom: auto;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-bubble {
+  max-width: 91%;
+  padding: 9px 15px;
+  border-radius: 18px 18px 5px 18px;
+  word-break: break-word;
+  background: light-dark(#fff, #333d53);
+  color: var(--jg-drop-ink);
+  box-shadow:
+    0 1px 3px light-dark(#4562a618, #00000018),
+    0 0 0 1px light-dark(#627bac12, #aabcff15);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-answer {
+  line-height: 1.72;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-answer .jg-prose {
+  color: light-dark(#424b5e, #cdd3e2);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-welcome {
+  padding: 0;
+  max-width: 100%;
+  width: 100%;
+  gap: 16px;
+  align-items: stretch;
+  text-align: start;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-intro {
+  align-items: flex-start;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-intro h3 {
+  font-size: 24px;
+  line-height: 1.38;
+  letter-spacing: -0.6px;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer {
+  padding: 8px 10px 9px;
+  border-radius: 20px;
+  box-shadow: 0 4px 15px light-dark(#26315c09, #0002);
+  margin: 0 -8px;
+  border: 1px solid var(--jg-drop-line);
+  background: var(--jg-drop-surface);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer:focus-within {
+  border-color: color-mix(in srgb, var(--jg-drop-accent) 26%, var(--jg-drop-line));
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-plain {
+  height: 31px;
+  min-height: 31px;
+  max-height: 100px;
+  padding: 4px 6px;
+  margin: 0 0 5px;
+  resize: none;
+  field-sizing: content;
+  overflow-y: auto;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-plain:focus-visible {
+  outline: 0;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-send {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: var(--jg-drop-accent);
+  color: var(--jg-drop-on);
+  opacity: 1;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-send:disabled {
+  background: var(--jg-drop-action);
+  color: var(--jg-drop-action-text);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-send svg {
+  stroke-width: 2;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-composer .jg-drop-plus {
+  width: 29px;
+  height: 32px;
+  min-height: 30px;
+  padding: 0;
+  color: light-dark(#424b5e, #cdd3e2);
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-composer .jg-drop-ref {
+  align-items: center;
+  display: inline-flex;
+  min-height: 28px;
+  background: var(--jg-drop-base);
+  color: var(--jg-drop-muted);
+  border-radius: 8px;
+  max-width: 54%;
+  padding: 0;
+  gap: 1px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-ref .jg-btn {
+  border: 0;
+  display: inline-flex;
+  gap: 5px;
+  color: inherit;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  min-width: 0;
+  border-radius: 8px;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-ref .jg-icon-btn {
+  width: 24px;
+  padding: 0;
+  flex: none;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-pop {
+  position: absolute;
+  z-index: 6;
+  bottom: 67px;
+  left: 19px;
+  background: var(--jg-drop-surface);
+  box-shadow: 0 8px 24px var(--jg-drop-shadow);
+  border: 1px solid var(--jg-line);
+  padding: 6px;
+  width: min(198px, calc(100% - 36px));
+  max-height: 70%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-pop.jg-drop-recent {
+  inset: 52px 16px auto auto;
+  width: min(286px, calc(100% - 32px));
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-pop .jg-btn {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 10px;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-pop b,
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-pop small {
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.jg-kit.jg-widget[data-skin='water'] .jg-drop-pop small {
+  color: var(--jg-drop-muted);
+}
+@media (max-width: 560px) {
+  .jg-kit.jg-widget[data-skin='water'][data-open='true'] {
+    --jg-widget-x: 12px;
+    --jg-widget-y: 12px;
+    --jg-drop-pad: 18px;
+  }
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-chat > .jg-toolbar {
+    min-height: 56px;
+    margin-right: -6px;
+  }
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-plain {
+    font-size: 16px;
+    height: 35px;
+  }
+}
+@media (max-width: 360px) {
+  .jg-kit.jg-widget[data-skin='water'][data-open='true'] {
+    --jg-drop-pad: 15px;
+  }
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer {
+    margin-inline: -4px;
+  }
+}
+.jg-kit.jg-widget[data-skin='water'][data-short='true'] .jg-widget-window .jg-chat > .jg-toolbar {
+  min-height: 44px;
+}
+.jg-kit.jg-widget[data-skin='water'][data-short='true'] .jg-widget-window > .jg-chat {
+  gap: 4px;
+  padding-bottom: 8px;
+}
+.jg-kit.jg-widget[data-skin='water'][data-short='true'] .jg-widget-window .jg-composer .jg-plain {
+  height: 30px;
+  margin: 0;
+}
+@media (pointer: coarse) {
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-toolbar .jg-icon-btn {
+    width: 41px;
+    height: 44px;
+  }
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-send {
+    width: 42px;
+    height: 42px;
+  }
+  .jg-kit.jg-widget[data-skin='water'] .jg-drop-ref .jg-btn {
+    min-height: 38px;
+  }
+  .jg-kit.jg-widget[data-skin='water'] .jg-widget-window .jg-composer .jg-drop-plus {
+    width: 36px;
+    height: 40px;
+  }
+}
+
+@supports (field-sizing: content) {
+  .jg-kit.jg-widget[data-skin='water']:not([data-short='true'])
+    .jg-widget-window
+    .jg-composer
+    textarea.jg-plain {
+    height: auto;
+    min-height: 31px;
+    max-height: 96px;
+  }
+}

@@ -1,0 +1,169 @@
+import {
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  mkdtempSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
+import { temporaryDirectory } from './temp.mjs'
+import { NtExecutable, NtExecutableResource, Resource, Data } from 'resedit'
+import { desktop, project, jar, copyTree, require } from './paths.mjs'
+
+if (process.platform !== 'win32' || process.arch !== 'x64')
+  throw Error('Build Windows x64 releases on Windows x64.')
+if (!existsSync(jar)) throw Error('Build jagent-server first.')
+const pkg = require('../package.json')
+const root = join(project, 'dist')
+mkdirSync(root, { recursive: true })
+const id = `JAgent-Desktop-${pkg.version}-windows-x64`
+const output = existsSync(join(root, id)) ? mkdtempSync(join(root, id + '-')) : join(root, id)
+mkdirSync(output, { recursive: true })
+const image = join(output, 'JAgent')
+const resources = join(image, 'resources')
+const app = join(resources, 'app')
+const bundled = join(image, 'JAgent.exe')
+const electron = require('electron')
+const runtime = join(resources, 'runtime')
+
+function checked(file, args, cwd = project, timeout = 240000) {
+  const p = spawnSync(file, args, {
+    cwd,
+    timeout,
+    windowsHide: true,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  if (p.error || p.status !== 0)
+    throw Error(file + ' failed (' + (p.error?.message ?? p.status) + ') ' + p.stderr?.slice(-1000))
+  return p.stdout
+}
+
+function executable() {
+  const exe = NtExecutable.from(readFileSync(electron), { ignoreCert: true })
+  const res = NtExecutableResource.from(exe)
+  const icons = [16, 24, 32, 48, 64, 128, 256].map(
+    (size) =>
+      new Data.RawIconItem(readFileSync(join(desktop, 'assets', `brand-${size}.png`)), size, size, 32),
+  )
+  const group = Resource.IconGroupEntry.fromEntries(res.entries)[0]
+  Resource.IconGroupEntry.replaceIconsForResource(res.entries, group?.id ?? 1, group?.lang ?? 1033, icons)
+  for (const info of Resource.VersionInfo.fromEntries(res.entries)) {
+    for (const lang of info.getAllLanguagesForStringValues()) {
+      info.setStringValues(lang, {
+        ProductName: 'JAgent',
+        FileDescription: 'JAgent Desktop',
+        OriginalFilename: 'JAgent.exe',
+        InternalName: 'JAgent',
+        CompanyName: 'JAgent contributors',
+        LegalCopyright: 'JAgent contributors and Electron authors',
+      })
+    }
+    info.setProductVersion(pkg.version)
+    info.setFileVersion(pkg.version)
+    info.outputToResourceEntries(res.entries)
+  }
+  res.outputResource(exe)
+  writeFileSync(bundled, new Uint8Array(exe.generate()))
+}
+
+function notices() {
+  const lock = require('../package-lock.json')
+  const docs = []
+  for (const [path, record] of Object.entries(lock.packages)) {
+    if (!path || record.dev) continue
+    const dir = join(desktop, path)
+    const license = readdirSync(dir).find((name) => /^licen[cs]e(\.(txt|md))?$/i.test(name))
+    const name = path.split('node_modules/').at(-1)
+    if (!license) throw Error('Missing license for ' + name)
+    docs.push(name + ' ' + record.version + '\n' + readFileSync(join(dir, license), 'utf8'))
+  }
+  writeFileSync(join(image, 'THIRD-PARTY-UI.txt'), docs.join('\n\n' + '-'.repeat(68) + '\n\n'))
+  copyTree(
+    join(project, 'third-party'),
+    join(image, 'third-party'),
+    (name) => name.startsWith('flatlaf') || name.startsWith('rsyntaxtextarea'),
+  )
+}
+
+console.log('Preparing Electron and application resources…')
+copyTree(dirname(electron), image, (name) => name === 'default_app.asar' || name === 'electron.exe')
+mkdirSync(app, { recursive: true })
+executable()
+writeFileSync(
+  join(app, 'package.json'),
+  JSON.stringify(
+    { name: pkg.name, productName: pkg.productName, main: pkg.main, version: pkg.version },
+    null,
+    2,
+  ),
+)
+copyTree(join(desktop, 'dist'), join(app, 'dist'))
+for (const source of ['files', 'skills']) {
+  copyTree(join(project, 'examples', 'daily', source), join(resources, 'daily', source))
+}
+copyFileSync(jar, join(resources, 'jagent.jar'))
+copyFileSync(join(project, 'LICENSE'), join(image, 'LICENSE-JAgent.txt'))
+copyFileSync(join(project, 'SECURITY.md'), join(image, 'SECURITY.md'))
+copyFileSync(join(desktop, 'README.md'), join(image, 'README.md'))
+notices()
+
+console.log('Creating the Java runtime…')
+const homes = [process.env.JAGENT_JAVA_HOME, process.env.JAVA_HOME, join(homedir(), '.jdks', '21')]
+const home = homes.find((path) => path && existsSync(join(path, 'bin', 'jlink.exe')))
+const jlink = home ? join(home, 'bin', 'jlink.exe') : 'jlink.exe'
+const modules = [
+  'java.base',
+  'java.net.http',
+  'jdk.httpserver',
+  'jdk.crypto.ec',
+  'jdk.charsets',
+  'jdk.localedata',
+  'java.naming',
+  'java.logging',
+  'java.management',
+  'java.sql',
+  'jdk.unsupported',
+]
+checked(jlink, [
+  '--add-modules',
+  modules.join(','),
+  '--include-locales=en,zh',
+  '--strip-debug',
+  '--no-header-files',
+  '--no-man-pages',
+  '--compress=2',
+  '--output',
+  runtime,
+])
+const demo = checked(join(runtime, 'bin', 'java.exe'), [
+  '-jar',
+  join(resources, 'jagent.jar'),
+  'demo',
+  '--worker',
+  'lead',
+  '--json',
+])
+if (JSON.parse(demo).status !== 'SUCCEEDED') throw Error('Bundled Java demo did not finish.')
+
+const archive = join(output, id + '.zip')
+console.log('Creating portable archive…')
+checked('tar.exe', ['-a', '-c', '-f', archive, 'JAgent'], output)
+const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
+writeFileSync(archive + '.sha256', digest + '  ' + id + '.zip\n')
+const unpack = temporaryDirectory('release')
+try {
+  checked('tar.exe', ['-x', '-f', archive], unpack.path)
+  const test = join(unpack.path, 'JAgent', 'JAgent.exe')
+  const smoke = checked(test, ['--verify-desktop'], unpack.path, 40000)
+  if (!smoke.includes('JAGENT_DESKTOP_READY'))
+    throw Error('UI startup self-test failed: ' + smoke.slice(-400))
+} finally {
+  unpack.close()
+}
+console.log('Portable archive verified: ' + archive + '\nSHA-256 ' + digest)

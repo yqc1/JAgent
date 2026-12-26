@@ -1,0 +1,156 @@
+.ja .team-plan-btn {
+  border-radius: 10px;
+  min-height: 34px;
+}
+.ja .dialog.team-plan {
+  width: min(100%, 720px);
+}
+.ja .team-plan .jselect {
+  max-width: min(260px, 100%);
+}
+.ja .team-plan .jbody {
+  scrollbar-gutter: stable;
+}
+.ja .team-plan-rows {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  background: var(--bg);
+}
+.ja .team-plan-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+}
+.ja .team-plan-row + .team-plan-row {
+  border-top: 1px solid var(--line);
+}
+.ja .team-plan-row summary,
+.ja .change-review summary {
+  width: fit-content;
+  color: var(--action);
+  font-size: var(--typeMeta);
+  cursor: pointer;
+  padding-block: 3px;
+  overflow-wrap: anywhere;
+}
+.ja .team-plan-controls {
+  padding-block: 12px 4px;
+}
+.ja .team-plan-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 5px 9px;
+  cursor: pointer;
+  font-size: var(--typeMeta);
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+.ja .team-plan-choice:has(:checked) {
+  color: var(--action);
+  background: var(--tint);
+}
+.ja .team-plan-choice input {
+  accent-color: var(--action);
+  width: 14px;
+  height: 14px;
+}
+.ja .team-plan-budget {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: var(--gap3);
+}
+.ja .team-plan-issue {
+  color: var(--red);
+  font-size: var(--typeLabel);
+  overflow-wrap: anywhere;
+}
+.ja .change-review {
+  background: var(--surface);
+  border-radius: var(--r3);
+  padding: 14px;
+  border: 1px solid var(--line);
+  font-size: var(--typeLabel);
+  overflow-wrap: anywhere;
+}
+.ja .change-pair {
+  display: grid;
+  grid-template-columns: minmax(55px, 28%) minmax(0, 1fr);
+  gap: var(--gap2);
+}
+.ja .change-before {
+  color: var(--muted);
+}
+.ja .change-review details > div {
+  padding-top: 5px;
+  color: var(--body);
+}
+.ja .record-assistant {
+  min-width: 0;
+}
+@container studio (width < 1540px) {
+  .ja .mast-end:has(.team-plan-btn) {
+    flex: 0 0 auto;
+    gap: 8px;
+  }
+}
+@container studio (width < 1140px) {
+  .ja .mast .team-plan-btn span {
+    display: none;
+  }
+  .ja .mast .team-plan-btn {
+    padding: 0;
+    width: 34px;
+    justify-content: center;
+  }
+}
+@container studio (width < 580px) {
+  .ja .mast-end:has(.team-plan-btn) {
+    gap: 4px;
+  }
+  .ja .mast .team-plan-btn {
+    width: 30px;
+    min-height: 30px;
+  }
+  .ja .team-plan .dialog-foot {
+    padding: 12px;
+    flex-wrap: wrap;
+  }
+  .ja .team-plan .jbody {
+    padding: 14px;
+  }
+  .ja .team-plan-row {
+    padding: 12px;
+    gap: 8px;
+  }
+  .ja .team-plan-row > .portrait {
+    display: none;
+  }
+}
+
+.ja .biz-grid.form-only .form-content {
+  display: contents;
+}
+.ja .record-item.picked {
+  box-shadow: inset 3px 0 0 var(--action);
+}
+.ja .approval-raw summary {
+  cursor: pointer;
+  font-size: var(--typeMeta);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ja .approval-raw[open] summary {
+  margin-bottom: 8px;
+}
+@container business (width >= 800px) {
+  .ja .biz-grid.form-only {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

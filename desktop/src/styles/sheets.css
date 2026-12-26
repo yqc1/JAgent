@@ -1,0 +1,772 @@
+.ja .scrim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #04050a89;
+  backdrop-filter: blur(5px);
+  z-index: 50;
+  padding: 20px;
+  animation: reveal var(--quick) ease-out;
+}
+.ja[data-mode='light'] .scrim {
+  background: #17163254;
+}
+.ja .dialog {
+  width: min(100%, 526px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow:
+    0 22px 80px #0203144d,
+    0 5px 18px #02031716;
+  border: 1px solid var(--strong);
+  max-height: min(840px, calc(100vh - 40px));
+  min-width: 0;
+  overflow: hidden;
+  animation: surface-in var(--panel) cubic-bezier(0.2, 0.75, 0.3, 1);
+}
+.ja .dialog-head {
+  padding: 17px 18px 17px 24px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.ja .dialog-head h2 {
+  font-size: 17px;
+  gap: 11px;
+}
+.ja .dialog-head h2 > svg {
+  color: var(--purple);
+}
+.ja .dialog-head h2 .top-id {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0.3px;
+}
+.ja .jbody {
+  padding: 21px 24px 24px;
+  min-height: 0;
+}
+.ja .dialog-foot {
+  display: flex;
+  gap: 10px;
+  padding: 15px 22px;
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+  align-items: center;
+  flex-shrink: 0;
+}
+.ja .small-dialog {
+  width: min(100%, 415px);
+}
+.ja .dialog.wide-dialog {
+  width: min(100%, 670px);
+}
+.ja .dialog.assignment {
+  width: min(100%, 980px);
+  height: min(744px, calc(100vh - 70px));
+  border-radius: 21px;
+}
+.ja .assignment > .jbody {
+  flex: 1;
+  padding: 0;
+  display: flex;
+  overflow: hidden;
+}
+.ja .wizard-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  min-height: 0;
+  min-width: 0;
+}
+.ja .wizard-main {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ja .wizard-tabs {
+  border-bottom: 1px solid var(--line);
+  padding: 0 25px;
+  flex: none;
+}
+.ja .wizard-tabs .tabs {
+  width: 100%;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ja .wizard-tabs .tabs button {
+  height: 50px;
+  padding: 0 5px;
+  gap: 8px;
+}
+.ja .wizard-tabs .tabs .is-on {
+  color: var(--purple);
+}
+.ja .wizard-tabs .tabs button:before {
+  display: none;
+}
+.ja .formContent {
+  flex: 1;
+  padding: 23px 26px 26px;
+}
+.ja .formContent h4 {
+  font-size: 14px;
+}
+.ja .fields {
+  display: grid;
+  gap: 16px;
+}
+.ja .fields.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ja .fields.budget {
+  grid-template-columns: 1.35fr 1fr 1fr;
+}
+.ja .role-row,
+.ja .role-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ja .role-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ja .role-tile {
+  padding: 12px;
+  gap: 10px;
+  min-height: 70px;
+  border-radius: 12px;
+  color: var(--text);
+  justify-content: flex-start;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ja .role-tile:hover {
+  box-shadow: inset 0 0 0 1px var(--strong);
+}
+.ja .role-tile.picked {
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1.3px color-mix(in srgb, var(--tone) 73%, var(--surface));
+}
+.ja .role-tile.picked > svg {
+  color: var(--tone);
+}
+.ja .suggest {
+  margin-top: 10px;
+}
+.ja .assignment-aside {
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+  min-width: 0;
+  min-height: 0;
+}
+.ja .identity-live {
+  height: 193px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  position: relative;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 1px solid var(--line);
+  background: radial-gradient(
+    ellipse at 50% 32%,
+    color-mix(in srgb, var(--tone) 13%, transparent),
+    transparent 75%
+  );
+}
+.ja .identity-live:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--tone) 24%, transparent) 0.75px,
+    transparent 0.9px
+  );
+  background-size: 17px 17px;
+  mask-image: linear-gradient(0deg, transparent, #000 62%);
+  z-index: -1;
+}
+.ja .stellar {
+  width: 144px;
+  height: 133px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin-bottom: 4px;
+}
+.ja .stellar i {
+  position: absolute;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  width: 91%;
+  border: 1px solid currentColor;
+  opacity: 0.2;
+}
+.ja .stellar i:nth-child(2) {
+  border-style: dashed;
+  opacity: 0.3;
+  width: 110%;
+  animation: turn 100s linear infinite;
+}
+.ja .stellar i:nth-child(3) {
+  width: 160%;
+  transform: rotate(-22deg) scaleY(0.3);
+  border-width: 2px;
+}
+.ja .stellar i:first-child:before,
+.ja .stellar i:first-child:after {
+  position: absolute;
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  top: 12%;
+  left: 12%;
+  border-radius: 50%;
+}
+.ja .stellar i:first-child:after {
+  left: 95%;
+  top: 67%;
+}
+.ja .stellar .portrait {
+  filter: drop-shadow(0px 0px 16px color-mix(in srgb, var(--tone) 31%, transparent));
+  animation: rise 6s ease-in-out infinite;
+}
+.ja .identity-label {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  color: var(--text);
+  z-index: 1;
+}
+.ja .identity-label h2 {
+  font-size: 20px;
+}
+.ja .identity-label > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ja .identity-id {
+  position: absolute;
+  top: 14px;
+  left: 15px;
+  right: 15px;
+  color: var(--muted);
+  font-size: 11px;
+  justify-content: space-between;
+}
+.ja .live-copy {
+  padding: 19px 20px;
+}
+.ja .summary-title {
+  margin: 12px 0 10px;
+  font-size: 16px;
+}
+.ja .live-kv {
+  margin-bottom: 18px;
+}
+.ja .live-kv .kv {
+  font-size: 12.5px;
+  min-height: 21px;
+}
+.ja .stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 16px 0 19px;
+}
+.ja .stats-row .stack {
+  align-items: center;
+}
+.ja .stats-row .stack + .stack {
+  border-left: 1px solid var(--line);
+}
+.ja .stats-row b {
+  font:
+    550 21px/1.25 'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+.ja .stats-row span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ja .live-copy .notice {
+  padding: 10px 12px;
+  width: 100%;
+  font-size: 12px;
+}
+.ja .live-copy .notice .stack > span {
+  font-size: 12px;
+}
+.ja .hint-button {
+  width: 100%;
+  white-space: normal;
+}
+.ja .hint-button:hover {
+  box-shadow: 0 0 0 1px var(--amber);
+  border-radius: 12px;
+}
+.ja .rights-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.ja .grant-box {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ja .grant-row,
+.ja .peer-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  gap: 5px;
+  min-height: 46px;
+  padding: 7px 12px;
+}
+.ja .grant-row + .grant-row {
+  border-top: 1px solid var(--line);
+}
+.ja .grant-row .tick,
+.ja .peer-choice .tick {
+  position: static;
+  min-width: 0;
+  gap: 10px;
+}
+.ja .tick > span:not(.mark) {
+  min-width: 0;
+}
+.ja .grant-row .tick .r > svg {
+  color: var(--muted);
+}
+.ja .grant-row .pill,
+.ja .peer-choice .pill {
+  font-size: 11px;
+}
+.ja .grant-row.skill {
+  min-height: 59px;
+}
+.ja .grant-row small,
+.ja .peer-choice small {
+  font-size: 11.5px;
+}
+.ja .grant-row.selected,
+.ja .peer-choice.checked {
+  background: var(--soft);
+}
+.ja .grant-row.selected > svg {
+  color: var(--purple);
+}
+.ja .grant-row.selected.missing > svg {
+  color: var(--amber);
+}
+.ja .grant-row:has(input:enabled):hover,
+.ja .peer-choice:has(input:enabled):hover {
+  background: var(--raised);
+}
+.ja .grant-risk,
+.ja .resolve-call {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  color: var(--amber);
+}
+.ja .grant-risk .tick {
+  font-size: 12px;
+}
+.ja .promptArea .jinput,
+.ja .promptArea .prompt-preview {
+  min-height: 151px;
+  font-size: 14px;
+  line-height: 1.76;
+  padding: 12px 14px;
+}
+.ja .var-pill {
+  color: var(--purple);
+  background: var(--tint);
+  padding: 6px 8px;
+  border-radius: 6px;
+  font: 12px/1.3 var(--mono);
+}
+.ja .var-pill:hover {
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+.ja .context-grid,
+.ja .peer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.ja .context-grid .tick {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--field);
+}
+.ja .context-grid .tick .clip {
+  display: block;
+}
+.ja .peer-choice {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px 10px;
+}
+.ja .peer-choice .tick > span:last-child {
+  overflow: hidden;
+}
+.ja .peer-choice .tick > span:last-child .clip {
+  max-width: 100px;
+}
+.ja .channel-options .segments {
+  width: 100%;
+}
+.ja .channel-options .segments button {
+  flex: 1;
+  min-height: 34px;
+}
+.ja .route-note {
+  padding: 4px;
+}
+.ja .recap .kv {
+  align-items: flex-start;
+}
+.ja .recap .kv > div {
+  text-align: right;
+  max-width: 80%;
+}
+.ja .assignment .dialog-foot .primary {
+  min-width: 100px;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes surface-in {
+  from {
+    opacity: 0.6;
+    transform: translateY(9px) scale(0.991);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@container studio (width<960px) {
+  .ja .wizard-grid {
+    grid-template-columns: minmax(0, 1fr) 232px;
+  }
+  .ja .formContent {
+    padding: 19px 18px 22px;
+  }
+  .ja .wizard-tabs {
+    padding-inline: 16px;
+  }
+  .ja .wizard-tabs .tabs button {
+    gap: 4px;
+    padding: 0;
+  }
+  .ja .role-tile {
+    padding: 8px;
+    gap: 6px;
+  }
+  .ja .role-tile img {
+    width: 30px;
+    height: 30px;
+  }
+  .ja .rights-grid {
+    gap: 10px;
+  }
+  .ja .grant-row .tick,
+  .ja .peer-choice .tick {
+    gap: 6px;
+  }
+  .ja .grant-row .tick .r > svg {
+    display: none;
+  }
+  .ja .peer-choice {
+    padding-inline: 7px;
+  }
+  .ja .peer-choice small {
+    display: none;
+  }
+}
+@container studio (width<790px) {
+  .ja .wizard-grid {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .ja .wizard-main,
+  .ja .assignment-aside {
+    display: block;
+    overflow: visible;
+    flex: none;
+  }
+  .ja .wizard-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface);
+  }
+  .ja .formContent {
+    overflow: visible;
+  }
+  .ja .assignment-aside {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .ja .assignment .jbody {
+    overflow: auto;
+  }
+  .ja .assignment .assignment-aside .identity-live {
+    display: none;
+  }
+  .ja .dialog.assignment {
+    height: min(770px, calc(100vh - 28px));
+  }
+  .ja .dialog {
+    max-height: calc(100vh - 28px);
+  }
+  .ja .scrim {
+    padding: 14px;
+  }
+}
+@media (max-height: 780px) {
+  .ja .dialog.assignment {
+    height: calc(100vh - 38px);
+  }
+  .ja .dialog-head {
+    padding-block: 12px;
+  }
+  .ja .formContent {
+    padding-block: 15px;
+  }
+  .ja .dialog-foot {
+    padding-block: 12px;
+  }
+  .ja .wizard-tabs .tabs button {
+    height: 43px;
+  }
+  .ja .identity-live {
+    height: 158px;
+  }
+  .ja .stellar {
+    height: 108px;
+  }
+  .ja .stellar .portrait {
+    height: 75px;
+    width: 75px;
+  }
+  .ja .live-copy {
+    padding-block: 12px;
+  }
+  .ja .stats-row {
+    padding-block: 11px;
+  }
+  .ja .grant-row {
+    min-height: 41px;
+  }
+  .ja .grant-row.skill {
+    min-height: 53px;
+    padding-block: 4px;
+  }
+}
+@container studio (width<565px) {
+  .ja .scrim {
+    padding: 7px;
+  }
+  .ja .dialog.assignment,
+  .ja .dialog {
+    max-height: calc(100vh - 14px);
+    border-radius: 16px;
+  }
+  .ja .dialog-head {
+    padding: 12px 13px;
+  }
+  .ja .dialog-head h2 {
+    font-size: 16px;
+  }
+  .ja .dialog-foot {
+    padding: 10px 12px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ja .dialog-foot .btn {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .ja .formContent {
+    padding: 15px 14px 19px;
+  }
+  .ja .role-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ja .role-row .role-tile {
+    flex-direction: column;
+    text-align: center;
+  }
+  .ja .role-tile > svg,
+  .ja .wizard-tabs .tabs svg,
+  .ja .channel-options .segments svg,
+  .ja .assignment .dialog-foot .btn svg {
+    display: none;
+  }
+  .ja .wizard-tabs .tabs {
+    gap: 6px;
+  }
+  .ja .wizard-tabs .tabs button {
+    font-size: 12px;
+    height: 42px;
+  }
+  .ja .wizard-tabs {
+    padding-inline: 10px;
+  }
+  .ja .fields {
+    gap: 10px;
+  }
+  .ja .fields.budget,
+  .ja .rights-grid,
+  .ja .peer-grid {
+    grid-template-columns: 1fr;
+  }
+  .ja .fields.budget {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ja .fields.budget .fgroup:first-child {
+    grid-column: 1/-1;
+  }
+  .ja .channel-options .segments button {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  .ja .peer-choice small {
+    display: inline;
+  }
+  .ja .assignment .dialog-foot .primary {
+    min-width: 0;
+  }
+  .ja .assignment .dialog-foot .btn {
+    padding-inline: 7px;
+  }
+  .ja .context-grid .tick {
+    font-size: 12px;
+  }
+}
+
+.ja .part-prompt .sp20,
+.ja .part-channels .sp20 {
+  margin-top: 15px;
+}
+.ja .part-prompt .jinput,
+.ja .part-prompt .prompt-preview {
+  min-height: 123px;
+}
+.ja .part-prompt textarea.jinput {
+  height: 123px;
+}
+.ja .part-prompt .context-grid .tick {
+  padding-block: 5px;
+}
+.ja .part-prompt .sp12,
+.ja .part-channels .sp12 {
+  margin-top: 9px;
+}
+.ja .part-prompt,
+.ja .part-channels {
+  padding-block: 18px;
+}
+.ja .dialog .btn.grow {
+  flex: 1;
+}
+.ja .panel-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.ja .action-menu {
+  gap: 4px;
+  margin: -6px;
+}
+.ja .itemLink {
+  padding: 11px 13px;
+  gap: 12px;
+  width: 100%;
+  color: var(--body);
+  border-radius: 10px;
+  font-size: 13px;
+  justify-content: flex-start;
+}
+.ja .itemLink > svg {
+  color: var(--muted);
+}
+.ja .itemLink b,
+.ja .memberRow b {
+  font-weight: 500;
+}
+.ja .itemLink small {
+  white-space: normal;
+}
+.ja .itemLink:hover:not(:disabled),
+.ja .itemLink.picked {
+  background: var(--field);
+  color: var(--text);
+}
+.ja .itemLink.picked svg,
+.ja .itemLink.picked {
+  color: var(--purple);
+}
+.ja .itemLink > span > b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ja .mini-doc {
+  padding: 14px;
+  background: var(--field);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.ja .dialog .reviewFile {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--field);
+}
+.ja .warning-label {
+  color: var(--amber);
+  font-size: 13px;
+}
+.ja .dialog .kv b {
+  font-weight: 500;
+}
+.ja .route-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  align-items: center;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.ja .dialog .keySearch {
+  margin-bottom: 14px;
+}
+.ja .action-menu .memberRow .grow {
+  overflow: hidden;
+}
+.ja .dialog .fullMessage {
+  border-bottom: none;
+}
+.ja .dialog .taskBanner {
+  padding: 0 0 20px;
+}

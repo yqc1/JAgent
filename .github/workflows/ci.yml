@@ -1,0 +1,100 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    name: Java 21 on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify and run offline on Linux
+        if: runner.os == 'Linux'
+        run: |
+          ./mvnw -B -ntp clean verify
+          ./jagent demo --worker lead --json
+      - name: Verify and run offline on Windows
+        if: runner.os == 'Windows'
+        run: |
+          .\mvnw.cmd -B -ntp clean verify
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\jagent.cmd demo --worker lead --json
+  web:
+    name: Browser, SDK, desktop build and packaged JAR
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            sdk/vue/package-lock.json
+            desktop/package-lock.json
+      - run: ./mvnw -B -ntp -DskipTests package
+      - name: Desktop and shared contracts
+        working-directory: desktop
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run format:check
+          npm test
+          npm run build
+      - name: Vue SDK, external consumer and replay
+        working-directory: sdk/vue
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run build:tour
+          npm run test:tour
+          npm run verify
+          npm run test:consumer
+      - name: Run the actual release JAR
+        run: |
+          java scripts/AssemblePlayground.java
+          java -jar dist/jagent-playground.jar --proof
+          npm --prefix sdk/vue run test:playground
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.repository == 'yqc1/JAgent' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: sdk/vue/tour-dist
+  pages:
+    if: github.repository == 'yqc1/JAgent' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [java, web]
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

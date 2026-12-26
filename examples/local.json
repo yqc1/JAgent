@@ -1,0 +1,16 @@
+{
+  "sessionDirectory": "../.jagent/sessions",
+  "models": {
+    "local": {
+      "provider": "compatible",
+      "endpoint": "http://127.0.0.1:8080/v1/chat/completions",
+      "model": "local"
+    }
+  },
+  "agents": {
+    "assistant": {
+      "model": "local",
+      "instructions": "Answer concisely in the language of the user."
+    }
+  }
+}

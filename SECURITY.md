@@ -1,0 +1,28 @@
+# Security policy
+
+Report a vulnerability through [GitHub private reporting](https://github.com/yqc1/JAgent/security/advisories/new). Please use synthetic data and omit bearer tokens, private prompts, provider keys and customer records.
+
+JAgent is a trusted local development toolkit. The CLI and demo bind to loopback. The demonstration gateway serves a single user and an in-memory fixture. Never port-forward it as a production service. In a business deployment, authenticate every user and authorize individual records, tools, attachments and approvals at the host boundary.
+
+- Use a dedicated workspace. File access controls, MCP stdio and command allowlists do not provide OS isolation. Only install trusted extensions. Grant the minimum folder and tool access required.
+- An LLM provider may receive prompts, tool results and document excerpts. Keep session files, logs and workspaces private. Check the destination before testing a model.
+- A board receipt protects a bounded history of commands. Approval applies to a specific operation. Cancellation does not reverse file or business effects. Verify business revisions and use idempotency keys when committing changes.
+- Use the latest tagged release. The project is pre-1.0. Published binaries are development builds without a code-signing certificate. Checksums are provided for transfer verification.
+
+# 使用边界
+
+JAgent 用于受信任的本地开发环境。提供模型和文件访问前，先选择可以交给该供应商处理的独立工作区。
+
+- SDK 默认只允许标记为 READ 的工具。风险标签由工具作者提供。Java 插件、命令配置、MCP 程序和技能目录都应来自可信来源。打开带 MCP 的配置会启动进程，即使只是列出角色。
+- 文件工具检查相对路径、常见隐藏目录、链接及文件大小。文件名过滤无法识别所有敏感内容。不要把家目录、凭据目录或伴有恶意进程的目录作为工作区。
+- 可编辑工具和命令执行需要显式授权。命令别名固定参数，执行项目脚本或构建文件仍可运行任意项目逻辑。对不受信任的项目使用独立 OS 账户、容器或虚拟机。
+- 应用默认仅监听 127.0.0.1。通过 JAGENT_TOKEN 传入随机本地令牌，避免把临时令牌写入持久日志。不要把端口直接暴露给局域网或公网。它是单用户接口，不提供租户隔离。
+- Vue 客户端只接入业务方授权的接口。生产网关须按用户、租户、资源与动作限制访问，验证请求来源，过滤会话标题、任务板、事件流与审批参数。模型密钥与 Java 本地令牌保留在后端。切换账号时重建客户端和组件。前端页面选择、隐藏字段及只读控件只影响界面，业务动作执行前仍需核对权限。差旅示例网关仅面向本机的合成数据。
+- 文件会话以明文 JSON 保存用户输入、回答、工具参数和工具结果。事件里可能包含审批参数、路径和模型文本。存储在访问受控的独立目录，按需清除。CLI 和服务配置只引用环境变量名。桌面手动输入的模型凭据由系统安全存储加密后保留，仍应保护当前系统账户，防止其他本机程序访问。禁止把密钥放入项目配置、任务、MCP 启动参数、技能或提示词。
+- Electron 主进程通过子进程输入管道向本机 Java 服务传递临时令牌。渲染进程只拿到约定的操作接口。React 面板扩展与主应用具有相同的前端权限，打包前应审查其源码。不要装载未知来源的扩展或分发含凭据的工作区。
+- 任务板、收件记录、交付内容、命令回执、历史会话和本地模板可能包含敏感数据，应用不提供磁盘加密。请把状态目录放在工具工作区之外，限制同一目录只有一个服务写入。任务通信范围控制传给 Agent 的上下文，工作区所有者可以读取完整历史。
+- 桌面「本地任务」仅对当前连接启用目录、技能与 MCP 服务。读取的文件、技能与工具结果可能发送至当前模型。工作目录以外的独立技能和 MCP 配置也应来自可信来源。MCP 进程具备当前用户的本机权限，逐次确认只约束 JAgent 发起的工具调用，不会隔离进程自身的行为。避免在启动参数中传递隐私信息。
+- 指派时确认敏感能力只影响本次可选工具范围。执行阶段仍按服务端策略审批。恢复和重试前核对外部业务记录，在写入端实现鉴权、数据版本校验和幂等。
+- 取消和失败只回滚对话提交。已发送的请求、已写文件和其他外部副作用不自动撤销。第三方扩展需响应中断并调用 `context.check()`。
+
+发现安全问题请通过 [GitHub 私密报告](https://github.com/yqc1/JAgent/security/advisories/new) 联系维护者。请先移除密钥、个人数据及真实客户内容。

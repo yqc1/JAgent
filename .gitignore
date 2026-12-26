@@ -1,0 +1,35 @@
+**/target/
+.local/
+.jagent/
+*.log
+*.iml
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
+.env
+.env.*
+!.env.example
+.DS_Store
+hs_err_pid*
+dist/
+**/node_modules/
+# Local design exports and private release notes are kept out of the source tree.
+/design/desktop-v1/
+/design/desktop-v2/
+/design/*.zip
+# Personal workspaces, optional model weights, local settings
+*.gguf
+*.jks
+*.p12
+*.key
+*.pem
+**/.DS_Store
+*.local.json
+*.local.properties
+**/.jagent-state/
+/docs/images/desktop-deepseek-*.png
+/docs/images/desktop-live-*.png
+/docs/images/desktop-daily-*.png
+/docs/images/desktop-model-roles.png

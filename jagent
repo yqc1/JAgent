@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -n "${JAGENT_JAVA_HOME:-}" ]; then
+  JAVA_HOME=$JAGENT_JAVA_HOME
+  export JAVA_HOME
+fi
+java=${JAVA_HOME:+$JAVA_HOME/bin/}java
+jar="$base/jagent-server/target/jagent-server-0.5.0-all.jar"
+if [ -f "$base/jagent.jar" ]; then
+  jar="$base/jagent.jar"
+elif [ ! -f "$jar" ]; then
+  (cd "$base" && ./mvnw -q -pl jagent-server -am -DskipTests package)
+fi
+if [ "${1:-}" = desktop ] && [ -f "$base/desktop/package.json" ]; then
+  if [ "${2:-}" = --config ]; then
+    case "$3" in
+      /*) JAGENT_CONFIG=$3 ;;
+      *) JAGENT_CONFIG=$PWD/$3 ;;
+    esac
+    export JAGENT_CONFIG
+  fi
+  cd "$base/desktop"
+  if [ ! -x node_modules/.bin/vite ]; then npm ci; fi
+  if [ "${2:-}" = --verify-desktop ]; then exec npm start -- --verify-desktop; fi
+  exec npm start
+fi
+exec "$java" -jar "$jar" "$@"

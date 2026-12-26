@@ -1,0 +1,160 @@
+.ja .taskBanner {
+  padding: 9px 22px 14px;
+}
+.ja .taskBanner h2 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.ja .taskBanner > .portrait {
+  filter: drop-shadow(0 4px 7px #0001);
+}
+.ja .infotabs .tabs {
+  gap: 27px;
+}
+.ja .groupCap {
+  min-height: 22px;
+  margin: 23px 0 10px;
+  font-size: 13px;
+}
+.ja .groupCap b {
+  font-weight: 550;
+}
+.ja .goalBlock .groupCap {
+  margin: 0 0 7px;
+}
+.ja .goalBlock p {
+  font-size: 13px;
+  color: var(--body);
+  line-height: 1.8;
+}
+.ja .decision-card {
+  padding: 15px 15px 16px;
+  border: 1px solid color-mix(in srgb, var(--amber) 27%, var(--line));
+  border-radius: 14px;
+  margin-top: 17px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--amber) 8%, transparent),
+    color-mix(in srgb, var(--amber) 2%, transparent)
+  );
+}
+.ja .decision-card > .split:first-child {
+  font-size: 12px;
+}
+.ja .sourceLink {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  min-height: 24px;
+}
+.ja .sourceLink:hover {
+  color: var(--text);
+}
+.ja .decision-card h3 {
+  margin-top: 8px;
+  font-size: 15px;
+}
+.ja .decision-card p {
+  font-size: 12.5px;
+  line-height: 1.67;
+  margin-top: 6px;
+}
+.ja .decision-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 14px;
+}
+.ja .decision-option {
+  gap: 6px;
+  align-items: stretch;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--amber) 18%, var(--line));
+  font-size: 12.5px;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.ja .decision-option > .r {
+  justify-content: space-between;
+}
+.ja .decision-option > .r svg {
+  color: var(--muted);
+}
+.ja .decision-option > span:last-child {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ja .decision-option strong {
+  font-size: 20px;
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+.ja .decision-option:hover {
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 6%, var(--surface));
+}
+.ja .decision-option:hover > .r svg {
+  color: var(--amber);
+}
+.ja .linkedTask {
+  border-radius: 10px;
+  background: var(--field);
+  padding: 10px 11px;
+  width: 100%;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+}
+.ja .linkedTask:hover {
+  background: var(--raised);
+}
+.ja .linkedTask b {
+  font-weight: 500;
+}
+.ja .linkedTask > svg {
+  color: var(--muted);
+}
+.ja .capLine {
+  gap: 14px;
+  align-items: flex-start;
+}
+.ja .capLine > .muted {
+  flex: none;
+  line-height: 24px;
+}
+.ja .capLine .pill {
+  font-size: 11.5px;
+}
+.ja .infoBody .filesPane {
+  padding: 0;
+}
+.ja .prompt-preview {
+  font-size: 13px;
+  color: var(--body);
+  line-height: 1.75;
+  padding: 13px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  border-radius: 10px;
+}
+.ja .infoBody .notice {
+  font-size: 13px;
+}
+.ja .infoBody .groupCap:first-child {
+  margin-top: 0;
+}
+.ja .infoBody > .stack > .kv > div {
+  max-width: 74%;
+}
+.ja .infoBody .grow {
+  flex: 1;
+}
+.ja .infoBody .btn.grow {
+  flex: 1;
+}
+.ja .infoBody .filesPane .file-row {
+  min-width: 0;
+}

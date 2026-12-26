@@ -1,0 +1,279 @@
+.ja .feed-filter select {
+  field-sizing: content;
+  max-width: 115px;
+  background: none;
+  font-size: 12px;
+  min-height: 29px;
+  padding: 0 23px 0 8px;
+  border: 0;
+  color: var(--muted);
+}
+.ja .feed-filter svg {
+  right: 3px;
+}
+.ja .composer textarea.jinput {
+  resize: none;
+  line-height: 22px;
+  padding: 4px;
+  max-height: 88px;
+  field-sizing: content;
+  font-family: inherit;
+}
+.ja .composer .recipient-select {
+  max-width: 148px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--soft);
+  color: var(--purple);
+  border-radius: 7px;
+  padding-left: 3px;
+}
+.ja .composer .recipient-select select {
+  max-width: 100%;
+  color: var(--purple);
+}
+.ja .reply-bar .jselect select {
+  padding-block: 2px;
+  font-size: 12px;
+  min-height: 27px;
+}
+.ja .reply-bar .jselect {
+  max-width: 76%;
+}
+.ja .connection-lost {
+  background: var(--field);
+  color: var(--amber);
+  padding-block: 3px;
+  font-size: 12px;
+}
+.ja .side-entry.member b.clip {
+  font-weight: 500;
+  color: var(--text);
+  font-size: 13px;
+}
+.ja .person {
+  min-width: 0;
+  max-width: 60%;
+}
+.ja .infoBody,
+.ja .navtree,
+.ja .jbody {
+  overflow-wrap: anywhere;
+}
+.ja .infoBody .notice b {
+  white-space: pre-line;
+}
+.ja .channels {
+  max-width: 26vw;
+}
+.ja .channels .channel {
+  width: 100%;
+}
+.ja .mast-left .crumb {
+  max-width: 42%;
+}
+.ja .mast-left .clip {
+  min-width: 0;
+}
+.ja .feedRow .from-name b {
+  font-size: 12px;
+}
+.ja .mapSpace .task-node .node-foot .clip {
+  font-size: 11.6px;
+}
+.ja .task-node .node-foot .pill {
+  flex: none;
+}
+.ja .railtop,
+.ja .mast {
+  user-select: none;
+}
+@container studio (width < 1370px) {
+  .ja .mast .show-team {
+    display: none;
+  }
+}
+@container studio (width < 1150px) {
+  .ja .mast-left .crumb,
+  .ja .mast-left .ib.small {
+    display: none;
+  }
+}
+@container studio (width < 1000px) {
+  .ja .mast {
+    gap: 8px;
+  }
+  .ja .mast-mid .segments button {
+    padding-inline: 8px;
+  }
+  .ja .mast-left {
+    flex: 1;
+    min-width: 0;
+  }
+}
+@container feed (width < 690px) {
+  .ja .composer .recipient-select {
+    max-width: 115px;
+  }
+  .ja .feed-top .tabs {
+    gap: 14px;
+  }
+}
+
+.ja .bizHead .jselect select,
+.ja .prompt-box .jselect select {
+  min-width: 140px;
+  field-sizing: content;
+}
+.ja .chat-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(34px, 12vh, 145px) 10px 10px;
+  gap: 18px;
+  text-align: center;
+}
+.ja .chat-intro p {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.ja pre.result-copy,
+.ja pre.user-bubble {
+  font-family: var(--sans);
+  font-size: 14px;
+  max-width: 100%;
+  line-height: 1.8;
+}
+.ja pre.user-bubble {
+  font-family: var(--mono);
+  max-width: 88%;
+}
+.ja .code-card {
+  font: 13px/1.7 var(--mono);
+  padding: 12px 15px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  max-height: 35vh;
+  overflow: auto;
+  user-select: text;
+}
+.ja .approval-card {
+  padding: 16px;
+  background: color-mix(in srgb, var(--amber) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  border-radius: 12px;
+}
+.ja .approval-card .r {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.ja .run-log {
+  max-height: 255px;
+  margin-top: 8px;
+}
+.ja .run-log .event-row {
+  font-size: 12px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.ja .transcript {
+  font-size: 13px;
+  color: var(--body);
+}
+.ja .transcript summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ja .record-list {
+  max-height: 360px;
+  padding: 2px;
+}
+.ja .record-item {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  padding: 12px 13px;
+}
+.ja .record-item:hover {
+  background: var(--field);
+}
+.ja .record-item.picked {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--purple) 40%, transparent);
+}
+.ja .biz-card .stack .r.wrap {
+  white-space: normal;
+}
+.ja .live-copy .kv > div {
+  overflow-wrap: anywhere;
+  max-width: 63%;
+  text-align: right;
+}
+.ja .role-tile .stack {
+  text-align: left;
+}
+.ja .role-tile .portrait {
+  flex-shrink: 0;
+}
+.ja .dialog .fgroup input[type='number'] {
+  appearance: auto;
+}
+.ja .assignment .notice .stack {
+  text-align: left;
+  align-items: start;
+}
+.ja .identity-label {
+  max-width: 95%;
+  overflow-wrap: anywhere;
+}
+.ja .assignment-aside {
+  overflow-wrap: anywhere;
+}
+
+.ja .desk-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  justify-content: flex-start;
+}
+.ja .desk-item:hover {
+  border-color: var(--strong);
+  background: var(--field);
+}
+.ja .desk-item > .stack {
+  min-width: 0;
+}
+.ja .desk-item > .pill {
+  flex: none;
+}
+.ja .library .local-search {
+  width: min(245px, 40%);
+}
+.ja .search-list {
+  max-height: 50vh;
+}
+.ja .search-list .memberRow {
+  text-align: left;
+}
+.ja .dialog-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ja .dialog-head .ib {
+  flex: none;
+}
+.ja .library-card p,
+.ja .infoBody .kv {
+  overflow-wrap: anywhere;
+}

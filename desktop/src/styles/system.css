@@ -1,0 +1,537 @@
+.ja .ib {
+  border-radius: var(--r2);
+  height: 30px;
+  width: 30px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.ja .ib.small {
+  height: 25px;
+  width: 25px;
+  border-radius: 6px;
+}
+.ja .ib.big {
+  width: 36px;
+  height: 36px;
+}
+.ja .ib:hover:not(:disabled),
+.ja .ib.on,
+.ja .ghost:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--raised);
+}
+.ja .btn {
+  min-height: var(--hMedium);
+  padding: 0 13px;
+  font-size: var(--typeLabel);
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--body);
+  border-radius: var(--r2);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--strong);
+  flex-shrink: 0;
+  text-align: center;
+}
+.ja .btn.small {
+  min-height: var(--hSmall);
+  font-size: 12px;
+  padding: 0 10px;
+  border-radius: var(--r1);
+  gap: 5px;
+}
+.ja .btn.large {
+  min-height: var(--hLarge);
+  font-size: 14px;
+  padding: 0 18px;
+  border-radius: var(--r3);
+}
+.ja .btn.small svg {
+  width: 14px;
+  height: 14px;
+}
+.ja .btn:hover:not(:disabled),
+.ja .btn.hov {
+  background: var(--hover);
+  color: var(--text);
+}
+.ja .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.ja .btn.primary,
+.ja .ib.primary {
+  box-shadow: none;
+  background: var(--action);
+  color: var(--onAction);
+  font-weight: 600;
+}
+.ja .btn.primary:hover:not(:disabled),
+.ja .ib.primary:hover:not(:disabled),
+.ja .btn.primary.hov {
+  color: var(--onAction);
+  background: var(--actionHover);
+}
+.ja .btn.ghost,
+.ja .btn.textbtn {
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted);
+}
+.ja .btn.textbtn {
+  min-height: 26px;
+  padding: 0 3px;
+  color: var(--purple);
+  font-size: 12px;
+  gap: 4px;
+}
+.ja .btn.textbtn:hover:not(:disabled) {
+  color: var(--purple);
+  background: var(--tint);
+}
+.ja .btn.tonal {
+  color: var(--purple);
+  background: var(--tint);
+  box-shadow: none;
+}
+.ja .btn.danger {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 26%, transparent);
+}
+.ja .btn.round,
+.ja .ib.round {
+  border-radius: 999px;
+}
+.ja .btn.focus-demo,
+.ja .jinput.focus-demo {
+  box-shadow: var(--halo);
+  border-color: var(--action);
+  outline: 1px solid var(--purple);
+  outline-offset: 1px;
+}
+.ja .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+  display: inline-block;
+}
+.ja .pill,
+.ja .badge {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.ja .pill {
+  padding: 3px 8px;
+  color: var(--tone, var(--body));
+  background: color-mix(in srgb, var(--tone, var(--muted)) 11%, transparent);
+}
+.ja .pill.open {
+  background: none;
+  padding: 0;
+}
+.ja .pill.outline {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--strong);
+  font-size: 11px;
+}
+.ja .badge {
+  font-size: 11px;
+  min-width: 18px;
+  height: 18px;
+  line-height: 1;
+  padding: 0 5px;
+  background: color-mix(in srgb, var(--tone, var(--muted)) 14%, transparent);
+  border-radius: 6px;
+}
+.ja .portrait {
+  height: var(--sz);
+  width: var(--sz);
+  flex: none;
+  object-fit: contain;
+  vertical-align: middle;
+  user-select: none;
+}
+.ja .portrait.human {
+  display: inline-grid;
+  place-items: center;
+  font-size: calc(var(--sz) * 0.48);
+  color: #342453;
+  background: linear-gradient(145deg, #e8dff9, #b4a0e4);
+  border-radius: 50%;
+  font-weight: 600;
+}
+.ja .pile {
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+}
+.ja .pile .portrait {
+  padding: 2px;
+  background: var(--surface);
+  margin-left: -6px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ja .pile .portrait.human {
+  padding: 0;
+}
+.ja .segments,
+.ja .tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  width: fit-content;
+}
+.ja .segments {
+  background: var(--rail);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 10px;
+  padding: 3px;
+}
+.ja .segments button,
+.ja .tabs button {
+  min-height: 29px;
+  gap: 6px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 12px;
+  font-weight: 450;
+}
+.ja .segments button:hover,
+.ja .tabs button:hover {
+  color: var(--text);
+}
+.ja .segments button.is-on {
+  color: var(--text);
+  background: var(--raised);
+  box-shadow:
+    0 1px 3px #0002,
+    inset 0 0 0 1px #ffffff08;
+  font-weight: 500;
+}
+.ja[data-mode='light'] .segments button.is-on {
+  background: var(--surface);
+}
+.ja .segments.compact button {
+  min-height: 25px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.ja .tabs {
+  gap: 22px;
+}
+.ja .tabs button {
+  position: relative;
+  min-height: 44px;
+  border-radius: 0;
+  padding: 0 1px;
+  gap: 7px;
+}
+.ja .tabs button.is-on {
+  color: var(--text);
+  font-weight: 550;
+}
+.ja .tabs .is-on:after {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  background: var(--action);
+  height: 2px;
+  content: '';
+  border-radius: 4px;
+}
+.ja .meter {
+  display: block;
+  border-radius: 99px;
+  width: 100%;
+  height: 4px;
+  background: var(--strong);
+  overflow: hidden;
+}
+.ja .meter i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  border-radius: inherit;
+}
+.ja .square {
+  width: 33px;
+  height: 33px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  flex: none;
+  background: color-mix(in srgb, var(--tone, var(--muted)) 11%, transparent);
+}
+.ja .fgroup {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7px;
+  font-size: 13px;
+}
+.ja .fgroup > label {
+  font-weight: 500;
+  color: var(--body);
+}
+.ja .fhelp {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.ja .jinput,
+.ja .jselect select {
+  width: 100%;
+  min-width: 0;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--strong);
+  border-radius: var(--r2);
+  padding: 8px 11px;
+  line-height: 1.5;
+  font-size: 13px;
+  min-height: var(--hMedium);
+  appearance: none;
+}
+.ja textarea.jinput {
+  display: block;
+  resize: vertical;
+  line-height: 1.67;
+  min-height: 72px;
+  scrollbar-width: thin;
+}
+.ja .jselect {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.ja .jselect svg {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.ja .jselect select {
+  padding-right: 32px;
+}
+.ja .jinput::placeholder {
+  color: var(--sub);
+}
+.ja .jinput:disabled,
+.ja .jselect select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ja .jinput:focus,
+.ja .jselect select:focus {
+  outline: none;
+  box-shadow: var(--halo);
+  border-color: var(--action);
+}
+.ja .jinput[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.ja .tick {
+  position: relative;
+  min-height: 25px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.ja .tick input {
+  appearance: none;
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.ja .tick .mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--strong);
+  border-radius: 5px;
+  display: inline-grid;
+  place-items: center;
+}
+.ja .tick input:focus-visible + .mark {
+  outline: 2px solid var(--action);
+  outline-offset: 3px;
+}
+.ja .tick .mark svg {
+  opacity: 0;
+}
+.ja .tick input:checked + .mark {
+  background: var(--action);
+  color: var(--onAction);
+  box-shadow: none;
+}
+.ja .tick input:checked + .mark svg {
+  opacity: 1;
+}
+.ja .tick.radio .mark {
+  border-radius: 50%;
+}
+.ja .tick.radio input:checked + .mark:after {
+  content: '';
+  background: var(--onAction);
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+}
+.ja .tick.switch .mark {
+  width: 32px;
+  height: 19px;
+  border-radius: 20px;
+  background: var(--strong);
+  justify-content: start;
+  padding: 3px;
+}
+.ja .tick.switch .mark:after {
+  width: 13px;
+  height: 13px;
+  content: '';
+  border-radius: 20px;
+  background: var(--white);
+  transition: transform var(--transition);
+}
+.ja .tick.switch input:checked + .mark:after {
+  transform: translateX(13px);
+  background: var(--onAction);
+}
+.ja .tick:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ja .tick input:disabled {
+  cursor: not-allowed;
+}
+.ja .notice {
+  display: flex;
+  gap: 9px;
+  padding: 12px 14px;
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--tone, var(--purple)) 8%, transparent);
+  border-radius: var(--r3);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ja .notice > span {
+  margin-top: 2px;
+}
+.ja .notice .stack > span {
+  color: var(--body);
+  font-size: 12.5px;
+}
+.ja .empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+  padding: 32px 14px;
+}
+.ja .empty > svg {
+  margin-bottom: 3px;
+  color: var(--muted);
+}
+.ja .kv {
+  font-size: 13px;
+  min-height: 25px;
+  gap: 10px;
+}
+.ja .kv > span {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.ja .kv > div {
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ja .file-row {
+  padding: 10px 11px;
+  width: 100%;
+  gap: 11px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  text-align: left;
+}
+.ja .file-row:hover {
+  background: var(--raised);
+}
+.ja .file-row b {
+  font-size: 13px;
+  font-weight: 500;
+}
+.ja .file-row > svg {
+  color: var(--muted);
+}
+.ja .toast,
+.ja .float-help {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--strong);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  z-index: 101;
+  font-size: 12px;
+  background: var(--raised);
+  max-width: min(92%, 428px);
+  pointer-events: none;
+  border-radius: 8px;
+  line-height: 1.6;
+  padding: 6px 11px;
+}
+.ja .toast {
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 16px;
+  gap: 8px;
+  z-index: 110;
+  min-width: max-content;
+  max-width: 90%;
+  font-size: 13px;
+  border-radius: 12px;
+}
+
+.ja .tick input {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+.ja .tick .mark {
+  pointer-events: none;
+}
+.ja .tick input:disabled ~ span {
+  pointer-events: none;
+}
+.ja .toast {
+  min-width: 0;
+  width: max-content;
+  overflow-wrap: anywhere;
+}
+.ja .btn:active:not(:disabled) {
+  transform: none;
+}

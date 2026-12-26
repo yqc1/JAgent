@@ -1,0 +1,77 @@
+{
+  "name": "@jagent/vue",
+  "version": "0.5.0",
+  "description": "Vue 3 floating assistant, embeddable workspace, chat, approvals, collaboration and business panels for JAgent",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yqc1/JAgent.git",
+    "directory": "sdk/vue"
+  },
+  "homepage": "https://github.com/yqc1/JAgent/tree/main/sdk/vue",
+  "keywords": [
+    "vue",
+    "java",
+    "agent",
+    "multi-agent",
+    "human-in-the-loop",
+    "mcp"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "style": "./dist/style.css",
+  "unpkg": "./dist/jagent-vue.global.js",
+  "jsdelivr": "./dist/jagent-vue.global.js",
+  "types": "./dist/types/vue/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/vue/src/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./global.js": "./dist/jagent-vue.global.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "dev": "npm run demo",
+    "demo": "npm run build:demo && node scripts/demo.mjs",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "npm run typecheck && vite build --mode library && vue-tsc -p tsconfig.types.json",
+    "build:tour": "node scripts/record-tour.mjs && npm run typecheck && vite build --mode tour",
+    "test:tour": "node tests/tour.mjs",
+    "build:demo": "vite build --mode demo",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:e2e": "node tests/browser.mjs && node tests/global-check.mjs && node tests/flow.mjs && node tests/widget.mjs",
+    "test:playground": "node tests/playground.mjs",
+    "test:widget": "node tests/widget.mjs",
+    "test:flow": "node tests/flow.mjs",
+    "test:consumer": "node tests/consumer.mjs",
+    "test:deepseek": "node tests/deepseek.mjs",
+    "test:widget:deepseek": "node tests/deepseek.mjs --widget",
+    "bundle": "npm run build && npm run build:demo && node scripts/bundle.mjs",
+    "verify": "npm run build && npm test && npm run build:demo && npm run test:e2e",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "6.1.2",
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vue": "3.5.48",
+    "vue-tsc": "3.4.5"
+  }
+}

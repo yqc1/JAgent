@@ -1,0 +1,148 @@
+.ja .agent-chat .answer-actions,
+.ja .agent-chat .jagent-prose {
+  width: 100%;
+}
+.ja .answer-actions .ib {
+  color: var(--muted);
+}
+.ja .answer-actions .ib:hover {
+  color: var(--text);
+}
+.ja .session-find {
+  display: flex;
+  align-items: center;
+  position: relative;
+  margin-bottom: 16px;
+}
+.ja .session-find > svg {
+  position: absolute;
+  left: 13px;
+  color: var(--muted);
+}
+.ja .session-find .jinput {
+  padding-left: 38px;
+}
+.ja .thread .draft-mark {
+  font-size: 11px;
+  color: var(--purple);
+  flex-shrink: 0;
+  padding-right: 3px;
+}
+.ja .agent-chat .jagent-prose > * + * {
+  margin-top: 0.7em;
+}
+.ja .jagent-prose :is(td, th) {
+  padding: 7px 13px;
+}
+.ja .jagent-prose li {
+  padding-left: 0.15em;
+}
+.ja .jagent-prose :is(ol, ul) {
+  padding-left: 1.5em;
+}
+.ja .jagent-prose pre {
+  padding: 12px 15px;
+  white-space: pre;
+}
+.ja .jagent-prose :is(h3, h4, strong) {
+  color: var(--text);
+  font-weight: 600;
+}
+.ja .jagent-prose code {
+  font-family: var(--mono);
+}
+.ja .dialog.local-tasks {
+  width: min(100%, 626px);
+}
+.ja .local-tasks h2 {
+  font-size: 17px;
+}
+.ja .local-rows,
+.ja .local-summary {
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--field);
+  padding: 0 16px;
+}
+.ja .local-row {
+  min-height: 76px;
+  padding: 14px 0;
+}
+.ja .local-row + .local-row {
+  border-top: 1px solid var(--line);
+}
+.ja .local-row button {
+  flex-shrink: 0;
+}
+.ja .local-summary {
+  padding: 16px;
+}
+.ja .local-summary b {
+  flex-shrink: 0;
+}
+.ja .local-summary small {
+  text-align: right;
+}
+.ja .local-path {
+  overflow-wrap: anywhere;
+}
+.ja .local-tasks .jbody > small[role='alert'] {
+  overflow-wrap: anywhere;
+}
+.ja .local-tasks .square {
+  flex-shrink: 0;
+}
+.ja .chat-limit .local-toolbar {
+  flex-wrap: wrap;
+}
+.ja .chat-limit .local-toolbar > .r {
+  flex-wrap: wrap;
+}
+.ja .chat-limit .local-toolbar .clip {
+  max-width: 150px;
+}
+.ja .local-intro {
+  max-width: 560px;
+  line-height: 1.7;
+}
+.ja .practice-prompts {
+  justify-content: center;
+}
+.ja .library .local-search-row {
+  justify-content: flex-end;
+}
+.ja .library .local-search-row .local-search {
+  width: 245px;
+}
+.ja .file-preview {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  max-height: min(32vh, 300px);
+  overflow: auto;
+  user-select: text;
+}
+.ja .file-preview > div,
+.ja .file-preview > pre {
+  padding: 12px 15px;
+}
+.ja .file-preview > div + div {
+  border-top: 1px solid var(--line);
+}
+.ja .file-preview pre {
+  font: 13px/1.7 var(--mono);
+}
+.ja .file-preview + details .code-card {
+  margin-top: 8px;
+}
+.ja .approval-card .wrap {
+  overflow-wrap: anywhere;
+}
+@container studio (width < 1050px) {
+  .ja .library .local-search-row {
+    flex-wrap: wrap;
+  }
+  .ja .library .local-search-row .local-search {
+    width: min(220px, 100%);
+  }
+}

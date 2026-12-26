@@ -1,0 +1,55 @@
+# Vue 3.5 integration
+
+[完整中文文档](../sdk/vue/README.md) · [Travel assistant](../sdk/vue/example/TravelAssistant.vue) · [Java adapter](../jagent-examples/src/main/java/dev/jagent/examples/EvidenceReview.java)
+
+Install the release artifact into a Vue 3.5 application.
+
+```sh
+npm install https://github.com/yqc1/JAgent/releases/download/v0.5.0/jagent-vue-0.5.0.tgz
+```
+
+## Floating assistant
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { JAgentWidget, type WidgetHandle } from '@jagent/vue'
+import '@jagent/vue/style.css'
+
+const bot = ref<WidgetHandle>()
+</script>
+<template>
+  <button type="button" @click="bot?.open('Check this request')">Ask</button>
+  <JAgentWidget ref="bot" worker="finance" title="Travel desk" />
+</template>
+```
+
+The SDK calls `/api/jagent` by default. Your same-origin gateway supplies the user's session and forwards authorized requests to the Java service's `/v1` prefix. Keep the upstream bearer and provider keys out of the browser. For a different prefix use `createJAgentClient({ baseUrl: '/your/path' })` and pass the result as `:client`. To include host-specific components, use the launcher, avatar, welcome, actions, composer, message, approval and panel slots. With no parent application, call `mountJAgentWidget({ worker: 'finance' })` and keep the handle to call `update` or `unmount`.
+
+## Team review
+
+This component targets a review preset that returns `projections.review`. The travel example includes one on BX-1043. Use the ordinary `JAgentBoard` for arbitrary teams.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { JAgentTeamReview } from '@jagent/vue'
+import '@jagent/vue/style.css'
+
+const boardId = ref<string>()
+</script>
+<template>
+  <JAgentTeamReview
+    v-model:board-id="boardId"
+    :record="{ panelId: 'travel', recordId: 'BX-1043' }"
+    preset="evidence-review"
+    title="Trip review"
+    goal="Check the trip request and training notice"
+    locale="en"
+  />
+</template>
+```
+
+The component previews a plan, shows each handoff, presents source choices, checks rework impact, and requests a decision on one specific artifact. The locale controls the review UI. Role names, questions and evidence are supplied by your backend. The sample server returns those in Chinese. Pass a `fillDraft` callback for an explicit host update, and set `allowRework` to false if the host does not support a branch rerun.
+
+When changing accounts, use a new client, component key and board ID. Only associate a board with the same panel and record. The reference identifies a record, it does not authorize access. Recheck scope for lists, streams, approvals and attachments. See [the API](api.md) and [security boundaries](../SECURITY.md).
