@@ -13,7 +13,7 @@ export function FormattedAnswer({ text }: { text: string }) {
   return <div className="result-copy jagent-prose">{formatted}</div>
 }
 
-export function Answer({ text }: { text: string }) {
+export function Answer({ text, author = 'JAgent' }: { text: string; author?: string }) {
   const { toast } = useDesk()
   const [raw, setRaw] = useState(false)
   async function copy() {
@@ -28,7 +28,7 @@ export function Answer({ text }: { text: string }) {
     <div className="agent-chat">
       <div className="r gap8 answer-actions">
         <Face id="atlas" size={25} />
-        <b>JAgent</b>
+        <b>{author}</b>
         <span className="grow" />
         <IB
           icon={raw ? 'eye' : 'code'}

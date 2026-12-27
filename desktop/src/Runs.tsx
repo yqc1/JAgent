@@ -1,10 +1,12 @@
 import { runProblem } from '../shared/provider-errors'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { chatTargets } from './chat-targets'
+import { assignments } from '../shared/models'
 import { collaborationSample } from './plan-roles'
 import type { Approval, RunEvent, RunInfo, RunView, Session } from '../shared/contracts'
 import { api, useDesk } from './controller'
 import { Answer, FormattedAnswer } from './Answer'
-import { Button, Face, IB, Icon, Modal, Notice, Pill, Select, time, errorText } from './ui'
+import { Button, Face, Hit, IB, Icon, Modal, Notice, Pill, Select, time, errorText } from './ui'
 import { riskNames } from './model'
 import { activityFor, type Activity } from './panels/activity'
 
@@ -288,7 +290,7 @@ export function RunPane({
   label?: string
   compact?: boolean
 }) {
-  const { report, toast, refreshRuns, modelName } = useDesk()
+  const { report, toast, refreshRuns, modelName, runtime, label: roleLabel } = useDesk()
   const { view, timeline, deltas, error, gap } = useTracking(id)
   useEffect(() => {
     if (onActivity && view && view.run.id === id) onActivity(activityFor(view, timeline))
@@ -330,7 +332,7 @@ export function RunPane({
       <div className="split">
         <div className="r">
           <Icon name="waveform" />
-          <b className="clip">{label ?? run.worker}</b>
+          <b className="clip">{label ?? (runtime.personal ? roleLabel(run.worker) : run.worker)}</b>
           <RunStatus run={run} />
         </div>
         {running(run) && (
@@ -428,7 +430,6 @@ function FirstActions({ draft, write }: { draft: string; write: (text: string) =
       <button type="button" onClick={() => write(typed ? draft : writingSample)}>
         <Icon name="msg" size={19} />
         <b>{typed ? '继续编辑' : '试写会议待办'}</b>
-        <small>{typed ? '回到当前草稿' : '填入示例，手动发送'}</small>
       </button>
       {!!library.roles.length && (
         <button
@@ -437,13 +438,11 @@ function FirstActions({ draft, write }: { draft: string; write: (text: string) =
         >
           <Icon name="spark" size={19} />
           <b>{typed ? '用草稿组队' : '体验多智能体协作'}</b>
-          <small>{typed ? '带入目标，预览分工' : '试着拆解一条客户反馈'}</small>
         </button>
       )}
-      <button type="button" onClick={() => setModal({ kind: 'local' })}>
+      <button type="button" aria-label="本地任务" onClick={() => setModal({ kind: 'local' })}>
         <Icon name="folder" size={19} />
-        <b>处理本地资料</b>
-        <small>选择文件夹或练习示例</small>
+        <b>本地任务</b>
       </button>
     </div>
   )
@@ -476,12 +475,13 @@ export function Chat() {
   const draft = note?.text ?? ''
   const setDraft = (text: string, who = worker, model = override) =>
     editDraft(chatKey, { text, worker: who, model })
-  const [worker, setWorker] = useState(
-    () =>
-      (note && workers.some((w) => w.name === note.worker) ? note.worker : undefined) ??
-      runs.find((r) => r.session === session)?.worker ??
-      (runtime.personal ? 'assistant' : (workers[0]?.name ?? '')),
+  const { choices, selected } = chatTargets(
+    workers,
+    !!runtime.personal,
+    note?.worker,
+    session ? runs.find((r) => r.session === session)?.worker : undefined,
   )
+  const [worker, setWorker] = useState(selected)
   const [captured, setCaptured] = useState<Session>()
   const [current, setCurrent] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
@@ -557,40 +557,42 @@ export function Chat() {
   const latest = runs.find((r) => r.session === sessionId)
   const role = library.roles.find((r) => r.id === worker)
   const [override, setOverride] = useState(note?.model ?? '')
+  const home = welcome && !messages.length && !tracked && !submitted
   const preferred = override || (latest?.worker === worker && latest.model) || ''
   const selectedModel = role?.models.includes(preferred) ? preferred : role?.models[0]
-  const source = selectedModel
+  const fullSource = selectedModel
     ? modelName(selectedModel)
     : health.backend?.models.length === 1
       ? health.backend.models[0].model
       : runtime.name
+  const caption = selectedModel && runtime.modelLabels?.[selectedModel]
+  const source =
+    caption && !role?.models.some((id) => id !== selectedModel && runtime.modelLabels?.[id] === caption)
+      ? caption
+      : fullSource
   return (
-    <div className="conversation">
-      <div className="chat-reader box-scroll" ref={reader}>
+    <div className={home ? 'conversation chat-home' : 'conversation'}>
+      <div className="chat-reader box-scroll" ref={reader} hidden={home}>
         <div className="chat-limit stack gap20">
           <div className="split local-toolbar">
             <div className="r">
-              <Pill icon={demo ? 'code' : 'spark'} tone="purple">
-                {demo ? '离线代码审查' : source}
-              </Pill>
-              <IB
-                label="配置会话模型"
-                icon="tune"
-                className="small"
-                onClick={() => setModal({ kind: 'models' })}
-              />
-              {runtime.personal && (
+              {demo && (
+                <Pill icon="code" tone="purple">
+                  离线代码审查
+                </Pill>
+              )}
+              {local && (
                 <Button
                   aria-label="本地任务"
-                  className={local ? 'tonal small' : 'ghost small'}
+                  className="tonal small"
                   icon="folder"
-                  title={local?.path}
+                  title={local.path}
                   onClick={() => setModal({ kind: 'local' })}
                 >
-                  <span className="clip">{local ? '本地任务 · ' + runtime.name : '本地任务'}</span>
+                  <span className="clip">本地任务 · {runtime.name}</span>
                 </Button>
               )}
-              {(!runtime.personal || session) && <small>{sessionId}</small>}
+              {!runtime.personal && <small>{sessionId}</small>}
             </div>
             <div className="r">
               {latest && (
@@ -605,37 +607,18 @@ export function Chat() {
               )}
             </div>
           </div>
-          {!messages.length && !tracked && (
-            <div className={welcome ? 'chat-intro chat-welcome' : 'chat-intro'}>
+          {!home && !messages.length && !tracked && (
+            <div className="chat-intro">
               <Face id="atlas" size={78} />
-              <h1>
-                {demo
-                  ? '一起检查一段 Java 代码'
-                  : local
-                    ? '一起处理本地文件'
-                    : welcome
-                      ? '想先处理什么？'
-                      : '开始一段新会话'}
-              </h1>
+              <h1>{demo ? '一起检查一段 Java 代码' : local ? '一起处理本地文件' : '开始一段新会话'}</h1>
               <p className="local-intro">
                 {local
                   ? '可以查找文件、整理纪要和复核表格。' +
                     (local.write ? '每次修改都需要你确认。' : '当前目录只读。')
                   : demo
                     ? '离线规则会检查接口契约和运行可靠性，无需模型密钥。'
-                    : welcome
-                      ? '直接输入目标，或选一个起点。预览分工不会自动派发。'
-                      : '选择已注册的 Agent 或团队。模型与工具权限由当前工作区提供。'}
+                    : '选择已注册的 Agent 或团队。模型与工具权限由当前工作区提供。'}
               </p>
-              {welcome && (
-                <FirstActions
-                  draft={draft}
-                  write={(text) => {
-                    setDraft(text)
-                    input.current?.focus()
-                  }}
-                />
-              )}
               {local?.practice && (
                 <div className="r wrap gap10 practice-prompts">
                   {[
@@ -683,7 +666,13 @@ export function Chat() {
                 {m.text}
               </pre>
             ) : (
-              <Answer key={i} text={m.text} />
+              <Answer
+                key={i}
+                text={m.text}
+                author={
+                  runtime.personal && latest?.worker === 'assistant' ? assignments.assistant : undefined
+                }
+              />
             ),
           )}
           {!!submitted && <pre className="user-bubble wrap">{submitted}</pre>}
@@ -709,6 +698,12 @@ export function Chat() {
       </div>
       <div className="chat-dock">
         <div className="chat-limit stack gap12">
+          {home && (
+            <div className="chat-greeting">
+              <Face id="atlas" size={56} />
+              <h1>想先处理什么？</h1>
+            </div>
+          )}
           <div className="prompt-box">
             <textarea
               ref={input}
@@ -716,8 +711,16 @@ export function Chat() {
               aria-label="会话输入"
               value={draft}
               maxLength={128000}
-              rows={draft.includes('\n') ? 5 : 2}
-              placeholder={demo ? '粘贴 Java 代码，或载入示例…' : '输入目标或继续当前任务…'}
+              rows={2}
+              placeholder={
+                demo
+                  ? '粘贴 Java 代码，或载入示例…'
+                  : local
+                    ? '描述需要处理的文件或任务…'
+                    : runtime.personal
+                      ? '给主 Agent 发消息…'
+                      : '输入目标或继续当前任务…'
+              }
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
@@ -726,29 +729,31 @@ export function Chat() {
                 }
               }}
             />
-            <div className="split">
-              <Select
-                label="运行角色"
-                value={worker}
-                disabled={!!active || submitting}
-                items={workers.map((w) => [
-                  w.name,
-                  (runtime.personal && !local && w.name === 'care'
-                    ? '客户咨询'
-                    : local || runtime.personal
-                      ? library.roles.find((r) => r.id === w.name)?.label || w.name
-                      : w.name) + (w.kind === 'team' ? ' · 团队' : ' · Agent'),
-                ])}
-                change={(next) => {
-                  setWorker(next)
-                  setOverride('')
-                  if (draft) setDraft(draft, next, '')
-                }}
-              />
-              {role && role.models.length > 1 && (
+            <div className="prompt-tools">
+              {runtime.personal ? (
+                <span className="chat-identity" data-worker={worker}>
+                  <Icon name="spark" size={16} />
+                  {worker ? assignments.assistant : '主 Agent 不可用'}
+                </span>
+              ) : (
+                <Select
+                  label="运行角色"
+                  className="chat-target"
+                  value={worker}
+                  disabled={!!active || submitting}
+                  items={choices.map((w) => [w.name, w.name + (w.kind === 'team' ? ' · 团队' : '')])}
+                  change={(next) => {
+                    setWorker(next)
+                    setOverride('')
+                    if (draft) setDraft(draft, next, '')
+                  }}
+                />
+              )}
+              {role && role.models.length > 1 ? (
                 <Select
                   label="会话模型"
                   className="chat-model"
+                  caption={source}
                   value={selectedModel ?? ''}
                   disabled={!!active || submitting}
                   items={role.models.map((id) => [id, modelName(id)])}
@@ -757,25 +762,60 @@ export function Chat() {
                     if (draft) setDraft(draft, worker, next)
                   }}
                 />
+              ) : (
+                !demo && (
+                  <Hit
+                    className="chat-source"
+                    aria-label="配置会话模型"
+                    title={fullSource + ' · 配置会话模型'}
+                    onClick={() => setModal({ kind: 'models' })}
+                  >
+                    <span className="clip">{source}</span>
+                    <Icon name="tune" size={14} />
+                  </Hit>
+                )
+              )}
+              {role && role.models.length > 1 && (
+                <IB
+                  label="配置会话模型"
+                  icon="tune"
+                  className="small"
+                  onClick={() => setModal({ kind: 'models' })}
+                />
               )}
               <span className="grow" />
-              <small>{runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} Enter</small>
+              {runtime.personal && !local && !home && (
+                <IB label="本地任务" icon="folder" onClick={() => setModal({ kind: 'local' })} />
+              )}
+              <small className="chat-shortcut">{runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} + Enter</small>
               <IB
                 label="运行"
-                className="primary"
+                title={runtime.platform === 'darwin' ? '发送 (⌘ + Enter)' : '发送 (Ctrl + Enter)'}
+                className="primary chat-send"
+                size={19}
                 icon="up"
                 disabled={!!active || submitting || !draft.trim() || !worker}
                 onClick={submit}
               />
             </div>
           </div>
-          <small className="center">
-            {demo
-              ? '本地合成规则仅用于验证流程。'
-              : local
-                ? '当前目录' + (local.write ? '可申请修改' : '只读') + ' · 读取的内容可能发送至所选模型。'
-                : '对话将发送至当前配置指定的模型。'}
-          </small>
+          {home ? (
+            <FirstActions
+              draft={draft}
+              write={(text) => {
+                setDraft(text)
+                input.current?.focus()
+              }}
+            />
+          ) : (
+            <small className="center">
+              {demo
+                ? '本地合成规则仅用于验证流程。'
+                : local
+                  ? '当前目录' + (local.write ? '可申请修改' : '只读') + ' · 读取的内容可能发送至所选模型。'
+                  : '对话将发送至当前配置指定的模型。'}
+            </small>
+          )}
         </div>
       </div>
     </div>

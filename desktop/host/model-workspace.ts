@@ -17,7 +17,10 @@ import {
 } from '../shared/models'
 
 const instructions = {
-  assistant: { instructions: 'Reply briefly and accurately in the language of the question.' },
+  assistant: {
+    instructions:
+      '你是 JAgent 的主 Agent。使用提问者的语言，直接、准确地完成当前请求。需要多人协作时可以建议分工，用户可通过「一句话组队」预览并确认。未实际执行时不得声称已派发任务、调用工具或完成外部操作。',
+  },
   ...Object.fromEntries(
     (['facts', 'policy', 'reply'] as const).map((id) => {
       const specialty = {

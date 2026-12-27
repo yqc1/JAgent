@@ -16,6 +16,42 @@ try {
     )
     await resize(1460, 900)
     await snap('login-web')
+    await page.locator('.ja').evaluate((el) => (el.dataset.mode = 'light'))
+    for (const [w, h] of [
+      [1502, 939],
+      [1024, 700],
+      [860, 600],
+    ]) {
+      await resize(w, h)
+      const layout = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect()
+        const surface = box('.access-surface')
+        const side = document.querySelector('.access-side')
+        const primary = box('.github-primary')
+        const secondary = box('.github-local')
+        return {
+          centered: Math.abs(surface.left * 2 + surface.width - innerWidth) < 2,
+          fits:
+            surface.width <= 1161 &&
+            surface.top >= 38 &&
+            surface.bottom <= innerHeight &&
+            side.scrollHeight <= side.clientHeight + 1 &&
+            side.scrollWidth <= side.clientWidth + 1,
+          aligned:
+            primary.left === secondary.left &&
+            primary.right === secondary.right &&
+            primary.height >= 42 &&
+            secondary.top > primary.bottom &&
+            primary.left === box('.access-steps').left,
+        }
+      })
+      assert.deepEqual(layout, { centered: true, fits: true, aligned: true })
+      if (w === 1502) await snap('login-light')
+      if (w === 860) await snap('login-compact')
+    }
+    await resize(1360, 884)
+    console.log('PASS · login aligned across compact, medium and wide windows')
+
     await click('通过 GitHub 网页登录')
     await page.getByText(/仓库读写/).waitFor()
     await snap('login-permissions')
@@ -45,6 +81,7 @@ try {
     await click('复制并打开 GitHub')
     await field('API Key').waitFor()
     await locked(page, 'provider')
+    await snap('provider-light')
     const current = await page.evaluate(() => window.jagent.access())
     assert.equal(current.identity.account.via, 'cli')
     assert(!current.identity.pending)

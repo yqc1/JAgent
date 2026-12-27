@@ -1,5 +1,12 @@
 # Changelog
 
+## Desktop 0.8.1
+
+- Personal chat and local tasks go directly to the main agent (`assistant`). Restored drafts cannot route a new message to a sample team or a specialist. Configured workspaces still offer their own agents and teams.
+- The new composer grows with your draft. Pick a model independently, or preview a team plan before handing off work. The customer support panel is now marked as a built-in example.
+- GitHub sign-in and provider setup share a centered two-column layout. Dropdown menus support both themes, keyboard selection, cancellation and long model names.
+- Existing profiles and model bindings carry over. Java and the Vue SDK remain at 0.6.0.
+
 ## Desktop 0.8.0
 
 - Sign in from a browser using the bundled GitHub CLI after reviewing its permissions. Existing CLI accounts remain available. Distributors can configure a dedicated OAuth app with empty scopes, a loopback PKCE callback and a separate exchange service.

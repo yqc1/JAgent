@@ -1,0 +1,191 @@
+.ja .chat-home .chat-dock {
+  flex: 1;
+  display: flex;
+  overflow: auto;
+  padding-block: 24px clamp(24px, 10vh, 130px);
+}
+.ja .chat-dock .chat-limit {
+  width: 100%;
+  container: chat-input / inline-size;
+}
+.ja .chat-home .chat-limit {
+  margin: auto;
+  gap: 0;
+}
+.ja .chat-greeting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 30px;
+}
+.ja .chat-greeting .portrait {
+  filter: drop-shadow(0 5px 10px #6846c721);
+}
+.ja .chat-greeting h1 {
+  font-size: clamp(25px, 3.8cqi, 31px);
+  letter-spacing: -0.04em;
+  font-weight: 650;
+}
+.ja .chat-dock .prompt-box {
+  --lift: 0 8px 26px #1513330b, 0 2px 5px #15133308;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 13px 12px;
+  border: 1px solid color-mix(in srgb, var(--strong) 65%, var(--line));
+  border-radius: 22px;
+  box-shadow: var(--lift);
+  transition:
+    box-shadow var(--transition),
+    border-color var(--transition);
+}
+.ja .chat-dock .prompt-box:focus-within {
+  border-color: color-mix(in srgb, var(--action) 58%, var(--strong));
+  box-shadow:
+    var(--lift),
+    0 0 0 3px color-mix(in srgb, var(--action) 8%, transparent);
+}
+.ja .chat-dock .prompt-box .jinput {
+  field-sizing: content;
+  padding: 1px 7px;
+  min-height: 54px;
+  max-height: min(235px, 26vh);
+  line-height: 1.7;
+  font-size: 15px;
+}
+.ja .prompt-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ja .chat-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--body);
+  white-space: nowrap;
+  padding-left: 6px;
+}
+.ja .chat-identity svg {
+  color: var(--action);
+}
+.ja .chat-identity::after {
+  content: '';
+  width: 1px;
+  height: 14px;
+  margin-left: 9px;
+  background: var(--line);
+}
+.ja .chat-source,
+.ja .prompt-tools .jselect select {
+  min-width: 0;
+  min-height: 32px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 8px;
+  border-radius: var(--r2);
+  border: 0;
+}
+.ja .chat-source,
+.ja .prompt-tools .jselect {
+  max-width: 38%;
+}
+.ja .chat-source span {
+  min-width: 0;
+}
+.ja .prompt-tools .jselect select {
+  field-sizing: content;
+  width: 100%;
+  max-width: 100%;
+  padding-right: 27px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ja .prompt-tools .chat-target select {
+  background: var(--field);
+  color: var(--body);
+}
+.ja .prompt-tools .jselect > svg {
+  right: 8px;
+}
+.ja .chat-source:hover,
+.ja .prompt-tools .jselect select:is(:hover, :open) {
+  background: var(--raised);
+  color: var(--text);
+}
+.ja .chat-shortcut {
+  font-size: 12px;
+  color: var(--sub);
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.ja .ib.chat-send {
+  border-radius: 50%;
+  height: 36px;
+  width: 36px;
+}
+.ja .ib.chat-send:disabled {
+  opacity: 1;
+  color: var(--sub);
+  background: var(--raised);
+}
+.ja .welcome-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  gap: 10px;
+}
+.ja .welcome-actions button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--body);
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: var(--pill);
+}
+.ja .welcome-actions b {
+  font-weight: 500;
+}
+.ja .welcome-actions button:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--action) 35%, var(--line));
+  background: var(--tint);
+}
+.ja .welcome-actions svg {
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+}
+.ja .welcome-actions button:nth-child(2) svg {
+  color: var(--action);
+}
+.ja .welcome-actions button:last-child svg {
+  color: var(--green);
+}
+@container chat-input (max-width: 610px) {
+  .ja .chat-shortcut {
+    display: none;
+  }
+  .ja .prompt-tools .jselect {
+    max-width: 31%;
+  }
+}
+@media (max-height: 690px) {
+  .ja .chat-home .chat-dock {
+    padding-block: 18px 38px;
+  }
+  .ja .chat-greeting {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .ja .chat-greeting .portrait {
+    max-width: 42px;
+    max-height: 42px;
+  }
+}

@@ -156,7 +156,7 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
       ? '只在 github.com/login/device 输入本次验证码，请勿发给他人。'
       : pending
         ? '授权完成后可关闭浏览器标签页。'
-        : '模型密钥由系统加密保存在这台电脑上。'
+        : '你的 API Key 由系统加密，保存在本机。'
   return (
     <section aria-label="登录 JAgent" className="access-form login-form">
       <header>
@@ -178,7 +178,7 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
               : '请在 GitHub 确认账号和应用名称，完成后自动连接。'
             : consent
               ? '此版本使用 GitHub 官方工具进行网页授权。无需打开终端。'
-              : '登录 GitHub 后，连接你自己的模型。'}
+              : '使用 GitHub 账号登录，下一步连接你的模型。'}
         </p>
       </header>
       {pending ? (
@@ -218,9 +218,19 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
               </Button>
             )}
             {auth.cli && (
-              <Button className="tonal" disabled={!!busy} onClick={() => run('cli')}>
-                <Icon name="person" size={18} />
-                {busy === 'cli' ? '正在核对账号…' : '使用 GitHub CLI 登录'}
+              <Button
+                className="github-local"
+                aria-label="使用 GitHub CLI 登录"
+                aria-describedby="cli-description"
+                disabled={!!busy}
+                onClick={() => run('cli')}
+              >
+                <Icon name="terminal" size={19} />
+                <span>
+                  {busy === 'cli' ? '正在核对账号…' : '使用 GitHub CLI 登录'}
+                  <small id="cli-description">沿用这台电脑上已登录的账号</small>
+                </span>
+                <Icon name="right" size={16} />
               </Button>
             )}
             {auth.web && auth.device && (
@@ -234,10 +244,7 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
               </Button>
             )}
           </div>
-          {auth.cli && (
-            <small className="login-tip">本机已有 GitHub CLI 登录记录？可直接用已有账号继续。</small>
-          )}
-          {!auth.cli && !auth.device && (
+          {!auth.web && !auth.cli && !auth.device && (
             <p className="login-tip">
               当前安装缺少登录组件。安装 GitHub CLI 后重启 JAgent，即可在浏览器授权。
             </p>
@@ -267,27 +274,30 @@ export function AccessGate({
   const [account, signedIn] = useState(identity.account)
   return (
     <main className="access-gate" data-access={account ? 'provider' : 'login'}>
-      <div className="access-drag draggable">
-        <Brand />
-        <span>Desktop</span>
-      </div>
-      <Constellation />
-      <div className="access-side">
-        <div className="access-column">
-          <div className="access-steps" aria-label="首次使用">
-            <span aria-current={!account ? 'step' : undefined} className={account ? 'step-complete' : ''}>
-              <i>{account ? <Icon name="check" size={13} /> : 1}</i>登录账号
-            </span>
-            <b />
-            <span aria-current={account ? 'step' : undefined}>
-              <i>2</i>连接模型
-            </span>
+      <div className="access-drag draggable" aria-hidden="true" />
+      <div className="access-surface">
+        <div className="access-brand">
+          <Brand />
+          <span>Desktop</span>
+        </div>
+        <Constellation />
+        <div className="access-side">
+          <div className="access-column">
+            <div className="access-steps" aria-label="首次使用">
+              <span aria-current={!account ? 'step' : undefined} className={account ? 'step-complete' : ''}>
+                <i>{account ? <Icon name="check" size={13} /> : 1}</i>登录账号
+              </span>
+              <b />
+              <span aria-current={account ? 'step' : undefined}>
+                <i>2</i>连接模型
+              </span>
+            </div>
+            {account ? (
+              <ProviderSetup account={account} connected={connected} />
+            ) : (
+              <Login initial={identity} signedIn={signedIn} />
+            )}
           </div>
-          {account ? (
-            <ProviderSetup account={account} connected={connected} />
-          ) : (
-            <Login initial={identity} signedIn={signedIn} />
-          )}
         </div>
       </div>
     </main>

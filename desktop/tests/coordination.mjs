@@ -89,7 +89,7 @@ export async function coordinate(ui, expectRejection = false) {
 
   const inspect = async (i) => page.locator('[data-node="T-0' + i + '"]').click()
   await assign(1, {
-    role: '任务助手',
+    role: '主 Agent',
     title: '协调交付节点',
     goal: '向 T-02 核对演示清单的负责人和截止日，将结论发给主协调。',
     prompt:

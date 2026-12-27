@@ -80,7 +80,7 @@ export async function load(runtime: Runtime): Promise<Initial> {
   const ready = existing ? catalog : await api.call('boards')
   if (runtime.localTasks) {
     const meta: Record<string, [string, string]> = {
-      assistant: ['任务助手', '文件与工具'],
+      assistant: [assignments.assistant, '文件与工具'],
       researcher: ['资料核对', '只读核对'],
       writer: ['文稿整理', '汇总撰稿'],
     }
@@ -95,7 +95,16 @@ export async function load(runtime: Runtime): Promise<Initial> {
       return { ...role, label: assignments[key], specialty: specialties[key] }
     })
   }
-  return { health, catalog: ready, workers, panels, view }
+  return {
+    health,
+    catalog: ready,
+    workers,
+    view,
+    panels:
+      runtime.personal && !runtime.localTasks
+        ? panels.map((p) => ({ ...p, title: p.title + ' · 内置示例' }))
+        : panels,
+  }
 }
 
 function initialTask(view: View) {

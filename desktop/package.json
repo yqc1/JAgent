@@ -2,7 +2,7 @@
   "name": "jagent-studio",
   "productName": "JAgent",
   "description": "Local Java Agent workbench",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "license": "MIT",
   "type": "module",

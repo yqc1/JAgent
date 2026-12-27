@@ -7,18 +7,19 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-1a8977.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/yqc1/JAgent)](https://github.com/yqc1/JAgent/releases/latest)
 
-**[Download for Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.8.0/JAgent-Desktop-0.8.0-windows-x64-portable.zip)** · [Watch the 30-second demo](https://yqc1.github.io/JAgent/?lang=en&watch=1) · [Desktop guide](docs/en.md) · [中文文档](README.zh-CN.md)
+**[Download for Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.8.1/JAgent-Desktop-0.8.1-windows-x64-portable.zip)** · [Watch the 30-second demo](https://yqc1.github.io/JAgent/?lang=en&watch=1) · [Desktop guide](docs/en.md) · [中文文档](README.zh-CN.md)
 
 [![JAgent Desktop with four agent assignments, a live handoff feed and an owner decision about a shipment](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=en)
 
-Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the entire ZIP to a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. The portable build includes Java, Electron and GitHub CLI. The interface is currently in Chinese. The [website](https://yqc1.github.io/JAgent/?lang=en) has an English walkthrough. The Windows preview is unsigned. [Check the SHA-256 digest](https://github.com/yqc1/JAgent/releases/download/v0.8.0/JAgent-Desktop-0.8.0-windows-x64-portable.zip.sha256) or [browse all downloads](https://github.com/yqc1/JAgent/releases/tag/v0.6.0).
+Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the entire ZIP to a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. The portable build includes Java, Electron and GitHub CLI. The interface is currently in Chinese. The [website](https://yqc1.github.io/JAgent/?lang=en) has an English walkthrough. The Windows preview is unsigned. [Check the SHA-256 digest](https://github.com/yqc1/JAgent/releases/download/v0.8.1/JAgent-Desktop-0.8.1-windows-x64-portable.zip.sha256) or [browse all downloads](https://github.com/yqc1/JAgent/releases/tag/v0.8.1).
 
 ## Open your first workspace
 
 1. [Sign in through your browser](docs/images/desktop-signin.png). Click **通过 GitHub 网页登录**, review the [CLI permissions](docs/github.md#english), then paste the one-time code on `github.com/login/device`. You can also reuse a signed-in GitHub CLI account.
 2. [Choose a provider](docs/images/desktop-provider.png) and enter **your own API key**. Choose DeepSeek, OpenAI, Anthropic or a compatible endpoint. Enter a model ID or fetch the available models.
 3. Click **验证并进入工作台** to verify the model and enter. This sends one short request that may incur charges. The key is encrypted locally for your GitHub profile. [Sign-in and storage](docs/github.md)
-4. Start with [a meeting note or a team exercise](docs/images/desktop-start.png). Choose **体验多智能体协作 → 生成分工** to see a local plan. Change the assignee, model, prompt and tools for each step. **仅创建任务** saves the tasks without starting any runs.
+4. Send your first message to the **main agent** on the [chat home screen](docs/images/desktop-start.png). Use Ctrl+Enter to send. Switch models independently in the composer.
+5. Choose **体验多智能体协作 → 生成分工** to see a local plan. Change the assignee, model, prompt and tools for each step. **仅创建任务** saves the tasks without starting any runs.
 
 Want to explore before connecting a model? [Open the interactive browser replay](https://yqc1.github.io/JAgent/?case=stock&lang=en) without a login or key.
 

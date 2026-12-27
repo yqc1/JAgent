@@ -535,3 +535,93 @@
 .ja .btn:active:not(:disabled) {
   transform: none;
 }
+
+/* Electron's customizable select keeps form values, native type-ahead and keyboard support. */
+@supports (appearance: base-select) {
+  .ja .jselect select,
+  .ja .jselect select::picker(select) {
+    appearance: base-select;
+  }
+  .ja .jselect select::picker-icon {
+    display: none;
+  }
+  .ja .jselect select {
+    align-items: center;
+  }
+  .ja .jselect select > .select-caption {
+    display: block;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    line-height: inherit;
+    text-align: start;
+    color: inherit;
+    padding: 0;
+    background: none;
+  }
+  .ja .jselect select::picker(select) {
+    box-sizing: border-box;
+    min-inline-size: max(anchor-size(width), min(168px, 90vw));
+    max-inline-size: min(392px, 92vw);
+    max-block-size: min(340px, 43vh);
+    margin-block: 5px;
+    padding: 5px;
+    border-radius: 13px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow:
+      0 12px 34px #0d0b2321,
+      0 2px 7px #1211270b;
+    font: 400 13px/1.5 var(--sans);
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  .ja .jselect select option {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 7px 10px;
+    gap: 14px;
+    border-radius: 8px;
+    color: var(--body);
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ja .jselect select option::checkmark {
+    content: '';
+    order: 1;
+    margin-left: auto;
+    width: 11px;
+    height: 6px;
+    flex: none;
+    border-left: 1.8px solid currentColor;
+    border-bottom: 1.8px solid currentColor;
+    transform: translateY(-2px) rotate(-45deg);
+  }
+  .ja .jselect select option:checked {
+    background: var(--tint);
+    color: var(--purple);
+    font-weight: 600;
+  }
+  .ja .jselect select option:enabled:not(:checked):is(:hover, :focus-visible) {
+    background: var(--raised);
+    color: var(--text);
+  }
+  .ja .jselect select option:focus-visible {
+    outline: 1px solid var(--action);
+    outline-offset: -1px;
+  }
+  .ja .jselect select option:disabled {
+    color: var(--sub);
+    cursor: not-allowed;
+  }
+  .ja .jselect select:open + svg {
+    transform: translateY(-50%) rotate(180deg);
+    color: var(--action);
+  }
+}

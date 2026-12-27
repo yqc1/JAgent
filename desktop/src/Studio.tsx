@@ -277,16 +277,22 @@ function Sidebar() {
             </Hit>
           </>,
         )}
-        <div className="split menuhead rosterhead">
-          <span>协作成员</span>
-          {!review && <IB icon="add" className="small" label="指派协作 Agent" onClick={() => assignment()} />}
-        </div>
-        <Hit className="side-entry member" onClick={() => setModal({ kind: 'roster' })}>
-          <Face id="atlas" size={22} />
-          <b>Atlas</b>
-          <span className="clip">主协调</span>
-          <i className="end dot purple" />
-        </Hit>
+        {(!runtime.personal || board.tasks.length > 0) && (
+          <>
+            <div className="split menuhead rosterhead">
+              <span>协作成员</span>
+              {!review && (
+                <IB icon="add" className="small" label="指派协作 Agent" onClick={() => assignment()} />
+              )}
+            </div>
+            <Hit className="side-entry member" onClick={() => setModal({ kind: 'roster' })}>
+              <Face id="atlas" size={22} />
+              <b>Atlas</b>
+              <span className="clip">{runtime.personal ? '协作收件箱' : '主协调'}</span>
+              <i className="end dot purple" />
+            </Hit>
+          </>
+        )}
         {board.tasks.map((t) => {
           const role = library.roles.find((r) => r.id === t.spec.agent)
           return (
@@ -338,6 +344,7 @@ function Sidebar() {
 }
 function Topbar() {
   const {
+    runtime,
     board,
     review,
     exercises,
@@ -401,14 +408,16 @@ function Topbar() {
         <Options label="任务视图" items={options} value={page === 'messages' ? 'team' : page} change={go} />
       </div>
       <div className="mast-end r gap10">
-        <Hit className="show-team" aria-label="查看团队" onClick={() => setModal({ kind: 'roster' })}>
-          <span className="pile">
-            <Face id="atlas" size={22} />
-            {board.tasks.slice(0, 4).map((t) => (
-              <Face key={t.id} id={t.spec.agent} size={22} roles={library.roles} />
-            ))}
-          </span>
-        </Hit>
+        {(!runtime.personal || board.tasks.length > 0) && (
+          <Hit className="show-team" aria-label="查看团队" onClick={() => setModal({ kind: 'roster' })}>
+            <span className="pile">
+              <Face id="atlas" size={22} />
+              {board.tasks.slice(0, 4).map((t) => (
+                <Face key={t.id} id={t.spec.agent} size={22} roles={library.roles} />
+              ))}
+            </span>
+          </Hit>
+        )}
         {review ? (
           <>
             {exercises && (

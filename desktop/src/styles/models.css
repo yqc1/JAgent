@@ -193,12 +193,6 @@
   margin-left: auto;
   color: var(--muted);
 }
-.ja .conversation .chat-model {
-  width: min(220px, 33%);
-}
-.ja .conversation .chat-model select {
-  text-overflow: ellipsis;
-}
 @media (max-width: 970px) {
   .ja .model-actions {
     flex: none;

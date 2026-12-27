@@ -68,10 +68,7 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
             <Face id={['atlas', 'lumen', 'echo', 'nova'][i]} size={36} />
             <div className="stack tight">
               <b>{assignments[role]}</b>
-              <small>
-                {role}
-                {i > 0 ? ' · 协作与客户咨询' : ''}
-              </small>
+              <small>{i > 0 ? '内置协作角色' : '个人会话与本地任务'}</small>
             </div>
             <Select
               label={assignments[role] + '的模型'}
@@ -82,8 +79,9 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
           </div>
         ))}
       </div>
-      <Notice icon="flow" title="客户咨询的协作方式">
-        事实梳理与核对信息并行执行。汇总撰写会收到前两步的产出，请仅选择能接收这些业务数据的服务。
+      <Notice icon="flow" title="内置协作示例 · 客户咨询">
+        日常对话只发给主
+        Agent。运行此示例时，事实梳理与核对信息并行执行，汇总撰写会收到两项产出。请仅选择能接收这些业务数据的服务。
       </Notice>
     </div>
   )

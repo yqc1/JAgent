@@ -87,7 +87,8 @@ try {
     signal: AbortSignal.timeout(3500),
   })
   assert.equal(denied.status, 401)
-  assert.equal(await field('运行角色').inputValue(), 'assistant')
+  assert.equal(await page.locator('.chat-identity').getAttribute('data-worker'), 'assistant')
+  assert.equal(await field('运行角色').count(), 0)
   await click('偏好设置')
   await dialog.getByText('Java 已连接', { exact: true }).waitFor()
   assert((await dialog.innerText()).includes('127.0.0.1:' + service.port))

@@ -157,7 +157,7 @@ export function Library() {
               search('')
             }}
             items={[
-              ['roles', '协作 Agent', 'users', library.roles.length],
+              ['roles', runtime.personal ? '内置角色' : '协作 Agent', 'users', library.roles.length],
               ['skills', '技能', 'bolt', library.skills.length],
               ['tools', '工具', 'tool', library.tools.length],
               ...(!review
@@ -278,7 +278,18 @@ export function Inbox() {
 }
 
 export function History() {
-  const { sessions, sessionTitle, sessionIndex, runs, openRun, openChat, refreshRuns, report } = useDesk()
+  const {
+    runtime,
+    label,
+    sessions,
+    sessionTitle,
+    sessionIndex,
+    runs,
+    openRun,
+    openChat,
+    refreshRuns,
+    report,
+  } = useDesk()
   const [filter, setFilter] = useState('')
   const matches = sessionIndex.filter((s) =>
     (s.title + ' ' + s.id).toLowerCase().includes(filter.trim().toLowerCase()),
@@ -325,7 +336,7 @@ export function History() {
                     <Icon name="waveform" />
                   </span>
                   <span className="stack tight grow">
-                    <b className="clip">{run.worker}</b>
+                    <b className="clip">{runtime.personal ? label(run.worker) : run.worker}</b>
                     <small className="clip">{run.session ? sessionTitle(run.session) : run.id}</small>
                   </span>
                   <small>

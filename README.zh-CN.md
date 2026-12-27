@@ -2,18 +2,19 @@
 
 **在桌面上组建自己的 Agent 团队。** 说出目标，逐人分配工具与技能，在一张图里追踪交接。原始依据变化时，只重做受影响的任务。
 
-**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.8.0/JAgent-Desktop-0.8.0-windows-x64-portable.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
+**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.8.1/JAgent-Desktop-0.8.1-windows-x64-portable.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
 
 [![JAgent 桌面工作台，包含协作图、任务通信和待确认的在途数量](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=zh)
 
-用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java、Electron 和 GitHub CLI，无需安装开发环境。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.8.0/JAgent-Desktop-0.8.0-windows-x64-portable.zip.sha256)。
+用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java、Electron 和 GitHub CLI，无需安装开发环境。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.8.1/JAgent-Desktop-0.8.1-windows-x64-portable.zip.sha256)。
 
 ## 首次进入工作台
 
 1. 点「[通过 GitHub 网页登录](docs/images/desktop-signin.png)」，核对[授权范围](docs/github.md)，获取验证码并在 `github.com/login/device` 完成授权。也可直接用本机已登录的 GitHub CLI 账号。
 2. [连接模型](docs/images/desktop-provider.png)。选择 DeepSeek、OpenAI、Anthropic 或兼容服务，填写**你自己的 API Key**。输入模型 ID 或点「读取模型列表」。
 3. 点「验证并进入工作台」。首次验证会发送一次简短请求，可能产生少量费用。密钥按 GitHub 账号加密保存在本机。[登录与数据说明](docs/github.md)
-4. 在[会话首页](docs/images/desktop-start.png)点「体验多智能体协作 → 生成分工」，可以换人，调整模型、提示词和工具。「仅创建任务」保存分工，不调用模型。也可以直接用自己的草稿组队。
+4. 在[会话首页](docs/images/desktop-start.png)直接给**主 Agent** 发消息。用 `Ctrl + Enter` 发送，输入区下方可以切换已配置的模型。
+5. 需要协作时点「用草稿组队」，也可以点「体验多智能体协作 → 生成分工」试用内置示例。预览中可调整成员、模型、提示词和工具。选「仅创建任务」会保存分工，不调用模型。
 
 想先了解交互？[在浏览器体验补货回放](https://yqc1.github.io/JAgent/?case=stock&lang=zh)，无需登录或填写密钥。
 

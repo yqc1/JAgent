@@ -139,6 +139,7 @@ export function Field({
 }
 export function Select<T extends string>({
   label,
+  caption,
   id,
   value,
   items,
@@ -147,6 +148,7 @@ export function Select<T extends string>({
   className,
 }: {
   label: string
+  caption?: string
   id?: string
   value: T
   items: ReadonlyArray<readonly [T, string, boolean?]>
@@ -154,15 +156,21 @@ export function Select<T extends string>({
   disabled?: boolean
   className?: string
 }) {
+  const title = items.find(([key]) => key === value)?.[1]
   return (
     <span className={cx('jselect', className)}>
       <select
         id={id}
         aria-label={label}
+        title={title}
         value={value}
         disabled={disabled}
         onChange={(e) => change(e.target.value as T)}
       >
+        {/* The first button of a customizable select is inert. Its text can truncate independently of the menu. */}
+        <button type="button" className="select-caption" tabIndex={-1}>
+          {caption ?? title}
+        </button>
         {items.map(([key, title, off]) => (
           <option key={key} value={key} disabled={off}>
             {title}

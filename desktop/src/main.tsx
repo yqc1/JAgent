@@ -24,6 +24,7 @@ import './styles/plan.css'
 import './styles/review.css'
 import './styles/account.css'
 import './styles/access.css'
+import './styles/chat.css'
 
 type Mode = 'light' | 'dark' | 'system'
 function App() {

@@ -102,6 +102,7 @@ try {
     await resize(860, 600)
     await fit(page)
     await snap('compact')
+    assert(await page.locator('.access-side').evaluate((s) => s.scrollHeight <= s.clientHeight + 1))
     await field('API Key').fill('discard-on-switch')
     await click('Anthropic')
     assert.equal(await field('API Key').inputValue(), '')
@@ -159,7 +160,24 @@ try {
     await field('API Key').fill(key)
     await click('读取模型列表')
     await page.locator('select#access-model').waitFor()
-    assert.equal(await field('模型 ID').inputValue(), 'test-chat')
+    const catalog = field('模型 ID')
+    assert.equal(await catalog.inputValue(), 'test-chat')
+    await catalog.click()
+    assert(
+      await catalog.evaluate(
+        (el) => el.matches(':open') && getComputedStyle(el).appearance === 'base-select',
+      ),
+    )
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Escape')
+    assert.equal(await catalog.inputValue(), 'test-chat')
+    await catalog.focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    assert.equal(await catalog.inputValue(), 'test-summary')
+    await catalog.selectOption('test-chat')
+    console.log('PASS · styled model menu, keyboard navigation, confirmation and cancellation')
     await click('验证并进入工作台')
     await field('会话输入').waitFor()
     assert.equal(posts().length, 2)
@@ -314,6 +332,10 @@ try {
     const beforePlan = posts().length
     await resize(860, 600)
     await snap('workspace-small')
+    assert.equal(await field('运行角色').count(), 0)
+    assert.equal(await page.locator('.chat-identity').innerText(), '主 Agent')
+    assert.equal(await page.locator('aside.rail .member').count(), 0)
+    assert.equal(await page.locator('.prompt-tools').evaluate((el) => el.scrollWidth - el.clientWidth), 0)
     const starts = page.locator('.welcome-actions')
     const aligned = await starts.evaluate((el) =>
       [...el.querySelectorAll('button')].every((b) => b.scrollWidth <= b.clientWidth + 1),
@@ -321,6 +343,17 @@ try {
     assert(aligned)
     await resize(1340, 849)
     await snap('workspace')
+    await page.locator('.ja').evaluate((el) => (el.dataset.mode = 'light'))
+    await snap('chat-light')
+    const normal = await field('会话输入').evaluate((el) => el.clientHeight)
+    await field('会话输入').fill('多行草稿\n'.repeat(30))
+    assert(
+      await field('会话输入').evaluate(
+        (el, h) => el.clientHeight > h && el.scrollHeight > el.clientHeight,
+        normal,
+      ),
+    )
+    await field('会话输入').fill('')
     await starts.getByText('试写会议待办', { exact: true }).click()
     const sample = await field('会话输入').inputValue()
     assert(sample.includes('会议记录'))

@@ -27,14 +27,14 @@ export const providers = {
   llama: { title: 'llama.cpp · 本机 GGUF', endpoint: '', env: '', model: '' },
 } as const
 export const assignments = {
-  assistant: '对话助手',
+  assistant: '主 Agent',
   facts: '事实梳理',
   policy: '核对信息',
   reply: '汇总撰写',
 } as const
 export type ProfileRole = keyof typeof assignments
 export const specialties: Record<ProfileRole, string> = {
-  assistant: '通用问答',
+  assistant: '默认会话',
   facts: '事实与来源',
   policy: '风险与缺口',
   reply: '汇总交付',

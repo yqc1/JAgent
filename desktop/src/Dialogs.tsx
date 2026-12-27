@@ -166,7 +166,7 @@ function NewTask() {
   )
 }
 function Roster() {
-  const { board, label, library, inspect, message, setModal, assignment, review } = useDesk()
+  const { board, runtime, label, library, inspect, message, setModal, assignment, review } = useDesk()
   return (
     <Modal
       title="协作成员"
@@ -184,7 +184,7 @@ function Roster() {
         <Hit className="memberRow" onClick={() => message('atlas', undefined, true)}>
           <Face id="atlas" size={36} />
           <span className="stack tight grow">
-            <b>Atlas · 主协调</b>
+            <b>Atlas · {runtime.personal ? '协作收件箱' : '主协调'}</b>
             <small>接收交付和消息，记录调度事件</small>
           </span>
           <Icon name="msg" />
@@ -357,7 +357,7 @@ function BackendDetails() {
             {health.port ? '127.0.0.1:' + health.port + ' / ' + health.api : runtime.name}
             {health.java ? ' · Java ' + health.java : ''}
           </KV>
-          <KV label="已注册">
+          <KV label={runtime.personal ? '内置协作' : '已注册'}>
             {library.roles.length} 个可指派角色 · {workers.filter((w) => w.kind === 'team').length} 个团队 ·{' '}
             {panels.length} 个面板
           </KV>

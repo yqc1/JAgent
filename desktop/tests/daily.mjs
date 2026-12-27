@@ -167,6 +167,8 @@ async function run(task, tool, allow, expected, snap) {
     .getByText('请求调用 ' + tool, { exact: true })
     .waitFor()
   const queued = (await lastRun()).run
+  assert.equal(queued.worker, 'assistant')
+  assert.equal(await field('运行角色').count(), 0)
   assert.equal(queued.status, 'WAITING_APPROVAL')
   assert.equal(queued.approvals.length, 1)
   assert.equal(queued.approvals[0].tool, tool)

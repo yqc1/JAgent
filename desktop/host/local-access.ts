@@ -213,7 +213,12 @@ export function localManifest(access: LocalAccess, model: string, allowedModels:
     mcp: commands,
     policy: 'confirmChanges',
     agents: {
-      assistant: { ...common, instructions: rules, tools: edit, mcpServers: summary.servers },
+      assistant: {
+        ...common,
+        instructions: '你是 JAgent 的主 Agent。' + rules,
+        tools: edit,
+        mcpServers: summary.servers,
+      },
       researcher: { ...common, instructions: rules + ' 负责只读检索，注明来源和关键数字。', tools: read },
       writer: { ...common, instructions: rules + ' 负责归纳、复核与撰写，保留待确认事项。', tools: edit },
     },
