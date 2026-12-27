@@ -56,6 +56,12 @@ jobs:
           npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/review.mjs
+      - name: Verify the portable ZIP, Chinese filenames and bundled Java runtime
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        env:
+          JAGENT_TEST_SILENT: '1'
+        run: node scripts/package-win.mjs
   web:
     name: Desktop, website, SDK and packaged integrations
     runs-on: ubuntu-latest

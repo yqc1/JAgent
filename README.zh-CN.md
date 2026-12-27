@@ -2,11 +2,11 @@
 
 **在桌面上组建自己的 Agent 团队。** 说出目标，逐人分配工具与技能，在一张图里追踪交接。原始依据变化时，只重做受影响的任务。
 
-**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
+**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
 
 [![JAgent 桌面工作台，包含协作图、任务通信和待确认的在途数量](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=zh)
 
-将整个 ZIP 解压，打开 `JAgent\JAgent.exe`。内置 Java 和 Electron，无需安装开发环境。首次使用离线演练无需登录或 API Key。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip.sha256)。
+将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java 和 Electron，无需安装开发环境。首次使用离线演练无需登录或 API Key。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip.sha256)。
 
 ## 第一分钟，试试供应商延期
 
@@ -52,7 +52,7 @@
 
 ## 从示例上手
 
-**Windows x64 便携包**　将 `JAgent-Desktop-*-windows-x64.zip` 完整解压到用户应用目录，例如 `%LOCALAPPDATA%\Programs`，打开 `JAgent\JAgent.exe`。包内已包含 Java 和 Electron。首次启动进入离线工作台，示例无需 API 密钥。详见[启动和打包](desktop/README.md)。
+**Windows x64 便携包**　将 `JAgent-Desktop-*-windows-x64-portable.zip` 完整解压到用户应用目录，例如 `%LOCALAPPDATA%\Programs`，打开 `JAgent\JAgent.exe`。包内已包含 Java 和 Electron。首次启动进入离线工作台，示例无需 API 密钥。详见[启动和打包](desktop/README.md)。
 
 - 打开侧栏[模型与服务](desktop/README.md#在界面中配置模型)，添加 DeepSeek、OpenAI、Anthropic、兼容 API 或本机 GGUF，测试连接并按 Agent 绑定模型。可在会话与单次指派中另选模型。「偏好设置 → 后端连接」显示 Java 与本地推理状态。[查看桌面实测记录](docs/verification.md)。
 - 用个人模型打开「会话 → 本地任务 → 载入练习示例」，从会议纪要生成行动清单，用 MCP 核对报销金额，或让三名 Agent 协作交接。参见[本地文件、技能、MCP 和改派示例](docs/local-tasks.md)。云模型可能收到所读资料并产生费用。

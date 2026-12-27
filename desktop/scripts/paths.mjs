@@ -32,8 +32,10 @@ function versionCheck(executable) {
 }
 
 export function resolveElectron() {
-  const executable = require('electron')
-  if (process.platform !== 'win32') return executable
+  const installed = require('electron')
+  if (process.platform !== 'win32') return installed
+  // With a cached runtime and npm ci --ignore-scripts Electron falls back to an extensionless path.
+  const executable = !existsSync(installed) && existsSync(installed + '.exe') ? installed + '.exe' : installed
   const test = versionCheck(executable)
   if (test.status === 0) return executable
   // Some Windows volumes fail before Electron can initialize. Try the standard per-user application location.

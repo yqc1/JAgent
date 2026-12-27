@@ -2,6 +2,7 @@
 
 ## 0.6.0
 
+- The portable Windows ZIP uses UTF-8 filenames for all three Chinese practice files. Its contents match the original 0.6.0 installation. The original download remains available.
 - JAgent Desktop adds two offline team exercises, source drill-down, typed owner decisions, impact previews, comparison of delivery versions and replay with the previous files preserved.
 - The runtime separates human wait time from execution budgets and saves pre-dispatch questions with a revision check. Bound reviews reopen the same board within a single authorization scope.
 - Read and draft tasks can opt in to branch reruns. The Java service validates the full affected set, current deliveries, skill versions and changed sources before dispatch.

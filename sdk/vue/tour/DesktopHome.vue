@@ -4,7 +4,7 @@ import { version } from '../package.json'
 
 const repo = 'https://github.com/yqc1/JAgent'
 const release = repo + '/releases/download/v' + version + '/'
-const download = release + 'JAgent-Desktop-' + version + '-windows-x64.zip'
+const download = release + 'JAgent-Desktop-' + version + '-windows-x64-portable.zip'
 const film = release + 'JAgent-Desktop.webm'
 const playerUrl = import.meta.env.VITE_DESKTOP_FILM === 'bundled' ? './JAgent-Desktop.webm' : film
 const requested = new URLSearchParams(location.search).get('lang')
@@ -202,8 +202,8 @@ watchEffect(() => {
           <p>
             {{
               t(
-                '解压后打开 JAgent.exe，在侧栏选择「协作演练」里的「供应商延期」。整个流程使用内置示例数据。',
-                'Unzip and open JAgent.exe. In the sidebar, select 协作演练 and then 供应商延期. Follow the steps with built-in sample data.',
+                '建议完整解压到系统盘的用户应用目录，打开 JAgent.exe。在侧栏选择「协作演练 → 供应商延期」。',
+                'Extract the ZIP to a user applications folder on the system drive. Open JAgent.exe and select 协作演练 → 供应商延期.',
               )
             }}
           </p>

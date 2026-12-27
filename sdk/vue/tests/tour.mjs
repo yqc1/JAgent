@@ -113,7 +113,7 @@ try {
     await desktop.waitFor()
     assert.match(
       await desktop.getAttribute('href'),
-      /yqc1\/JAgent\/releases\/download\/v0\.6\.0\/JAgent-Desktop-0\.6\.0-windows-x64\.zip$/,
+      /yqc1\/JAgent\/releases\/download\/v0\.6\.0\/JAgent-Desktop-0\.6\.0-windows-x64-portable\.zip$/,
     )
     const loaded = async () =>
       page.waitForFunction(() => {

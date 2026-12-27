@@ -1,8 +1,8 @@
 # JAgent Desktop
 
-[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
+[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
 
-Extract the whole ZIP, then open `JAgent/JAgent.exe`. Java and Electron are included. The preview is unsigned. No sign-in or provider is required to try the offline workspace. The interface is in Chinese.
+Extract the whole ZIP into a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. Java and Electron are included. The preview is unsigned. No sign-in or provider is required to try the offline workspace. The interface is in Chinese.
 
 | Label | Action |
 | --- | --- |
