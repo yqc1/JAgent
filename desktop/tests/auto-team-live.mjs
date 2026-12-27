@@ -28,7 +28,12 @@ export async function checkAutomaticChat(ui) {
   async function send(name, prompt) {
     await click('新会话')
     const before = new Set((await get('runs')).map((r) => r.id))
-    await field('会话输入').fill(prompt)
+    if (prompt) await field('会话输入').fill(prompt)
+    else {
+      await page.getByText('试试自动协作', { exact: true }).click()
+      assert((await field('会话输入').inputValue()).includes('自动协作'))
+      assert.equal((await get('runs')).length, before.size)
+    }
     await click('运行')
     const end = Date.now() + 145000
     while (Date.now() < end) {
@@ -84,6 +89,10 @@ export async function checkAutomaticChat(ui) {
     '虚构项目计划把库存同步从数据库轮询迁移到消息队列。需要不停机切换，消息可能重复和乱序，不能重复扣减库存。请分别独立分析一致性设计、灰度切换与回退、故障注入验收，再交叉核对各项方案是否冲突，合并成一张执行清单。每部分控制在 100 字以内。',
   )
   assert(review.count >= 2 && review.count <= 4)
+  if (process.env.JAGENT_TEST_AUTO_SAMPLE === '1') {
+    const sample = await send('welcome')
+    assert(sample.count >= 2 && sample.count <= 4)
+  }
   console.log(
     'PASS · real DeepSeek direct response and automatic multi-agent analysis from a plain chat message',
   )

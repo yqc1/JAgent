@@ -6,7 +6,7 @@ The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAge
 
 After building Java and the desktop, run `npm --prefix desktop run test:auto-team` for an isolated loopback provider. The test checks the actual Java scheduler, concurrent requests, prerequisite results, restoration without replay, opt-out across restarts and per-turn model selection. [AutoTeamTest](../jagent-team/src/test/java/dev/jagent/team/AutoTeamTest.java) also checks cancellation, budget limits and failed dependencies.
 
-For a paid check, use a dedicated test profile with one DeepSeek Flash model, set `JAGENT_DS_PROFILE` to its directory and `JAGENT_ALLOW_DEEPSEEK_TEST=1`, then run `npm --prefix desktop run test:auto-team:deepseek`. This sends two synthetic goals. Task counts and token usage can vary. The check only logs counts and tool outcome categories.
+For a paid check, use a dedicated test profile with one DeepSeek Flash model, set `JAGENT_DS_PROFILE` to its directory and `JAGENT_ALLOW_DEEPSEEK_TEST=1`, then run `npm --prefix desktop run test:auto-team:deepseek`. This sends two synthetic goals. Optionally set `JAGENT_TEST_AUTO_SAMPLE=1` to also send the editable welcome example. Task counts and token usage can vary. The check only logs counts and tool outcome categories.
 
 ## Reproduce the release checks
 

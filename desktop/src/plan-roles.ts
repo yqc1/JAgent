@@ -2,7 +2,7 @@ import { choicesFor } from '../../sdk/shared/plan.ts'
 import type { Library, TeamPlan, TeamStep } from '../shared/contracts'
 
 export const collaborationSample =
-  '客户反馈收到的套装少了一件配件，明天就要出差，希望今天补发或退款。订单显示已签收，仓库还没回复。请分别梳理诉求和时间线、独立核对补发与退款需要的证据及风险，再交叉检查两份结论，拟一份不超过 120 字的客户回复供我确认。'
+  '请用自动协作，把这起客户投诉拆成子任务并行核查，再汇总结果。客户明早出差，要求今天补发缺少的配件或退款。订单显示整套已签收，仓库却记录分两箱发货，第二个运单只有揽收信息。请独立核对时间线与客户诉求、补发或退款的证据缺口和风险，交叉检查后拟一份 120 字以内的客户回复。只给建议，不实际操作。'
 
 // Changing people must never add tools or skills. Keep edits and dependency edges,
 // but bind the new member's configured model rather than the old member's model.
