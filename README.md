@@ -11,7 +11,7 @@
 
 [![JAgent Desktop with four agent assignments, a live handoff feed and an owner decision about a shipment](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=en)
 
-Extract the **entire ZIP** to a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. The portable build includes Java and Electron. The interface is currently in Chinese. The [website](https://yqc1.github.io/JAgent/?lang=en) has an English walkthrough. The Windows preview is unsigned. [Check the SHA-256 digest](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip.sha256) or [browse all downloads](https://github.com/yqc1/JAgent/releases/tag/v0.6.0).
+Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the entire ZIP to a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. The portable build includes Java and Electron. The interface is currently in Chinese. The [website](https://yqc1.github.io/JAgent/?lang=en) has an English walkthrough. The Windows preview is unsigned. [Check the SHA-256 digest](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip.sha256) or [browse all downloads](https://github.com/yqc1/JAgent/releases/tag/v0.6.0).
 
 ## Try it in a minute
 

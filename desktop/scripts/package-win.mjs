@@ -35,9 +35,10 @@ if (
   throw Error('Electron runtime does not match the locked package version.')
 const runtime = join(resources, 'runtime')
 
-function checked(file, args, cwd = project, timeout = 240000) {
+function checked(file, args, cwd = project, timeout = 240000, variables = {}) {
   const p = spawnSync(file, args, {
     cwd,
+    env: { ...process.env, ...variables },
     timeout,
     windowsHide: true,
     encoding: 'utf8',
@@ -176,7 +177,24 @@ const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
 writeFileSync(archive + '.sha256', digest + '  ' + id + '.zip\n')
 const unpack = temporaryDirectory('release')
 try {
-  checked('tar.exe', ['-x', '-f', archive], unpack.path)
+  // Some Windows tar builds skip UTF-8 entries that are outside the active ANSI code page.
+  // Use the Windows ZIP reader, independently of the JDK writer. Pass the path as data.
+  const powerShell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0')
+  checked(
+    join(powerShell, 'powershell.exe'),
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-WindowStyle',
+      'Hidden',
+      '-Command',
+      "$ProgressPreference = 'SilentlyContinue'; Expand-Archive -LiteralPath $env:JAGENT_VERIFY_ZIP -DestinationPath . -ErrorAction Stop",
+    ],
+    unpack.path,
+    240000,
+    // Do not load PowerShell 7 modules into the Windows PowerShell 5.1 process.
+    { PSModulePath: join(powerShell, 'Modules'), JAGENT_VERIFY_ZIP: archive },
+  )
   for (const name of samples) {
     const actual = readFileSync(join(unpack.path, 'JAgent', practice, name))
     if (!actual.equals(readFileSync(join(image, practice, name))))

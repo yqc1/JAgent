@@ -6,7 +6,7 @@
 
 [![JAgent 桌面工作台，包含协作图、任务通信和待确认的在途数量](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=zh)
 
-将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java 和 Electron，无需安装开发环境。首次使用离线演练无需登录或 API Key。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip.sha256)。
+用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java 和 Electron，无需安装开发环境。首次使用离线演练无需登录或 API Key。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip.sha256)。
 
 ## 第一分钟，试试供应商延期
 

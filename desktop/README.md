@@ -6,6 +6,8 @@ JAgent 的协作工作台由 Electron 承载，界面使用 React、TypeScript �
 
 ## Windows 便携版
 
+建议使用资源管理器「全部解压」或 PowerShell `Expand-Archive` 解压 `-portable.zip`。部分系统的 `tar.exe` 会跳过中文文件。若缺少练习资料，请重新解压到空目录，保留自己编辑过的文件。
+
 解压整个压缩包到当前用户的应用目录，例如 %LOCALAPPDATA%\Programs\JAgent。双击 JAgent.exe。请保留 resources、locales 和随附的运行库。此开发版没有数字签名，无需单独安装 Node.js 或 Java。在解压目录中执行 `.\JAgent.exe --verify-desktop` 可进行独立自检。若系统在打开窗口前退出，请确认压缩包校验值正确，并将完整目录解压到系统盘的用户应用目录。
 
 首次打开应用会进入离线工作区，显示华东仓补货示例。启用个人模型后，后续启动会按你的设置加载。选择 T-03，决定是否计入尚未确认的在途货品。打开「业务面板」可以重新测算，确认模拟申请是单独的一步。通过 Ctrl+N 选择「补货示例」和另一种商品，可以核对来自不同仓库的单据和计算结果。离线演示不访问真实 ERP、供应商或大模型。
