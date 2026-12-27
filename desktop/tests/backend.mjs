@@ -1,3 +1,4 @@
+import { fixtureApp } from './fixture-app.mjs'
 // Exercise exactly the UI the user opens, in an independent profile and against the production Java API.
 import { _electron as electron } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -27,7 +28,7 @@ async function snap(name) {
 try {
   app = await electron.launch({
     executablePath,
-    args: installed ? [] : [desktop],
+    args: installed ? [] : [fixtureApp],
     env,
     timeout: 30000,
     slowMo: visible ? 170 : 0,

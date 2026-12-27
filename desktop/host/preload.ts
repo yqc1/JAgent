@@ -6,12 +6,23 @@ const listeners = new Map<number, (notice: Notice) => void>()
 ipcRenderer.on('jagent:notice', (_, key: number, notice: Notice) => listeners.get(key)?.(notice))
 
 const api: Bridge = {
+  access: () => ipcRenderer.invoke('account:access'),
+  resume: () => ipcRenderer.invoke('account:resume'),
+  cliGuide: () => ipcRenderer.invoke('account:cli-guide'),
+  onLock(listener) {
+    const onLock = () => listener()
+    ipcRenderer.on('account:locked', onLock)
+    return () => {
+      ipcRenderer.removeListener('account:locked', onLock)
+    }
+  },
   identity: (action) => ipcRenderer.invoke('account:github', action),
   pickLocal: (kind) => ipcRenderer.invoke('local:choose', kind),
   openLocal: (request) => ipcRenderer.invoke('local:open', request),
   showLocal: () => ipcRenderer.invoke('local:reveal'),
   clearLocal: () => ipcRenderer.send('local:clear'),
   modelBook: () => ipcRenderer.invoke('models:read'),
+  resetModels: () => ipcRenderer.invoke('models:reset'),
   testModel: (item) => ipcRenderer.invoke('models:test', item),
   listModels: (item) => ipcRenderer.invoke('models:list', item),
   pickModelFile: (kind) => ipcRenderer.invoke('models:file', kind),

@@ -1,8 +1,17 @@
 # JAgent Desktop
 
-[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
+[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.7.0/JAgent-Desktop-0.7.0-windows-x64-portable.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
 
-Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the whole ZIP into a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. Java and Electron are included. The preview is unsigned. No sign-in or provider is required to try the offline workspace. The interface is in Chinese.
+Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the whole ZIP into a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. Java and Electron are included. The preview is unsigned. The interface is in Chinese.
+
+### Sign in and connect your model
+
+1. [Install GitHub CLI](https://cli.github.com/) and run `gh auth login --hostname github.com` if needed. At each launch, click **使用 GitHub CLI 登录**. [View the sign-in screen](images/desktop-signin.png).
+2. [Pick a provider](images/desktop-provider.png), enter your own API key, then select or enter a model. Check the destination before entering a key for a compatible service. **验证并进入工作台** sends a short model request that may incur charges. Verification failure keeps the workspace locked.
+3. On return, automatic verification checks the model catalog. If the key expired or the provider has no catalog, replace the key or verify manually. Change models under **模型与服务**. You can sign out via **偏好设置 → 退出登录**. This keeps GitHub CLI signed in.
+4. To try the exercises below, choose **偏好设置 → 返回离线示例**. To return to your models, use **返回启动配置** on a standard launch.
+
+Keys are encrypted on this device and bound to the GitHub account and endpoint. Older profiles stay on disk. Enter your key again the first time you run Desktop 0.7.0. The [browser replay](https://yqc1.github.io/JAgent/?case=stock&lang=en) remains available without a key.
 
 Some Windows `tar.exe` versions skip Chinese filenames on systems using other language settings. If practice files are missing, re-extract the portable ZIP to a fresh folder with the Windows ZIP reader.
 
@@ -15,7 +24,7 @@ Some Windows `tar.exe` versions skip Chinese filenames on systems using other la
 | 切换演练 → 差旅归属 | Compare two documents. Exit before answering and restart to resume the same decision. |
 | 再次演练 | Start a new round after approval. Keep the previous files and messages. |
 | 一句话组队 | Describe a goal, preview roles and limits, and decide when to dispatch. |
-| 偏好设置 | Change appearance, connect a GitHub identity or switch back to the offline workspace. |
+| 偏好设置 | Change appearance, sign out or switch to the offline workspace. |
 
 ## Architecture
 
@@ -38,13 +47,13 @@ chmod +x mvnw jagent
 ./jagent serve --demo
 ```
 
-Use mvnw.cmd and jagent.cmd on Windows. The offline demo checks Java patterns with deterministic rules. It needs no model key. The portable Windows x64 bundle includes Electron and a Java runtime. Extract the whole archive into a directory under your user profile and open JAgent.exe. This development build is unsigned.
+Use mvnw.cmd and jagent.cmd on Windows. The command-line demo checks Java patterns with deterministic rules. It needs no model key. The portable Windows x64 bundle includes Electron and a Java runtime. Extract the whole archive into a directory under your user profile and open JAgent.exe. This development build is unsigned.
 
-For the desktop source build, install Node.js 24 and run `./jagent desktop` after the Maven build. Choose a task in the offline replenishment example or create a blank workspace. Assign a registered agent, select its tools and skills, configure its prompt and dependencies, then accept the task to start it. A task can request clarification, exchange messages and deliver an artifact for review.
+For the desktop source build, install Node.js 24 and run `./jagent desktop` after the Maven build. After sign-in and model setup, switch to the offline example and choose a task or create a blank workspace. Assign a registered agent, select its tools and skills, configure its prompt and dependencies, then accept the task to start it. A task can request clarification, exchange messages and deliver an artifact for review.
 
-Run `npm run example:expense` from the `desktop` directory after installing dependencies with `npm ci`. This starts [an independent Java business service](../jagent-examples/src/main/java/dev/jagent/examples/ExpenseWorkspace.java) and connects the desktop to its finance agent and expense panel. The sample stores one synthetic expense in memory. See [desktop integration](desktop.md) and the [collaboration API](collaboration.md) for more details in Chinese.
+Run `npm run example:expense` from the `desktop` directory after installing dependencies with `npm ci`. This starts [an independent Java business service](../jagent-examples/src/main/java/dev/jagent/examples/ExpenseWorkspace.java) with a temporary profile. After sign-in and provider verification, open **偏好设置 → 返回启动配置** for the finance agent and expense panel. The sample stores one synthetic expense in memory. See [desktop integration](desktop.md) and the [collaboration API](collaboration.md) for more details in Chinese.
 
-Open **模型与服务** in the sidebar to configure a provider, endpoint, credentials, model ID, streaming and optional generation parameters. Use **读取列表** to discover models or enter an ID directly. **测试连接** sends one short request through Java and may incur usage charges. **Agent 绑定** sets individual defaults for the chat assistant and the three customer care roles. **保存并应用** loads your personal workspace. Session and task model selectors honor the Java host’s allowed models. The desktop settings panel shows the connected Java runtime, port and registered models. To run a local GGUF, point `JAGENT_LLAMA_SERVER` and `JAGENT_GGUF_MODEL` at absolute paths to a trusted llama-server binary and model. Optionally set `JAGENT_LOCAL_MODEL_ID`. Launch `JAgent.exe --local-model` to open a separate profile with a chat assistant and a three-step customer inquiry panel. The client manages loopback inference with a temporary key and releases the model on exit. The Windows bundle excludes weights and llama-server.
+Open **模型与服务** in the sidebar to configure a provider, endpoint, credentials, model ID, streaming and optional generation parameters. Use **读取列表** to discover models or enter an ID directly. **测试连接** sends one short request through Java and may incur usage charges. **Agent 绑定** sets individual defaults for the chat assistant and the three customer care roles. **保存并应用** loads your personal workspace. Session and task model selectors honor the Java host’s allowed models. The desktop settings panel shows the connected Java runtime, port and registered models. To run a local GGUF, point `JAGENT_LLAMA_SERVER` and `JAGENT_GGUF_MODEL` at absolute paths to a trusted llama-server binary and model. Optionally set `JAGENT_LOCAL_MODEL_ID`. Launch `JAgent.exe --local-model` to make that model available alongside your verified provider in a separate profile. Sign in and verify a keyed default first. Select the local model for a chat or assign it to a role. The client manages loopback inference with a temporary key and releases the model on exit. The Windows bundle excludes weights and llama-server.
 
 For file-based work, select **本地任务** and choose a working directory. The **载入练习示例** button prepares synthetic meeting notes, a travel expense table, two skills and a Java stdio MCP server. Write requests are disabled by default. JAgent asks for approval before each file change or MCP call. Only run trusted servers. A cloud provider may receive file contents returned by tools. Reopen the same configuration to see saved conversations, tasks and artifacts. See the [local work and handoff guide](local-tasks.md) and [verification report](verification.md) in Chinese.
 

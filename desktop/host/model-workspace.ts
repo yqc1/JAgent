@@ -68,9 +68,13 @@ export class ModelWorkspace {
   private pending?: LocalModel
   private closed = false
 
-  constructor(home: string, managed: boolean) {
+  constructor(
+    private readonly home: string,
+    managed: boolean,
+    private readonly owner?: string,
+  ) {
     this.dir = join(home, 'inference')
-    this.store = new ModelStore(home, managed)
+    this.store = new ModelStore(home, managed, owner)
   }
   async autoStart() {
     const book = await this.store.read()
@@ -91,7 +95,10 @@ export class ModelWorkspace {
         throw Error('无法读取模型列表，请检查网络与服务地址或直接填写模型 ID')
       },
     )
-    return readIds(result)
+    const ids = await readIds(result)
+    // A gateway may echo a submitted credential in an otherwise valid catalog.
+    if (key && ids.some((id) => id.includes(key))) throw Error('服务商返回的模型列表无效')
+    return ids
   }
 
   private async local(entry: ModelEntry) {
@@ -143,7 +150,7 @@ export class ModelWorkspace {
     let candidate: LocalModel | undefined
     try {
       if (!book.entries.length) {
-        next = await connect()
+        next = await connect(undefined, false, undefined, this.owner ? this.home : undefined)
       } else {
         const aliases = book.entries.map((e) => e.id)
         const labels: Record<string, string> = {}
@@ -183,16 +190,21 @@ export class ModelWorkspace {
         const file = join(directory, 'local.json')
         await writeJson(file, { ...manifest, sessionDirectory: 'sessions', models })
         try {
-          next = await connect(file, false, {
-            localModel: !!candidate,
-            keys,
-            labels,
-            name: access
-              ? access.summary.practice
-                ? '日常练习'
-                : basename(access.summary.path)
-              : labels[book.defaultId],
-          })
+          next = await connect(
+            file,
+            false,
+            {
+              localModel: !!candidate,
+              keys,
+              labels,
+              name: access
+                ? access.summary.practice
+                  ? '日常练习'
+                  : basename(access.summary.path)
+                : labels[book.defaultId],
+            },
+            this.owner ? this.home : undefined,
+          )
           if (access) next.info.localTasks = access.summary
         } finally {
           // MCP arguments and directory grants only belong to this connection.

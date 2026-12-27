@@ -1,3 +1,4 @@
+import { fixtureApp } from './fixture-app.mjs'
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -27,7 +28,7 @@ export async function modelWindow(path, folder, live = false) {
   if (!live) delete env.DEEPSEEK_API_KEY
   const app = await electron.launch({
     executablePath: installed ? resolve(installed) : resolveElectron(),
-    args: installed ? [] : silent ? ['--disable-gpu', desktop] : [desktop],
+    args: installed ? [] : silent ? ['--disable-gpu', fixtureApp] : [fixtureApp],
     env,
     timeout: 30000,
     slowMo: visible ? 130 : 0,

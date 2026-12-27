@@ -1,5 +1,12 @@
 # Changelog
 
+## Desktop 0.7.0
+
+- Sign in to GitHub at launch and verify your own provider key before opening the local workspace. The standard distribution uses GitHub CLI. Maintainers can enable a dedicated OAuth device flow.
+- Choose DeepSeek, OpenAI, Anthropic or an OpenAI-compatible service. First-time verification sends a short, potentially billable request. Returning users can check the model catalog instead.
+- Separate workspaces by GitHub ID. Bind encrypted credentials to the account and destination. Signing out clears pending drafts and releases desktop-managed connections.
+- Existing 0.6.0 data stays in place. Enter your key again on first sign-in. Desktop now requires a keyed default even for access to the bundled exercises. Java components, Vue SDK and the browser replay keep their existing integration and authentication behavior.
+
 ## 0.6.0
 
 - The portable Windows ZIP uses UTF-8 filenames for all three Chinese practice files. Its contents match the original 0.6.0 installation. The original download remains available.

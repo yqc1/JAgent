@@ -6,7 +6,10 @@ import { LocalChoices } from './local-access'
 import { java, bundledJar } from './runtime'
 
 export class LocalDialogs {
-  private readonly choices = new LocalChoices(app.getPath('userData'), app.getPath('home'))
+  private readonly choices: LocalChoices
+  constructor(root: string) {
+    this.choices = new LocalChoices(root, app.getPath('home'))
+  }
 
   reset() {
     this.choices.reset()

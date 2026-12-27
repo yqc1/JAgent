@@ -1,3 +1,4 @@
+import { fixtureApp } from './fixture-app.mjs'
 // Explicit opt-in. Run against a local Chat Completions service and an independent Java process.
 import assert from 'node:assert/strict'
 import { readAnswer } from './answer.mjs'
@@ -110,7 +111,7 @@ try {
   for (const key of ['JAGENT_CONFIG', 'JAGENT_TEST', 'ELECTRON_RUN_AS_NODE']) delete env[key]
   app = await electron.launch({
     executablePath,
-    args: installed ? [] : [desktop],
+    args: installed ? [] : [fixtureApp],
     env,
     timeout: 30000,
     slowMo: 160,

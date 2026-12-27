@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect, nextTick, onMounted } from 'vue'
-import { version } from '../package.json'
+import { version } from '../../../desktop/package.json'
 
 const repo = 'https://github.com/yqc1/JAgent'
 const release = repo + '/releases/download/v' + version + '/'
@@ -161,8 +161,8 @@ watchEffect(() => {
           }}</small>
           <small>{{
             t(
-              '演练无需登录或 API Key。当前版本未签名。',
-              'Try it offline without a key. Chinese UI. Unsigned build.',
+              '桌面端需登录 GitHub 并自备 API Key。当前版本未签名。',
+              'Requires GitHub sign-in and your API key. Chinese UI. Unsigned.',
             )
           }}</small>
         </div>
@@ -202,8 +202,8 @@ watchEffect(() => {
           <p>
             {{
               t(
-                '建议完整解压到系统盘的用户应用目录，打开 JAgent.exe。在侧栏选择「协作演练 → 供应商延期」。',
-                'Extract the ZIP to a user applications folder on the system drive. Open JAgent.exe and select 协作演练 → 供应商延期.',
+                '打开 JAgent.exe，用 GitHub CLI 登录并验证服务商密钥。进入工作台后，点「偏好设置 → 返回离线示例」，再选「协作演练 → 供应商延期」。',
+                'Sign in via GitHub CLI and verify your provider key. Open 偏好设置 → 返回离线示例, then 协作演练 → 供应商延期.',
               )
             }}
           </p>

@@ -11,13 +11,15 @@ import {
 } from '../shared/models'
 
 interface Props {
+  requiresKey?: boolean
+  primary?: boolean
   item: ModelEntry
   disabled: boolean
   busy: string
   setBusy: (name: string) => void
   change: (value: ModelEntry) => void
 }
-export function ModelFields({ item, disabled, busy, setBusy, change }: Props) {
+export function ModelFields({ requiresKey, primary, item, disabled, busy, setBusy, change }: Props) {
   const [ids, setIds] = useState<string[]>([])
   const [message, setMessage] = useState({ error: false, text: '' })
   const report = useRef<HTMLElement>(null)
@@ -30,13 +32,16 @@ export function ModelFields({ item, disabled, busy, setBusy, change }: Props) {
   function patch(part: Partial<ModelEntry>) {
     if ('endpoint' in part || 'auth' in part || 'apiKey' in part) setIds([])
     clear()
-    change({ ...item, ...part, ...('endpoint' in part ? { apiKey: undefined } : {}) })
+    change({ ...item, ...part, ...('endpoint' in part ? { apiKey: undefined, hasKey: false } : {}) })
   }
   function provider(value: Provider) {
     if (value === item.provider) return
     clear()
     setIds([])
-    change({ ...newEntry(value, item.id), name: item.name })
+    const next = newEntry(value, item.id)
+    if (requiresKey && value !== 'llama') next.auth = 'key'
+    if (requiresKey && value === 'compatible') next.endpoint = ''
+    change({ ...next, name: item.name })
   }
   async function request(kind: 'test' | 'list' | FileKind) {
     if (disabled) return
@@ -91,7 +96,9 @@ export function ModelFields({ item, disabled, busy, setBusy, change }: Props) {
             id="model-provider"
             disabled={disabled}
             value={item.provider}
-            items={(Object.keys(providers) as Provider[]).map((id) => [id, providers[id].title])}
+            items={(Object.keys(providers) as Provider[]).map(
+              (id) => [id, providers[id].title, !!requiresKey && !!primary && id === 'llama'] as const,
+            )}
             change={provider}
           />
         </Field>
@@ -136,12 +143,15 @@ export function ModelFields({ item, disabled, busy, setBusy, change }: Props) {
             hint={
               normalized && normalized !== item.endpoint
                 ? '请求将发送到 ' + normalized
-                : '支持以 /v1 结尾的基础地址或完整请求地址。'
+                : requiresKey && item.provider !== 'compatible'
+                  ? '官方地址已固定。其他地址请选择 OpenAI 兼容。'
+                  : '支持以 /v1 结尾的基础地址或完整请求地址。'
             }
           >
             <input
               className="jinput"
               type="url"
+              readOnly={requiresKey && item.provider !== 'compatible'}
               id="model-endpoint"
               autoComplete="off"
               disabled={disabled}
@@ -150,23 +160,25 @@ export function ModelFields({ item, disabled, busy, setBusy, change }: Props) {
               onChange={(event) => patch({ endpoint: event.target.value })}
             />
           </Field>
-          <div className={cx('model-columns', 'credentials')}>
-            <Field label="凭据方式" id="model-credential">
-              <Select<ModelEntry['auth']>
-                label="凭据方式"
-                id="model-credential"
-                disabled={disabled}
-                value={item.auth}
-                items={[
-                  ['key', '手动输入'],
-                  ['env', '环境变量', !envAvailable],
-                  ['none', '无需密钥'],
-                ]}
-                change={(auth) => patch({ auth, apiKey: undefined })}
-              />
-            </Field>
+          <div className={requiresKey ? 'stack' : cx('model-columns', 'credentials')}>
+            {!requiresKey && (
+              <Field label="凭据方式" id="model-credential">
+                <Select<ModelEntry['auth']>
+                  label="凭据方式"
+                  id="model-credential"
+                  disabled={disabled}
+                  value={item.auth}
+                  items={[
+                    ['key', '手动输入'],
+                    ['env', '环境变量', !envAvailable],
+                    ['none', '无需密钥'],
+                  ]}
+                  change={(auth) => patch({ auth, apiKey: undefined })}
+                />
+              </Field>
+            )}
             {item.auth === 'key' ? (
-              <Field label="API 密钥" id="model-key">
+              <Field label={requiresKey ? 'API Key' : 'API 密钥'} id="model-key">
                 <input
                   className="jinput"
                   id="model-key"
@@ -193,6 +205,7 @@ export function ModelFields({ item, disabled, busy, setBusy, change }: Props) {
             <small className="model-key-caption r gap6">
               <Icon name="lock" size={13} />
               密钥由系统安全存储保护。变更服务地址后需要重新输入。
+              {requiresKey && '更改默认模型或密钥后，保存时会发送一次简短的验证请求，可能产生费用。'}
             </small>
           )}
         </>

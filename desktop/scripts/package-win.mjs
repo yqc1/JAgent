@@ -108,7 +108,8 @@ writeFileSync(
     2,
   ),
 )
-copyTree(join(desktop, 'dist'), join(app, 'dist'))
+// Explicitly ship the production host and the renderer, never the separately bundled test harness.
+for (const folder of ['host', 'view']) copyTree(join(desktop, 'dist', folder), join(app, 'dist', folder))
 for (const source of ['files', 'skills']) {
   copyTree(join(project, 'examples', 'daily', source), join(resources, 'daily', source))
 }

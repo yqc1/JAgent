@@ -1,4 +1,4 @@
-/** GitHub is an optional display identity for this app session. It conveys no workspace permissions. */
+/** A GitHub session identifies one local desktop profile. Business permissions are independent. */
 export type IdentityAction = 'current' | 'cli' | 'device' | 'poll' | 'open' | 'cancel' | 'disconnect'
 export interface IdentityState {
   cli: boolean

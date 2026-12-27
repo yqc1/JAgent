@@ -4,6 +4,8 @@ import type { ChatNote } from './controller'
 import { Brand, Button, Empty, errorText } from './ui'
 import type { ConnectionKind, Runtime } from '../shared/contracts'
 import { Studio } from './Studio'
+import { AccessGate } from './AccessGate'
+import type { AccessState } from '../shared/access'
 import './styles/theme.css'
 import './styles/base.css'
 import './styles/system.css'
@@ -21,9 +23,17 @@ import './styles/local.css'
 import './styles/plan.css'
 import './styles/review.css'
 import './styles/account.css'
+import './styles/access.css'
 
 type Mode = 'light' | 'dark' | 'system'
 function App() {
+  // Logging out must discard all transient drafts and callbacks from the old profile.
+  const [session, reset] = useState(0)
+  useEffect(() => window.jagent.onLock(() => reset((n) => n + 1)), [])
+  return <Session key={session} />
+}
+function Session() {
+  const [access, setAccess] = useState<AccessState>()
   const [runtime, setRuntime] = useState<Runtime>()
   const [error, setError] = useState('')
   const [mode, setMode] = useState<Mode>((localStorage.getItem('theme') as Mode) || 'dark')
@@ -35,11 +45,24 @@ function App() {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const update = () => setDark(mq.matches)
     mq.addEventListener('change', update)
+    let active = true
     window.jagent
-      .call('runtime')
-      .then(setRuntime)
-      .catch((e) => setError(errorText(e)))
-    return () => mq.removeEventListener('change', update)
+      .access()
+      .then(async (state) => {
+        if (!active) return
+        setAccess(state)
+        if (state.stage === 'ready') {
+          const value = await window.jagent.call('runtime')
+          if (active) setRuntime(value)
+        }
+      })
+      .catch((e) => {
+        if (active) setError(errorText(e))
+      })
+    return () => {
+      active = false
+      mq.removeEventListener('change', update)
+    }
   }, [])
   useEffect(() => {
     localStorage.setItem('theme', mode)
@@ -67,23 +90,27 @@ function App() {
     }
   }
   return (
-    <div className="ja" id="ja-v2" data-mode={theme} data-os={runtime?.platform}>
+    <div className="ja" id="ja-v2" data-mode={theme} data-os={runtime?.platform ?? access?.platform}>
       {runtime ? (
         <Studio key={generation} {...{ runtime, theme, mode, setMode, connect, connected, notes }} />
+      ) : access && access.stage !== 'ready' ? (
+        <AccessGate identity={access.identity} connected={connected} />
       ) : (
         <div className="boot">
           <Brand />
           {error ? (
-            <Empty title="暂时无法连接 Java 服务" icon="triangle" hint={error}>
+            <Empty title="暂时无法打开工作台" icon="triangle" hint={error}>
               <div className="r">
-                <Button onClick={() => connect('config')}>加载配置</Button>
-                <Button className="primary" onClick={() => connect('demo')}>
-                  使用离线示例
+                <Button className="primary" onClick={() => window.location.reload()}>
+                  重新连接
                 </Button>
+                {access?.identity.account && (
+                  <Button onClick={() => void window.jagent.identity('disconnect')}>退出登录</Button>
+                )}
               </div>
             </Empty>
           ) : (
-            <small>正在连接本机 Java 服务…</small>
+            <small>{access?.stage === 'ready' ? '正在连接本机 Java 服务…' : '正在打开 JAgent…'}</small>
           )}
         </div>
       )}

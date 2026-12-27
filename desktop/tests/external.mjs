@@ -1,3 +1,4 @@
+import { fixtureApp } from './fixture-app.mjs'
 import assert from 'node:assert/strict'
 import { assertWindow } from './window.mjs'
 import { _electron as electron } from 'playwright-core'
@@ -13,7 +14,7 @@ await withExpenseService(async (env) => {
   assert.equal((await fetch(url)).status, 401)
   const app = await electron.launch({
     executablePath: installed ? resolve(installed) : resolveElectron(),
-    args: installed ? [] : [desktop],
+    args: installed ? [] : [fixtureApp],
     env: { ...env, JAGENT_TEST: visible ? '0' : '1' },
     slowMo: visible ? 150 : 0,
   })

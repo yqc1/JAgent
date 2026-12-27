@@ -2,13 +2,23 @@
 
 **在桌面上组建自己的 Agent 团队。** 说出目标，逐人分配工具与技能，在一张图里追踪交接。原始依据变化时，只重做受影响的任务。
 
-**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
+**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.7.0/JAgent-Desktop-0.7.0-windows-x64-portable.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
 
 [![JAgent 桌面工作台，包含协作图、任务通信和待确认的在途数量](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=zh)
 
-用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java 和 Electron，无需安装开发环境。首次使用离线演练无需登录或 API Key。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip.sha256)。
+用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java 和 Electron，无需安装开发环境。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.7.0/JAgent-Desktop-0.7.0-windows-x64-portable.zip.sha256)。
 
-## 第一分钟，试试供应商延期
+## 首次进入工作台
+
+1. [登录 GitHub](docs/images/desktop-signin.png)。已登录 GitHub CLI 的用户，点击「使用 GitHub CLI 登录」。首次使用请先[安装 CLI](https://cli.github.com/)，运行 `gh auth login --hostname github.com`。
+2. [连接模型](docs/images/desktop-provider.png)。选择 DeepSeek、OpenAI、Anthropic 或兼容服务，填写**你自己的 API Key**。输入模型 ID 或点「读取模型列表」。
+3. 点「验证并进入工作台」。首次验证会发送一次简短请求，可能产生少量费用。密钥按 GitHub 账号加密保存在本机。[登录与数据说明](docs/github.md)
+
+想先了解交互？[在浏览器体验补货回放](https://yqc1.github.io/JAgent/?case=stock&lang=zh)，无需登录或填写密钥。
+
+## 试试供应商延期
+
+完成设置后，点「偏好设置 → 返回离线示例」。以下演练在本机使用示例数据，不再调用模型。
 
 1. 打开侧栏「协作演练」，选择「供应商延期」。库存和在途两项核对并行完成后，团队建议补货 **70 件**。
 2. 点「模拟供应商延期」。原本第 3 天到的 24 件货推迟至第 18 天，超出了备货周期。旧建议暂停验收。
@@ -24,7 +34,7 @@
 - **一句话组队**　先预览分工、依赖和通信范围，逐人设置[工具、技能、提示词和执行上限](docs/images/desktop-permissions.png)。可以只创建任务，也可以立即执行。
 - **任务通信**　支持定向提问、广播、引用、文件交接和反馈。查看依赖图时可以定位阻塞任务。
 - **本地任务**　在「模型与服务」配置 DeepSeek 或本地模型，再授权目录、技能和 MCP 服务。可以用会议纪要生成行动清单，或让三名成员核对报销明细。详见[本地任务指南](docs/local-tasks.md)。
-- **权限与身份**　GitHub 身份连接可选，仅用于本次桌面会话。服务权限、模型密钥和文件授权独立管理。[GitHub 连接说明](docs/github.md) · [使用边界](SECURITY.md)
+- **权限与身份**　桌面端需登录 GitHub 并验证个人密钥，工作区按账号分开。服务权限、模型密钥和文件授权独立管理。[GitHub 连接说明](docs/github.md) · [使用边界](SECURITY.md)
 - **按依赖重做**　只允许宿主明确开放、且仅使用读取与草稿工具的任务。服务端在预览和确认时检查版本、授权与依赖。详见[局部重做契约](docs/rework.md)。
 
 ## 给集成人员
@@ -52,7 +62,7 @@
 
 ## 从示例上手
 
-**Windows x64 便携包**　将 `JAgent-Desktop-*-windows-x64-portable.zip` 完整解压到用户应用目录，例如 `%LOCALAPPDATA%\Programs`，打开 `JAgent\JAgent.exe`。包内已包含 Java 和 Electron。首次启动进入离线工作台，示例无需 API 密钥。详见[启动和打包](desktop/README.md)。
+**Windows x64 便携包**　将 `JAgent-Desktop-*-windows-x64-portable.zip` 完整解压到用户应用目录，例如 `%LOCALAPPDATA%\Programs`，打开 `JAgent\JAgent.exe`。包内已包含 Java 和 Electron。首次启动需登录 GitHub 并验证个人 API Key，之后可切换到离线示例。详见[启动和打包](desktop/README.md)。
 
 - 打开侧栏[模型与服务](desktop/README.md#在界面中配置模型)，添加 DeepSeek、OpenAI、Anthropic、兼容 API 或本机 GGUF，测试连接并按 Agent 绑定模型。可在会话与单次指派中另选模型。「偏好设置 → 后端连接」显示 Java 与本地推理状态。[查看桌面实测记录](docs/verification.md)。
 - 用个人模型打开「会话 → 本地任务 → 载入练习示例」，从会议纪要生成行动清单，用 MCP 核对报销金额，或让三名 Agent 协作交接。参见[本地文件、技能、MCP 和改派示例](docs/local-tasks.md)。云模型可能收到所读资料并产生费用。
@@ -109,7 +119,7 @@ import '@jagent/vue/style.css'
 
 ## 连接模型
 
-- 桌面工作台通过「偏好设置」载入可信 JSON，或从源码执行 `.\jagent.cmd desktop --config examples/business.json`。先修改示例的模型 ID 和接口，按需配置密钥环境变量。[business.json](examples/business.json) 适合业务面板，[team.json](examples/team.json) 适合代码审查。切换连接前请结束正在运行的任务。
+- 桌面工作台通过「偏好设置」载入可信 JSON，或从源码执行 `.\jagent.cmd desktop --config examples/business.json`。先修改示例的模型 ID 和接口，按需配置密钥环境变量。使用启动参数时，完成登录和模型验证后在「偏好设置」点「返回启动配置」。[business.json](examples/business.json) 适合业务面板，[team.json](examples/team.json) 适合代码审查。切换连接前请结束正在运行的任务。
 - Swing 版可通过「模型设置」在本次进程中手动配置供应商，也可通过「加载配置」接入已有角色。
 - CLI 使用环境变量传入凭据。下面命令假定已经配置 `JAGENT_API_KEY`，并且账户能够使用示例指定的模型。请按实际情况替换模型 ID。
 

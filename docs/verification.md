@@ -32,13 +32,14 @@ npm --prefix "$starter/web" run build
 npm --prefix sdk/vue run test:spring
 ```
 
-To test the desktop windows, run `npm ci` with install scripts enabled inside `desktop`, run `npm run build` then `npm run test:e2e` on a graphical development machine. Use `npm run package:win` on Windows x64 to build and self-test a portable application. The [desktop guide](../desktop/README.md) describes optional model checks, including potential cost.
+To test the desktop windows, run `npm ci` with install scripts enabled inside `desktop`, run `npm run build` then `npm run test:e2e` on a graphical development machine. Use `npm run package:win` on Windows x64 to build and self-test a portable application. Run `npm run test:access` for just the sign-in and provider checks. It first opens the production build with a blank profile and checks that it rejects workspace operations. A separately bundled test host in a temporary directory then supplies a fake identity and a loopback model for the positive paths. The portable build only includes the production host and view. The [desktop guide](../desktop/README.md) describes live model checks and potential cost.
 
 ## What to look for
 
 | Check | Evidence |
 | --- | --- |
 | Desktop evidence, blocked stale approval, task scope and saved question | [Electron review](../desktop/tests/review.mjs) |
+| Desktop login, failed verification, profile separation, credential reset, sign-out and resume | [Access rules](../desktop/tests/access.test.ts) and [Electron + Java integration](../desktop/tests/access.mjs) |
 | GitHub identity, cancellation, minimum polling interval and denied scopes | [Offline protocol tests](../desktop/tests/identity.test.ts) |
 | Reading the new receipt without repeating inventory | [StockReviewTest](../jagent-examples/src/test/java/dev/jagent/examples/StockReviewTest.java) |
 | Java waits, restart and new browser origin | [Recovery check](../sdk/vue/tests/restart.mjs) |
@@ -54,9 +55,9 @@ To test the desktop windows, run `npm ci` with install scripts enabled inside `d
 
 ## 本机验收路径
 
-桌面端打开「协作演练 → 供应商延期」，模拟延期，在预览内确认两项受影响，取消后原任务版本不变。确认重做后应看到 70 → 94 件，库存运行和文件编号不变。验收后可再次演练，旧文件仍可查看。另一个案例在待答复时退出再打开，仍可选择归属项目。独立运行 `npm --prefix sdk/vue run test:soak` 可以实等 310 秒，验证原问题跨 JVM 恢复与验收状态。
+桌面端完成登录和模型验证后，通过「偏好设置 → 返回离线示例」打开「协作演练 → 供应商延期」，模拟延期，在预览内确认两项受影响，取消后原任务版本不变。确认重做后应看到 70 → 94 件，库存运行和文件编号不变。验收后可再次演练，旧文件仍可查看。另一个案例在待答复时退出再打开，仍可选择归属项目。独立运行 `npm --prefix sdk/vue run test:soak` 可以实等 310 秒，验证原问题跨 JVM 恢复与验收状态。
 
-可选的 `npm --prefix desktop run test:identity:live` 通过已登录的本机 GitHub CLI 核实当前身份并断开。设备授权网络请求由单元测试替身验证，真实授权另需项目方注册 OAuth 应用。
+可选的 `npm --prefix desktop run test:identity:live` 通过已登录的本机 GitHub CLI 核实当前身份，确认仍需配置服务商，然后退出。设备授权网络请求由单元测试替身验证，真实授权另需项目方注册 OAuth 应用。
 
 点击[交互回放](https://yqc1.github.io/JAgent/?case=travel&lang=zh)，先从一份凭证进入选择界面，答复后退回费用复核。检查行程核对仍为 v1，费用和汇总更新至 v2。回放使用合成数据，只有预先录制的路径。本机单文件应用则由 Java 根据用户操作即时执行任务和工具。
 

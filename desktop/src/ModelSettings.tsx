@@ -36,6 +36,7 @@ export function nameFor(item: ModelEntry) {
 }
 
 function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook) => void }) {
+  const { runtime } = useDesk()
   const fallback = book.entries.find((e) => e.id === book.defaultId)
   const choices = book.entries.map((entry): [string, string] => [entry.id, nameFor(entry)])
   return (
@@ -48,7 +49,14 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
         <Select
           id="default-model"
           label="工作区默认模型"
-          items={choices}
+          items={choices.map(
+            ([id, label]) =>
+              [
+                id,
+                label,
+                !!runtime.requiresKey && book.entries.find((e) => e.id === id)?.provider === 'llama',
+              ] as const,
+          )}
           value={book.defaultId}
           change={(defaultId) => change({ ...book, defaultId })}
         />
@@ -130,8 +138,10 @@ export function ModelSettings() {
     setConfirm('')
     setError('')
   }
-  function add(provider: Provider = 'compatible') {
+  function add(provider: Provider = runtime.requiresKey ? 'deepseek' : 'compatible') {
     const entry = newEntry(provider, 'm_' + crypto.randomUUID().replaceAll('-', '').slice(0, 16))
+    if (runtime.requiresKey && provider !== 'llama') entry.auth = 'key'
+    if (runtime.requiresKey && provider === 'compatible') entry.endpoint = ''
     change({
       ...book,
       entries: [...book.entries, entry],
@@ -143,7 +153,13 @@ export function ModelSettings() {
   function remove() {
     const entries = book.entries.filter((entry) => entry.id !== focus)
     const bindings = Object.fromEntries(Object.entries(book.bindings).filter(([, value]) => value !== focus))
-    const defaultId = book.defaultId === focus ? (entries[0]?.id ?? '') : book.defaultId
+    const nextDefault = entries.find((entry) => !runtime.requiresKey || entry.provider !== 'llama')
+    if (entries.length && !nextDefault) {
+      setConfirm('')
+      setError('工作台需要有 API Key 的默认模型。请先添加其他服务商，或先移除本机模型。')
+      return
+    }
+    const defaultId = book.defaultId === focus ? (nextDefault?.id ?? '') : book.defaultId
     change({ ...book, entries, defaultId, bindings })
     select(defaultId)
   }
@@ -159,13 +175,17 @@ export function ModelSettings() {
     try {
       const submitted = normalizeBook(book)
       const next = await api.applyModels(submitted)
-      connected(next)
+      if (next) connected(next)
     } catch (e) {
       setError(errorText(e))
       setBusy('')
     }
   }
-  const title = book.entries.length ? '保存并应用' : '保存并返回示例'
+  const title = book.entries.length
+    ? '保存并应用'
+    : runtime.requiresKey
+      ? '清除密钥并重新设置'
+      : '保存并返回示例'
   return (
     <Modal
       title="模型与服务"
@@ -196,12 +216,12 @@ export function ModelSettings() {
                 <small className="amber">请先结束运行或处理待审批任务。</small>
               ) : book.entries.length ? (
                 <Check
-                  label="启动时使用个人模型"
+                  label={runtime.requiresKey ? '登录后自动验证模型' : '启动时使用个人模型'}
                   disabled={!editing}
                   checked={book.autoStart}
                   change={(autoStart) => change({ ...book, autoStart })}
                 >
-                  启动时使用个人模型
+                  {runtime.requiresKey ? '登录后自动验证模型' : '启动时使用个人模型'}
                 </Check>
               ) : null}
             </div>
@@ -311,7 +331,12 @@ export function ModelSettings() {
                   ) : (
                     <Button
                       icon="check"
-                      disabled={!editing}
+                      disabled={!editing || (!!runtime.requiresKey && selected.provider === 'llama')}
+                      title={
+                        runtime.requiresKey && selected.provider === 'llama'
+                          ? '工作区默认模型需要 API Key。可在会话或 Agent 绑定中使用本机模型。'
+                          : undefined
+                      }
                       className="ghost small"
                       onClick={() => change({ ...book, defaultId: focus })}
                     >
@@ -327,6 +352,8 @@ export function ModelSettings() {
                 </div>
               </div>
               <ModelFields
+                requiresKey={runtime.requiresKey}
+                primary={book.defaultId === focus}
                 item={selected}
                 disabled={!editing}
                 busy={busy}
@@ -343,20 +370,26 @@ export function ModelSettings() {
             <div className="stack gap16">
               <Empty title="连接你的第一个模型" icon="cube" hint="选择服务商，或使用本机运行的模型。" />
               <div className="model-providers">
-                {providersInOrder.map((provider) => (
-                  <Hit
-                    key={provider}
-                    className="model-row"
-                    disabled={!editing}
-                    icon={provider === 'llama' ? 'monitor' : 'cube'}
-                    onClick={() => add(provider)}
-                  >
-                    <b>{providers[provider].title}</b>
-                    <Icon name="right" size={14} />
-                  </Hit>
-                ))}
+                {providersInOrder
+                  .filter((provider) => !runtime.requiresKey || provider !== 'llama')
+                  .map((provider) => (
+                    <Hit
+                      key={provider}
+                      className="model-row"
+                      disabled={!editing}
+                      icon={provider === 'llama' ? 'monitor' : 'cube'}
+                      onClick={() => add(provider)}
+                    >
+                      <b>{providers[provider].title}</b>
+                      <Icon name="right" size={14} />
+                    </Hit>
+                  ))}
               </div>
-              <small>测试连接会发送一条短消息。保存时会检查配置，应用后可返回离线示例。</small>
+              <small>
+                {runtime.requiresKey
+                  ? '清除后需要重新配置 API Key 才能打开工作台。'
+                  : '测试连接会发送一条短消息。保存时会检查配置，应用后可返回离线示例。'}
+              </small>
             </div>
           )}
         </div>

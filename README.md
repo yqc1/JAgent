@@ -7,15 +7,23 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-1a8977.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/yqc1/JAgent)](https://github.com/yqc1/JAgent/releases/latest)
 
-**[Download for Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip)** · [Watch the 30-second demo](https://yqc1.github.io/JAgent/?lang=en&watch=1) · [Desktop guide](docs/en.md) · [中文文档](README.zh-CN.md)
+**[Download for Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.7.0/JAgent-Desktop-0.7.0-windows-x64-portable.zip)** · [Watch the 30-second demo](https://yqc1.github.io/JAgent/?lang=en&watch=1) · [Desktop guide](docs/en.md) · [中文文档](README.zh-CN.md)
 
 [![JAgent Desktop with four agent assignments, a live handoff feed and an owner decision about a shipment](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=en)
 
-Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the entire ZIP to a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. The portable build includes Java and Electron. The interface is currently in Chinese. The [website](https://yqc1.github.io/JAgent/?lang=en) has an English walkthrough. The Windows preview is unsigned. [Check the SHA-256 digest](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64-portable.zip.sha256) or [browse all downloads](https://github.com/yqc1/JAgent/releases/tag/v0.6.0).
+Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the entire ZIP to a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. The portable build includes Java and Electron. The interface is currently in Chinese. The [website](https://yqc1.github.io/JAgent/?lang=en) has an English walkthrough. The Windows preview is unsigned. [Check the SHA-256 digest](https://github.com/yqc1/JAgent/releases/download/v0.7.0/JAgent-Desktop-0.7.0-windows-x64-portable.zip.sha256) or [browse all downloads](https://github.com/yqc1/JAgent/releases/tag/v0.6.0).
 
-## Try it in a minute
+## Open your first workspace
 
-No account, model key or installation required. The two exercises use synthetic records and run on the local Java service.
+1. [Sign in to GitHub](docs/images/desktop-signin.png) with GitHub CLI. If needed, [install the CLI](https://cli.github.com/) and run `gh auth login --hostname github.com` first.
+2. [Choose a provider](docs/images/desktop-provider.png) and enter **your own API key**. Choose DeepSeek, OpenAI, Anthropic or a compatible endpoint. Enter a model ID or fetch the available models.
+3. Click **验证并进入工作台** to verify the model and enter. This sends one short request that may incur charges. The key is encrypted locally for your GitHub profile. [Sign-in and storage](docs/github.md)
+
+Want to explore before connecting a model? [Open the interactive browser replay](https://yqc1.github.io/JAgent/?case=stock&lang=en) without a login or key.
+
+## Try the supplier delay exercise
+
+After setup, open **偏好设置 → 返回离线示例**. The two exercises use synthetic records and run on the local Java service without additional model calls.
 
 1. Choose **协作演练** in the sidebar, then **供应商延期** (supplier delay). Two agents check inventory and an inbound shipment. A third recommends ordering **70** units.
 2. Click **模拟供应商延期**. The delivery slips beyond the planning window. Approval of the old recommendation stops.

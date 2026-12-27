@@ -15,11 +15,10 @@ import { mkdtempSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { ModelWorkspace } from './model-workspace'
-import { GitHubIdentity } from './identity'
+import { identity, loginRequired } from './login-policy'
+import { keyed, checkProfile, type AccessState } from '../shared/access'
 import type { IdentityAction } from '../shared/identity'
 
-declare const BUILD_GITHUB_CLIENT_ID: string
-const identity = new GitHubIdentity(process.env.JAGENT_GITHUB_CLIENT_ID ?? BUILD_GITHUB_CLIENT_ID)
 import { LocalDialogs } from './local-dialogs'
 import type { LocalKind, LocalRequest } from '../shared/local'
 import type { ModelBook, ModelEntry, FileKind } from '../shared/models'
@@ -50,16 +49,54 @@ if (process.env.JAGENT_DATA_DIR) {
   app.setPath('userData', process.env.JAGENT_DATA_DIR)
 }
 app.setName('JAgent')
-const models = new ModelWorkspace(app.getPath('userData'), useModel)
+type Profile = { owner?: number; home?: string; models: ModelWorkspace; local: LocalDialogs; ready: boolean }
+function openProfile(owner?: number): Profile {
+  const base = app.getPath('userData')
+  const home = owner ? join(base, 'profiles', 'github-' + owner) : undefined
+  return {
+    owner,
+    home,
+    models: new ModelWorkspace(home ?? base, useModel, owner ? 'github:' + owner : undefined),
+    local: new LocalDialogs(home ?? base),
+    ready: !loginRequired,
+  }
+}
+let active: Profile | undefined = loginRequired ? undefined : openProfile()
+function profile() {
+  if (!active || (loginRequired && (!active.owner || identity.current().account?.id !== active.owner)))
+    throw Error('请先登录 GitHub')
+  return active
+}
+function workspace() {
+  const p = profile()
+  if (!p.ready) throw Error('请先验证服务商和 API Key')
+  return p
+}
+function accessState(): AccessState {
+  return {
+    identity: identity.current(),
+    platform: process.platform,
+    stage: !active ? 'login' : active.ready ? 'ready' : 'provider',
+  }
+}
+function currentConnection(next: RuntimeConnection, p: Profile) {
+  if (quitting || active !== p) {
+    next.close()
+    throw Error('此会话已结束')
+  }
+  if (loginRequired) next.info.requiresKey = true
+  return next
+}
 const explicitStart = !verify && !useModel && !!(process.env.JAGENT_CONFIG || process.env.JAGENT_DESKTOP_PORT)
 let hasStartup = explicitStart || useModel
 
 async function startup() {
-  if (!explicitStart && !verify && (await models.autoStart())) {
+  const { models, home } = workspace()
+  if (!explicitStart && !verify && (loginRequired || (await models.autoStart()))) {
     hasStartup = true
     return models.activate()
   }
-  return connect(process.env.JAGENT_CONFIG || undefined, !!process.env.JAGENT_DESKTOP_PORT)
+  return connect(process.env.JAGENT_CONFIG || undefined, !!process.env.JAGENT_DESKTOP_PORT, undefined, home)
 }
 
 const subscriptions = new Map<number, AbortController>()
@@ -92,13 +129,14 @@ function windowColors(mode: Appearance) {
 }
 
 async function backend() {
+  const p = workspace()
   if (service) return service
   if (!starting) {
-    starting = startup()
+    starting = startup().then((next) => currentConnection(next, p))
     starting
       .then(
         (value) => {
-          if (quitting) value.close()
+          if (quitting || active !== p) value.close()
           else service = value
         },
         () => {},
@@ -116,21 +154,53 @@ async function requireIdle(target: RuntimeConnection) {
     throw Error('请先结束正在进行的任务')
 }
 
+let checking = false
+function lockProfile(signOut: boolean) {
+  unsubscribeAll()
+  const old = service
+  service = null
+  old?.close()
+  active?.local.reset()
+  if (signOut) {
+    active?.models.close()
+    active = undefined
+    hasStartup = explicitStart || useModel
+  } else if (active) {
+    active.models.stop()
+    active.ready = false
+  }
+  if (!quitting && main && !main.isDestroyed()) main.webContents.send('account:locked')
+}
+
 function installModels() {
-  let checking = false
   function authorize(event: IpcMainInvokeEvent) {
     if (!trusted(event) || switching || checking || quitting || !main) throw Error('模型服务正忙，请稍后重试')
+    profile()
     return main
   }
   ipcMain.handle('models:read', async (event) => {
     authorize(event)
-    return models.store.read()
+    return profile().models.store.read()
+  })
+  ipcMain.handle('models:reset', async (event) => {
+    authorize(event)
+    const p = profile()
+    if (!p.owner || p.ready) throw Error('请在模型与服务中管理当前配置')
+    switching = true
+    try {
+      await p.models.store.clearForSetup()
+      lockProfile(false)
+    } finally {
+      switching = false
+    }
   })
   for (const action of ['test', 'list'] as const) {
     ipcMain.handle('models:' + action, async (event, entry: ModelEntry) => {
       authorize(event)
       checking = true
       try {
+        const { ready, models } = profile()
+        if (loginRequired && (!ready || entry.provider !== 'llama')) keyed(entry, action === 'list')
         return await models[action](entry)
       } finally {
         checking = false
@@ -139,6 +209,7 @@ function installModels() {
   }
   ipcMain.handle('models:file', async (event, kind: FileKind) => {
     const win = authorize(event)
+    const { models } = workspace()
     if (kind !== 'server' && kind !== 'weights') throw Error('文件类型无效')
     const server = kind === 'server'
     const answer = await dialog.showOpenDialog(win, {
@@ -150,18 +221,19 @@ function installModels() {
     })
     return answer.canceled ? null : models.store.allow(kind, answer.filePaths[0])
   })
-  const local = new LocalDialogs()
   ipcMain.on('local:clear', (event) => {
-    if (trusted(event)) local.reset()
+    if (trusted(event)) active?.local.reset()
   })
   ipcMain.handle('local:reveal', async (event) => {
     authorize(event)
+    const { local } = workspace()
     const folder = service?.info.localTasks?.path
     if (!folder) throw Error('未连接本地任务目录')
     return local.reveal(folder)
   })
   ipcMain.handle('local:choose', async (event, kind: LocalKind | 'example') => {
     const win = authorize(event)
+    const { local } = workspace()
     if (!service?.info.personal) throw Error('请先启用个人模型')
     checking = true
     try {
@@ -171,28 +243,66 @@ function installModels() {
     }
   })
 
-  async function activate(event: IpcMainInvokeEvent, input?: ModelBook, request?: LocalRequest | null) {
-    const win = authorize(event)
+  function install(p: Profile, next: RuntimeConnection) {
+    currentConnection(next, p)
+    const previous = service
+    unsubscribeAll()
+    p.local.reset()
+    p.ready = true
+    next.info.canRestore = explicitStart
+    service = next
+    previous?.close()
+    return next.info
+  }
+
+  // A returning user can enter without another paid completion. Never send a new key on resume.
+  ipcMain.handle('account:resume', async (event) => {
+    authorize(event)
+    const p = profile()
+    if (p.ready) return (await backend()).info
     switching = true
     try {
-      const previous = await backend()
-      if (!input && (!previous.info.personal || request === undefined)) throw Error('请先启用个人模型')
-      await requireIdle(previous)
+      const book = await p.models.store.read()
+      if (!book.autoStart || !book.entries.length) return null
+      const { entry: chosen } = checkProfile(book, book, true)
+      if (!book.entries.find((e) => e.id === chosen.id)?.hasKey) return null
+      const ids = await p.models.list(chosen)
+      if (!ids.includes(chosen.model))
+        throw Error('当前密钥的模型列表中没有已保存的模型，请重新选择或手动验证')
+      if (quitting || active !== p) throw Error('此会话已结束')
+      hasStartup = true
+      return install(p, await p.models.activate())
+    } finally {
+      switching = false
+    }
+  })
+
+  async function activate(event: IpcMainInvokeEvent, input?: ModelBook, request?: LocalRequest | null) {
+    const win = authorize(event)
+    const p = profile()
+    const { models, local } = p
+    if (!input) workspace()
+    switching = true
+    try {
+      const previous = p.ready ? await backend() : null
+      if (!input && (!previous?.info.personal || request === undefined)) throw Error('请先启用个人模型')
+      if (previous) await requireIdle(previous)
+      if (loginRequired && input) {
+        if (p.ready && input.entries?.length === 0) {
+          await models.store.commit(await models.store.prepare(input))
+          lockProfile(false)
+          return null
+        }
+        const checked = checkProfile(input, await models.store.read(), !p.ready)
+        if (checked.verify) await models.test(checked.entry)
+        input = checked.book
+      }
       const access =
         request === undefined || request === null ? undefined : await local.authorize(win, request)
-      if (quitting) throw Error('应用已关闭')
+      if (quitting || active !== p) throw Error('此会话已结束')
       const next = await models.activate(input, access)
-      local.reset()
-      if (quitting) {
-        next.close()
-        throw Error('应用已关闭')
-      }
-      hasStartup = explicitStart || (await models.autoStart())
-      next.info.canRestore = explicitStart
-      unsubscribeAll()
-      service = next
-      previous.close()
-      return next.info
+      hasStartup = explicitStart || loginRequired || (await models.autoStart())
+      return install(p, next)
     } finally {
       switching = false
     }
@@ -203,25 +313,46 @@ function installModels() {
 
 function installApi() {
   installModels()
-  ipcMain.handle('account:github', (event, action: IdentityAction) => {
+  ipcMain.handle('account:access', (event) => {
     if (!trusted(event) || quitting) throw Error('此页面无法使用账号服务')
-    return identity.run(action, headless ? undefined : (url) => shell.openExternal(url))
+    return accessState()
+  })
+  ipcMain.handle('account:cli-guide', async (event) => {
+    if (!trusted(event) || quitting || headless || active) throw Error('无法打开安装指南')
+    await shell.openExternal('https://cli.github.com/')
+  })
+  ipcMain.handle('account:github', async (event, action: IdentityAction) => {
+    if (!trusted(event) || quitting) throw Error('此页面无法使用账号服务')
+    if (action === 'disconnect' && (switching || checking || starting))
+      throw Error('正在切换服务，请稍后退出登录')
+    const state = await identity.run(action, headless ? undefined : (url) => shell.openExternal(url))
+    if (quitting || !trusted(event)) throw Error('窗口已关闭')
+    if (loginRequired) {
+      if (action === 'disconnect') lockProfile(true)
+      else if (state.account && !active && identity.current().account?.id === state.account.id)
+        active = openProfile(state.account.id)
+    }
+    return state
   })
   ipcMain.handle('jagent:call', async (event, method: keyof Methods, payload: unknown) => {
     if (!trusted(event)) throw Error('拒绝来自其他页面的请求')
     if (switching && ['act', 'command', 'start', 'create', 'fork', 'plan'].includes(method))
       throw Error('正在切换服务，请稍后重试')
+    const p = workspace()
     const target = await backend()
+    if (active !== p || !p.ready) throw Error('此会话已结束')
     if (method === 'runtime') return target.info
     const result = await request(target.root, target.token, route(method, payload))
+    if (active !== p || !p.ready) throw Error('此会话已结束')
     if (method === 'health' && target.info.localModel) {
-      return { ...result, inference: (await models.ready()) ? 'ready' : 'unavailable' }
+      return { ...result, inference: (await p.models.ready()) ? 'ready' : 'unavailable' }
     }
     return result
   })
   ipcMain.on('jagent:watch', async (event, key: number, topic: Topic, id: string, cursor: number) => {
     if (!trusted(event) || !Number.isSafeInteger(key) || subscriptions.has(key) || subscriptions.size >= 40)
       return
+    if (!active?.ready) return
     const controller = new AbortController()
     subscriptions.set(key, controller)
     const send = (notice: unknown) => {
@@ -250,6 +381,8 @@ function installApi() {
   ipcMain.handle('jagent:connect', async (event, kind: ConnectionKind) => {
     if (!trusted(event) || !main || switching || !['demo', 'config', 'restart', 'startup'].includes(kind))
       return null
+    const p = workspace()
+    const { models } = p
     switching = true
     try {
       if (kind === 'startup' && (!hasStartup || !service?.info.canRestore)) return null
@@ -295,7 +428,14 @@ function installApi() {
           service = null
         }
       }
-      const next = await (personalRestart ? models.activate() : restore ? startup() : connect(config))
+      const next = currentConnection(
+        await (personalRestart
+          ? models.activate()
+          : restore
+            ? startup()
+            : connect(config, false, undefined, p.home)),
+        p,
+      )
       if (!restore && hasStartup && (!personalRestart || explicitStart)) next.info.canRestore = true
       if (quitting) {
         next.close()
@@ -379,14 +519,14 @@ function createWindow() {
           `(async()=>{
         const until=Date.now()+18000
         while(Date.now()<until){
-          if(document.querySelectorAll('[data-node]').length===4){
-            const {board}=await window.jagent.call('board',{id:'welcome'})
-            const panel=await window.jagent.call('panel',{id:'purchase'})
-            const plan=await window.jagent.call('plan',{boardId:board.id,goal:'分两步核对售后',record:{panelId:'support',recordId:'JA-1047'}})
-            return board.tasks.length===4 && board.tasks[2].status==='waiting' && !window.require && !window.process
-              && !!document.querySelector('.team-plan-btn') && panel.spec.fields.some(f=>f.kind==='DECIMAL')
-              && panel.spec.actions[0].requiresApproval && plan.steps.length===2 && plan.expectedVersion===board.version
-              && plan.steps[1].spec.deps[0]===plan.steps[0].id
+          if(document.querySelector('[data-access="login"]')){
+            const status=await window.jagent.access()
+            const denied=async fn=>{try{await fn();return false}catch{return true}}
+            return status.stage==='login' && !status.identity.account && !window.require && !window.process
+              && !document.querySelector('.shell')
+              && await denied(()=>window.jagent.call('runtime'))
+              && await denied(()=>window.jagent.modelBook())
+              && await denied(()=>window.jagent.connect('demo'))
           }
           await new Promise(resolve=>setTimeout(resolve,100))
         }
@@ -453,7 +593,7 @@ else {
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', () => {
     quitting = true
-    models.close()
+    active?.models.close()
     unsubscribeAll()
     service?.close()
   })

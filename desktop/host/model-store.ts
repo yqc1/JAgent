@@ -32,7 +32,7 @@ async function seal(value: object) {
     !(await safeStorage.isAsyncEncryptionAvailable()) ||
     (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
   )
-    throw Error('系统安全存储不可用，请解锁系统密钥库或使用环境变量')
+    throw Error('系统安全存储不可用，请先解锁系统密钥库')
   try {
     return (await safeStorage.encryptStringAsync(JSON.stringify(value))).toString('base64')
   } catch {
@@ -66,13 +66,21 @@ export class ModelStore {
   constructor(
     root: string,
     private readonly localBoot: boolean,
+    private readonly owner?: string,
   ) {
     this.file = join(root, 'models.json')
   }
 
+  private scope(entry: ModelEntry) {
+    return this.owner ? JSON.stringify([this.owner, scope(entry)]) : scope(entry)
+  }
+
   private bootstrap(): Stored {
     const book = emptyBook()
-    if (this.localBoot) {
+    if (
+      this.localBoot &&
+      (!this.owner || (process.env.JAGENT_LLAMA_SERVER && process.env.JAGENT_GGUF_MODEL))
+    ) {
       const server = process.env.JAGENT_LLAMA_SERVER || ''
       const weights = process.env.JAGENT_GGUF_MODEL || ''
       const model = process.env.JAGENT_LOCAL_MODEL_ID || basename(weights) || 'local'
@@ -127,7 +135,7 @@ export class ModelStore {
     const grant = prior && (await open(source.secrets[entry.id]))
     const authorized =
       prior &&
-      ((grant?.id === prior.id && grant.scope === scope(prior)) ||
+      ((grant?.id === prior.id && grant.scope === this.scope(prior)) ||
         (this.localBoot &&
           prior.server === process.env.JAGENT_LLAMA_SERVER &&
           prior.weights === process.env.JAGENT_GGUF_MODEL))
@@ -152,7 +160,7 @@ export class ModelStore {
     if (entry.apiKey) return entry.apiKey
     const saved = await open((await this.load()).secrets[entry.id])
     if (!saved?.key) throw Error(`请为「${entry.name || providers[entry.provider].title}」输入 API 密钥`)
-    if (saved.id !== entry.id || saved.scope !== scope(entry))
+    if (saved.id !== entry.id || saved.scope !== this.scope(entry))
       throw Error('服务商或地址已更改，请重新输入密钥')
     return saved.key
   }
@@ -170,15 +178,22 @@ export class ModelStore {
           entry.server !== process.env.JAGENT_LLAMA_SERVER ||
           entry.weights !== process.env.JAGENT_GGUF_MODEL
         )
-          secrets[entry.id] = await seal({ id: entry.id, scope: scope(entry) })
+          secrets[entry.id] = await seal({ id: entry.id, scope: this.scope(entry) })
       } else if (entry.auth === 'key') {
         const key = await this.key(entry)
-        secrets[entry.id] = await seal({ id: entry.id, scope: scope(entry), key })
+        secrets[entry.id] = await seal({ id: entry.id, scope: this.scope(entry), key })
       }
     }
     book.revision++
     book.entries = book.entries.map((e) => withoutCredentials(e, e.auth === 'key'))
     return { book, secrets }
+  }
+
+  // Recovery must also work when the stored file cannot be parsed or decrypted.
+  async clearForSetup() {
+    const book = emptyBook()
+    book.revision = (this.current?.book.revision ?? 0) + 1
+    await this.commit({ book, secrets: {} })
   }
 
   async commit(prepared: Stored) {

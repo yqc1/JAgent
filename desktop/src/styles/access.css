@@ -1,0 +1,560 @@
+.ja .access-gate {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(300px, 1.03fr) 1fr;
+  background: var(--bg);
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+}
+.ja .access-drag {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 0 30px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 3;
+  font-size: 16px;
+  letter-spacing: -0.45px;
+  color: var(--sub);
+}
+.ja .access-drag .wordmark {
+  color: var(--text);
+  font-weight: 650;
+  font-size: 19px;
+  letter-spacing: -0.65px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ja .access-drag .brand {
+  width: 26px;
+  height: 26px;
+  color: var(--action);
+}
+.ja[data-os='darwin'] .access-drag {
+  padding-left: 90px;
+}
+.ja .login-art {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  --a: color-mix(in srgb, var(--action) 28%, transparent);
+  background:
+    radial-gradient(
+      ellipse 80% 52% at 49% 49%,
+      color-mix(in srgb, var(--purple) 12%, transparent),
+      transparent 84%
+    ),
+    radial-gradient(ellipse 34% 39% at 25% 64%, #3d84ff14, transparent),
+    radial-gradient(ellipse 40% 47% at 69% 34%, #ae5cf919, transparent);
+}
+.ja .login-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--a) 0.85px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 63% 55% at center, #000 0%, transparent 94%);
+  opacity: 0.64;
+}
+.ja .login-sky {
+  position: relative;
+  width: min(85%, 72vh, 660px);
+  aspect-ratio: 1;
+}
+.ja .login-orbits {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.ja .login-orbits::before,
+.ja .login-orbits::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 1px dashed var(--a);
+  width: 87%;
+  aspect-ratio: 1;
+  opacity: 0.38;
+}
+.ja .login-orbits::after {
+  width: 63%;
+  border-style: solid;
+  opacity: 0.24;
+}
+.ja .login-track {
+  position: absolute;
+  width: 94%;
+  height: 45%;
+  border-radius: 50%;
+  border: 1px solid var(--a);
+  background: linear-gradient(143deg, #b8a2ff0a, transparent 40%, #cab5ff05);
+  transform: rotate(-30deg);
+  box-shadow:
+    0 0 30px #9364ff09,
+    inset 0 0 24px #9771fe0a;
+}
+.ja .login-track::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid var(--action);
+  opacity: 0.88;
+  mask-image: linear-gradient(106deg, transparent 5%, #000 25%, transparent 45%, transparent 79%, #000);
+}
+.ja .track-1 {
+  transform: rotate(39deg);
+  width: 90%;
+  height: 45%;
+  opacity: 0.8;
+}
+.ja .track-2 {
+  transform: rotate(96deg);
+  width: 82%;
+  height: 35%;
+  opacity: 0.46;
+}
+.ja .login-track s {
+  position: absolute;
+  left: 47%;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #edebff;
+  box-shadow:
+    0 0 8px 3px #a889ff88,
+    0 0 18px 6px #885eff44;
+}
+.ja .track-1 s {
+  top: auto;
+  bottom: -3px;
+}
+.ja .track-2 s {
+  left: 5%;
+  top: 26%;
+}
+.ja .login-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 33%;
+  transform: rotate(-10deg);
+  background:
+    radial-gradient(ellipse at 74% 5%, #fbf1ff 0%, transparent 19%),
+    radial-gradient(ellipse at 15% 76%, #b7c3ff 0%, transparent 38%),
+    linear-gradient(144deg, #c2b0ff 3%, #8b65fa 32%, #5933b2 80%, #b591ff 100%);
+  box-shadow:
+    inset 0 1px 2px 1px #fff9,
+    inset 0 -7px 12px #30057866,
+    0 14px 24px #24096250,
+    0 0 46px 10px #9466ff35,
+    0 0 104px 27px #8a5eff24;
+}
+.ja .login-core::after {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border: 1px solid #fff4;
+  border-radius: 30%;
+}
+.ja .login-core .wordmark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  font-size: 0;
+  line-height: 0;
+  color: #fff;
+}
+.ja .login-core .brand {
+  position: absolute;
+  width: 68%;
+  height: 68%;
+  color: #fff;
+  filter: drop-shadow(0 4px 5px #43218a55);
+}
+.ja .login-satellite {
+  position: absolute;
+  padding: 1%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 13%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(155deg, var(--raised), color-mix(in srgb, var(--field) 76%, transparent));
+  border: 1px solid var(--a);
+  box-shadow:
+    0 8px 20px #0002,
+    0 0 0 6px color-mix(in srgb, var(--purple) 4%, transparent);
+}
+.ja .login-satellite .portrait {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: contain;
+}
+.ja .satellite-lumen {
+  left: 22%;
+  top: 25%;
+  width: 13.8%;
+}
+.ja .satellite-nova {
+  left: 78%;
+  top: 72%;
+  width: 15%;
+}
+.ja .satellite-echo {
+  left: 76%;
+  top: 22%;
+  width: 11%;
+}
+.ja .satellite-vega {
+  left: 18%;
+  top: 74%;
+  width: 11.6%;
+}
+.ja .access-side {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: 72px clamp(34px, 5.5vw, 96px) 44px clamp(12px, 3vw, 60px);
+  z-index: 1;
+}
+.ja .access-column {
+  width: 100%;
+  max-width: 414px;
+  margin: auto;
+}
+.ja .access-steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--sub);
+  margin-bottom: 32px;
+}
+.ja .access-steps span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ja .access-steps i {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  font: 600 12px var(--sans);
+  border: 1px solid var(--strong);
+}
+.ja .access-steps b {
+  height: 1px;
+  width: 35px;
+  background: var(--strong);
+}
+.ja .access-steps [aria-current],
+.ja .step-complete {
+  color: var(--action);
+}
+.ja .access-steps [aria-current] i {
+  background: var(--action);
+  color: var(--onAction);
+  border-color: var(--action);
+}
+.ja .step-complete i {
+  background: var(--tint);
+  border-color: transparent;
+}
+.ja .access-form {
+  display: grid;
+  gap: 22px;
+}
+.ja .access-form h1 {
+  font-size: clamp(28px, 2.4vw, 36px);
+  letter-spacing: -1.1px;
+  line-height: 1.28;
+  font-weight: 650;
+}
+.ja .access-form header p {
+  font-size: 15px;
+  color: var(--muted);
+  margin-top: 12px;
+  line-height: 1.65;
+}
+.ja .access-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+.ja .access-actions .btn,
+.ja .access-submit.btn {
+  min-height: 46px;
+  border-radius: var(--r3);
+  font-size: 15px;
+  font-weight: 600;
+  gap: 10px;
+}
+.ja .btn.github-primary {
+  background: var(--text);
+  color: var(--bg);
+  border: none;
+}
+.ja .btn.github-primary:not(:disabled):hover {
+  background: var(--body);
+  color: var(--bg);
+}
+.ja .login-guide {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ja .login-guide summary {
+  width: fit-content;
+  outline-offset: 4px;
+}
+.ja .login-guide summary:hover {
+  color: var(--text);
+}
+.ja .login-guide p {
+  margin-top: 10px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.ja .login-guide code,
+.ja .login-code {
+  display: block;
+  user-select: all;
+  background: var(--field);
+  border-radius: var(--r2);
+  padding: 10px 14px;
+  margin-top: 10px;
+  color: var(--body);
+  font: 13px var(--mono);
+}
+.ja .login-code {
+  margin: 0;
+  text-align: center;
+  color: var(--action);
+  letter-spacing: 4px;
+  font-size: 24px;
+}
+.ja .access-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.ja .login-form .access-note {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 5px;
+}
+.ja .access-note svg {
+  margin-top: 3px;
+}
+.ja .access-error {
+  color: var(--red);
+  font-size: 13px;
+  line-height: 1.6;
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  border-radius: var(--r2);
+  padding: 10px 13px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ja .access-profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 11px;
+}
+.ja .access-profile > span,
+.ja .access-label small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ja .access-profile > span {
+  font-size: 14px;
+}
+.ja .access-link.btn {
+  padding: 0;
+  height: 22px;
+  border: none;
+  min-height: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--action);
+  font-size: 13px;
+}
+.ja .access-link.btn:enabled:hover {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--actionHover);
+}
+.ja .access-fields {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.ja .access-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.ja .access-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--body);
+}
+.ja .access-label label {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.ja .access-field input,
+.ja .access-field select,
+.ja .access-fields .jinput {
+  height: 43px;
+  width: 100%;
+  border-radius: var(--r2);
+  font-size: 14px;
+}
+.ja .access-field .jselect {
+  width: 100%;
+}
+.ja .access-secret {
+  position: relative;
+}
+.ja .access-secret .jinput {
+  padding-right: 45px;
+}
+.ja .access-secret button {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 33px;
+  height: 33px;
+  border-radius: var(--r1);
+  color: var(--muted);
+}
+.ja .access-secret button:enabled:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+.ja .access-providers {
+  padding: 4px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.85fr 1.08fr 0.96fr;
+  border-radius: var(--r3);
+  background: var(--rail);
+  border: 1px solid var(--line);
+  gap: 3px;
+}
+.ja .access-providers button {
+  border-radius: var(--r2);
+  height: 36px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.ja .access-providers button:hover {
+  background: var(--field);
+  color: var(--body);
+}
+.ja .access-providers button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--action);
+  box-shadow: 0 1px 4px #0001;
+}
+.ja .access-fields .tick {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ja .access-submit.btn {
+  margin-top: 3px;
+}
+@media (max-height: 760px) {
+  .ja .access-side {
+    padding-block: 58px 24px;
+  }
+  .ja .access-drag {
+    height: 50px;
+  }
+  .ja .access-steps {
+    margin-bottom: 19px;
+  }
+  .ja .access-form {
+    gap: 16px;
+  }
+  .ja .access-fields {
+    gap: 12px;
+  }
+  .ja .access-form h1 {
+    font-size: 28px;
+  }
+  .ja .access-fields .jinput,
+  .ja .access-field select {
+    height: 39px;
+  }
+  .ja .access-secret button {
+    top: 3px;
+  }
+}
+@media (max-width: 1000px) {
+  .ja .access-gate {
+    grid-template-columns: 0.95fr 1.1fr;
+  }
+  .ja .access-side {
+    padding-inline: 18px 36px;
+  }
+  .ja .access-drag {
+    padding-inline: 20px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ja .login-core {
+    animation: login-float 7s ease-in-out infinite;
+  }
+  .ja .access-form {
+    animation: login-appear 0.22s ease-out;
+  }
+}
+@keyframes login-float {
+  50% {
+    transform: translateY(-4px) rotate(-7deg);
+  }
+}
+@keyframes login-appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

@@ -162,8 +162,10 @@ export async function connect(
   config?: string,
   external = false,
   personal?: PersonalRuntime,
+  profileRoot?: string,
 ): Promise<RuntimeConnection> {
   const platform = process.platform
+  const scope = profileRoot ? createHash('sha256').update(profileRoot).digest('hex').slice(0, 24) + ':' : ''
   if (external) {
     const port = Number(process.env.JAGENT_DESKTOP_PORT)
     const token = process.env.JAGENT_TOKEN
@@ -174,7 +176,7 @@ export async function connect(
     return {
       root,
       token,
-      info: { platform, mode: 'external', namespace: 'api-' + port, name: '本地 API · ' + port },
+      info: { platform, mode: 'external', namespace: scope + 'api-' + port, name: '本地 API · ' + port },
       close() {},
     }
   }
@@ -182,7 +184,7 @@ export async function connect(
   const namespace = config
     ? 'config-' + createHash('sha256').update(resolve(config)).digest('hex').slice(0, 24)
     : 'demo'
-  const state = join(app.getPath('userData'), 'workspaces', namespace)
+  const state = join(profileRoot ?? app.getPath('userData'), 'workspaces', namespace)
   const token = randomBytes(36).toString('base64url')
   const args = [
     '-Dstdout.encoding=UTF-8',
@@ -214,7 +216,7 @@ export async function connect(
         personal: !!personal,
         localModel: !!personal?.localModel,
         modelLabels: personal?.labels,
-        namespace,
+        namespace: scope + namespace,
         platform,
         name: personal?.name ?? (config ? basename(config) : '离线示例'),
       },

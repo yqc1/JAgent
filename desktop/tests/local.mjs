@@ -1,3 +1,4 @@
+import { fixtureApp } from './fixture-app.mjs'
 // Opt in with a trusted llama-server executable and a GGUF file on this machine.
 import assert from 'node:assert/strict'
 import { readAnswer } from './answer.mjs'
@@ -52,7 +53,7 @@ async function stopped(endpoint) {
 try {
   app = await electron.launch({
     executablePath,
-    args: [...(installed ? [] : [desktop]), '--local-model'],
+    args: [...(installed ? [] : [fixtureApp]), '--local-model'],
     env,
     timeout: 30000,
     slowMo: 120,

@@ -8,6 +8,7 @@ export interface Methods extends Omit<ApiMethods, 'act'> {
 
 export type ConnectionKind = 'config' | 'demo' | 'restart' | 'startup'
 export interface Runtime {
+  requiresKey?: boolean
   localTasks?: import('./local').LocalSummary
   canRestore?: boolean
   localModel?: boolean
@@ -24,16 +25,21 @@ export type Invoke = <K extends keyof Methods>(
 ) => Promise<Methods[K][1]>
 export type Appearance = 'dark' | 'light'
 export interface Bridge {
+  access(): Promise<import('./access').AccessState>
+  resume(): Promise<Runtime | null>
+  onLock(listener: () => void): () => void
+  cliGuide(): Promise<void>
   identity(action: import('./identity').IdentityAction): Promise<import('./identity').IdentityState>
   pickLocal(kind: import('./local').LocalKind | 'example'): Promise<import('./local').Picks | null>
   openLocal(request: import('./local').LocalRequest | null): Promise<Runtime>
   showLocal(): Promise<void>
   clearLocal(): void
   modelBook(): Promise<import('./models').ModelBook>
+  resetModels(): Promise<void>
   testModel(item: import('./models').ModelEntry): Promise<import('./models').ModelCheck>
   listModels(item: import('./models').ModelEntry): Promise<string[]>
   pickModelFile(kind: import('./models').FileKind): Promise<string | null>
-  applyModels(settings: import('./models').ModelBook): Promise<Runtime>
+  applyModels(settings: import('./models').ModelBook): Promise<Runtime | null>
   call: Invoke
   watch(topic: Topic, id: string, cursor: number, listener: (event: Notice) => void): () => void
   appearance(mode: Appearance): void

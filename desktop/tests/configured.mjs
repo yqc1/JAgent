@@ -1,3 +1,4 @@
+import { fixtureApp } from './fixture-app.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -97,7 +98,7 @@ try {
   delete env.JAGENT_TOKEN
   delete env.JAGENT_DESKTOP_PORT
   delete env.ELECTRON_RUN_AS_NODE
-  app = await electron.launch({ executablePath: resolveElectron(), args: [desktop], env })
+  app = await electron.launch({ executablePath: resolveElectron(), args: [fixtureApp], env })
   const p = await app.firstWindow()
   p.setDefaultTimeout(12000)
   const errors = []

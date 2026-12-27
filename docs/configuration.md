@@ -4,9 +4,9 @@
 
 ## 选择模型
 
-桌面用户可以直接在[模型与服务](../desktop/README.md#在界面中配置模型)管理个人模型、读取列表、测试连接和按角色分配。下面的 JSON 用于 Java 宿主、CLI 及通过「加载配置文件」打开的工作区。它们与个人模型分开管理。个人模型也能直接打开[本地任务](local-tasks.md)，选择工作目录、技能和 MCP 清单。
+桌面用户需先[登录 GitHub 并验证自己的 API Key](github.md)，然后可以在[模型与服务](../desktop/README.md#在界面中配置模型)管理个人模型、读取列表、测试连接和按角色分配。下面的 JSON 用于 Java 宿主、CLI 及通过「加载配置文件」打开的工作区。它们与个人模型分开管理。个人模型也能直接打开[本地任务](local-tasks.md)，选择工作目录、技能和 MCP 清单。
 
-在桌面手动输入的 API 密钥由主进程调用 [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) 加密后保存。系统安全存储不可用时，保存会报错。更换服务商或请求地址后需要重新输入密钥。使用环境变量时只保留引用，桌面仅允许将服务商预设的环境变量用于其对应的官方地址。
+在桌面手动输入的 API 密钥由主进程调用 [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) 加密后保存。系统安全存储不可用时，保存会报错。更换服务商或请求地址后需要重新输入密钥。个人模型的在线服务均需配置对应密钥。以下环境变量方式仅用于独立 Java、CLI 和受信任的配置文件。
 
 每个模型别名都能被多个角色使用，角色也可以使用不同供应商。endpoint 必须是完整请求 URL。远端仅允许 HTTPS，HTTP 仅限回环地址。apiKeyEnv 填写环境变量名称，禁止把密钥写进 JSON。默认启用流式响应，后端不兼容 SSE 时设置 stream 为 false。
 

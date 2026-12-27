@@ -1,3 +1,4 @@
+import { fixtureApp } from './fixture-app.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { temporaryDirectory } from '../scripts/temp.mjs'
@@ -16,7 +17,7 @@ delete env.JAGENT_TOKEN
 delete env.ELECTRON_RUN_AS_NODE
 export const errors = []
 export async function launch(test) {
-  const app = await electron.launch({ executablePath, args: [desktop], env, timeout: 30000 })
+  const app = await electron.launch({ executablePath, args: [fixtureApp], env, timeout: 30000 })
   const page = await app.firstWindow({ timeout: 20000 })
   page.setDefaultTimeout(11000)
   page.on('pageerror', (e) => errors.push(String(e)))
