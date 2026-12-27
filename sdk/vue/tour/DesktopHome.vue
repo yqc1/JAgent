@@ -202,8 +202,8 @@ watchEffect(() => {
           <p>
             {{
               t(
-                '打开 JAgent.exe，用 GitHub CLI 登录并验证服务商密钥。进入工作台后，点「偏好设置 → 返回离线示例」，再选「协作演练 → 供应商延期」。',
-                'Sign in via GitHub CLI and verify your provider key. Open 偏好设置 → 返回离线示例, then 协作演练 → 供应商延期.',
+                '打开 JAgent.exe，用 GitHub 网页登录并验证自己的模型密钥。进入工作台后，点「偏好设置 → 返回离线示例」，再选「协作演练 → 供应商延期」。',
+                'Sign in to GitHub in your browser and verify your own model key. Open 偏好设置 → 返回离线示例, then 协作演练 → 供应商延期.',
               )
             }}
           </p>

@@ -55,7 +55,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node tests/access.mjs
+          npm run test:access
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/review.mjs
       - name: Verify the portable ZIP, Chinese filenames and bundled Java runtime

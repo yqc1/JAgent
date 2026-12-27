@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { temporaryDirectory } from './temp.mjs'
+import { installGitHubCli } from './github-cli.mjs'
 import { NtExecutable, NtExecutableResource, Resource, Data } from 'resedit'
 import { desktop, project, jar, copyTree, require, resolveElectron } from './paths.mjs'
 
@@ -165,6 +166,7 @@ const archive = join(output, id + '.zip')
 console.log('Creating portable archive…')
 // Windows tar can write filenames using the current ANSI code page. The JDK ZIP writer marks UTF-8.
 const jarTool = home ? join(home, 'bin', 'jar.exe') : 'jar.exe'
+await installGitHubCli(resources, jarTool, checked)
 checked(jarTool, ['--create', '--no-manifest', '--file', archive, '-C', output, 'JAgent'])
 const entries = new Set(
   checked(jarTool, ['-J-Dstdout.encoding=UTF-8', '--list', '--file', archive]).split(/\r?\n/),

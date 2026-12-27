@@ -8,6 +8,7 @@ import {
   formatNames,
   interpolate,
   newAssignment,
+  unfinishedDeps,
   requires,
   riskNames,
   safeTemplate,
@@ -183,7 +184,8 @@ export function AssignmentDialog({ modal }: { modal: Extract<Overlay, { kind: 'a
     if (value) {
       const task = existing?.id ?? value.board.tasks.at(-1)!.id
       inspect(task)
-      toast(`${task} 已交给 ${role.label}，接收后开始执行`)
+      const count = unfinishedDeps(value.board, taskBy(value.board, task)!).length
+      toast(`${task} 已交给 ${role.label}，接收后${count ? `等待 ${count} 项前置任务` : '开始执行'}`)
     }
   }
   function save() {

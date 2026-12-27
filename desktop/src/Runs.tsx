@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { collaborationSample } from './plan-roles'
 import type { Approval, RunEvent, RunInfo, RunView, Session } from '../shared/contracts'
 import { api, useDesk } from './controller'
 import { Answer, FormattedAnswer } from './Answer'
@@ -410,6 +411,38 @@ export function RunDialog({ id }: { id: string }) {
 
 const sample =
   'public String load(String id) {\n    try { return cache.get(id); }\n    catch (Exception e) { System.out.println(id); return null; }\n}'
+const writingSample =
+  '把下面的会议记录整理成待办表，列出负责人、截止日期和待确认事项。\n\n周一例会：小陈周三提交报价，小林周四核对库存。客户的到货日期还没确认。'
+
+function FirstActions({ draft, write }: { draft: string; write: (text: string) => void }) {
+  const { setModal, library } = useDesk()
+  const typed = !!draft.trim()
+  return (
+    <div className="welcome-actions" aria-label="会话快捷操作">
+      <button type="button" onClick={() => write(typed ? draft : writingSample)}>
+        <Icon name="msg" size={19} />
+        <b>{typed ? '继续编辑' : '试写会议待办'}</b>
+        <small>{typed ? '回到当前草稿' : '填入示例，手动发送'}</small>
+      </button>
+      {!!library.roles.length && (
+        <button
+          type="button"
+          onClick={() => setModal({ kind: 'teamPlan', goal: typed ? draft.trim() : collaborationSample })}
+        >
+          <Icon name="spark" size={19} />
+          <b>{typed ? '用草稿组队' : '体验多智能体协作'}</b>
+          <small>{typed ? '带入目标，预览分工' : '试着拆解一条客户反馈'}</small>
+        </button>
+      )}
+      <button type="button" onClick={() => setModal({ kind: 'local' })}>
+        <Icon name="folder" size={19} />
+        <b>处理本地资料</b>
+        <small>选择文件夹或练习示例</small>
+      </button>
+    </div>
+  )
+}
+
 export function Chat() {
   const {
     workers,
@@ -432,6 +465,7 @@ export function Chat() {
     toast,
   } = useDesk()
   const local = runtime.localTasks
+  const welcome = runtime.personal && !local && !session
   const note = chatDrafts.get(chatKey)
   const draft = note?.text ?? ''
   const setDraft = (text: string, who = worker, model = override) =>
@@ -566,17 +600,36 @@ export function Chat() {
             </div>
           </div>
           {!messages.length && !tracked && (
-            <div className="chat-intro">
+            <div className={welcome ? 'chat-intro chat-welcome' : 'chat-intro'}>
               <Face id="atlas" size={78} />
-              <h1>{demo ? '一起检查一段 Java 代码' : local ? '一起处理本地文件' : '开始一段新会话'}</h1>
+              <h1>
+                {demo
+                  ? '一起检查一段 Java 代码'
+                  : local
+                    ? '一起处理本地文件'
+                    : welcome
+                      ? '想先处理什么？'
+                      : '开始一段新会话'}
+              </h1>
               <p className="local-intro">
                 {local
                   ? '可以查找文件、整理纪要和复核表格。' +
                     (local.write ? '每次修改都需要你确认。' : '当前目录只读。')
                   : demo
                     ? '离线规则会检查接口契约和运行可靠性，无需模型密钥。'
-                    : '选择已注册的 Agent 或团队。模型与工具权限由当前工作区提供。'}
+                    : welcome
+                      ? '直接输入目标，或选一个起点。预览分工不会自动派发。'
+                      : '选择已注册的 Agent 或团队。模型与工具权限由当前工作区提供。'}
               </p>
+              {welcome && (
+                <FirstActions
+                  draft={draft}
+                  write={(text) => {
+                    setDraft(text)
+                    input.current?.focus()
+                  }}
+                />
+              )}
               {local?.practice && (
                 <div className="r wrap gap10 practice-prompts">
                   {[
@@ -674,8 +727,11 @@ export function Chat() {
                 disabled={!!active || submitting}
                 items={workers.map((w) => [
                   w.name,
-                  (local ? library.roles.find((r) => r.id === w.name)?.label || w.name : w.name) +
-                    (w.kind === 'team' ? ' · 团队' : ' · Agent'),
+                  (runtime.personal && !local && w.name === 'care'
+                    ? '客户咨询'
+                    : local || runtime.personal
+                      ? library.roles.find((r) => r.id === w.name)?.label || w.name
+                      : w.name) + (w.kind === 'team' ? ' · 团队' : ' · Agent'),
                 ])}
                 change={(next) => {
                   setWorker(next)

@@ -13,6 +13,8 @@ JAgent is a trusted local development toolkit. The CLI and demo bind to loopback
 
 Each desktop launch requires [GitHub sign-in](docs/github.md) and a verified provider profile. The numeric GitHub ID selects a local directory. Keys are encrypted using operating-system storage and bound to the account, entry, provider and endpoint. Sign-out leaves GitHub CLI and saved keys in place. Use separate operating-system accounts on shared devices. Never rely on a local client as an authorization boundary. Only authorize a device code shown on your own machine for an app you recognize. Never send credentials or codes in issues. The desktop identity does not authenticate a business API. Browser applications must authorize each request on the server and preserve their host's CSRF controls.
 
+The Windows package includes a checksum-pinned GitHub CLI. Its [browser device flow](https://cli.github.com/manual/gh_auth_login) grants the CLI repository, organization-read and Gist permissions and updates its active login. It may fall back to a local configuration file if the system credential store is unavailable. The desktop only queries the numeric ID and login. To limit grants to public identity, distribute a [dedicated OAuth app](examples/github-oauth/README.md) with empty scopes. Keep its client secret solely on the exchange service. Disable body logging, require TLS and rate-limit the endpoint.
+
 A repeatable Java role must be reviewed for side effects outside its declared tools. Keep each storage directory private and assign exactly one writer. The preview and board version check cannot make a separate external transaction atomic. A saved pre-dispatch question can survive a restart. Never automatically replay an interrupted write.
 
 # 使用边界
@@ -24,6 +26,7 @@ JAgent 用于受信任的本地开发环境。提供模型和文件访问前，�
 - 可编辑工具和命令执行需要显式授权。命令别名固定参数，执行项目脚本或构建文件仍可运行任意项目逻辑。对不受信任的项目使用独立 OS 账户、容器或虚拟机。
 - 应用默认仅监听 127.0.0.1。通过 JAGENT_TOKEN 传入随机本地令牌，避免把临时令牌写入持久日志。不要把端口直接暴露给局域网或公网。它是单用户接口，不提供租户隔离。
 - Vue 客户端只接入业务方授权的接口。生产网关须按用户、租户、资源与动作限制访问，验证请求来源，过滤会话标题、任务板、事件流与审批参数。模型密钥与 Java 本地令牌保留在后端。切换账号时重建客户端和组件。前端页面选择、隐藏字段及只读控件只影响界面，业务动作执行前仍需核对权限。差旅示例网关仅面向本机的合成数据。
+- 默认浏览器登录由 GitHub CLI 发起，会授予 CLI 仓库读写、组织读取及 Gist 权限。若要限制为公开身份，可使用[自有 OAuth 应用](examples/github-oauth/README.md)，应用密钥仅存于服务端。
 - 桌面登录按 GitHub 数字 ID 分开本机目录。退出 JAgent 后已保存的密钥和 CLI 登录仍在。共用电脑时请使用不同系统账户。不能用本机登录状态替代服务端鉴权。
 - 文件会话以明文 JSON 保存用户输入、回答、工具参数和工具结果。事件里可能包含审批参数、路径和模型文本。存储在访问受控的独立目录，按需清除。CLI 和服务配置只引用环境变量名。桌面手动输入的模型凭据由系统安全存储加密后保留，仍应保护当前系统账户，防止其他本机程序访问。禁止把密钥放入项目配置、任务、MCP 启动参数、技能或提示词。
 - Electron 主进程通过子进程输入管道向本机 Java 服务传递临时令牌。渲染进程只拿到约定的操作接口。React 面板扩展与主应用具有相同的前端权限，打包前应审查其源码。不要装载未知来源的扩展或分发含凭据的工作区。

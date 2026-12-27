@@ -70,7 +70,7 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
               <b>{assignments[role]}</b>
               <small>
                 {role}
-                {i > 0 ? ' · 客户咨询' : ''}
+                {i > 0 ? ' · 协作与客户咨询' : ''}
               </small>
             </div>
             <Select
@@ -83,7 +83,7 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
         ))}
       </div>
       <Notice icon="flow" title="客户咨询的协作方式">
-        提取诉求与核对信息并行执行。拟定答复会收到前两步的产出，请仅选择能接收这些业务数据的服务。
+        事实梳理与核对信息并行执行。汇总撰写会收到前两步的产出，请仅选择能接收这些业务数据的服务。
       </Notice>
     </div>
   )

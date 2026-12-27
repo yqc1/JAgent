@@ -317,23 +317,43 @@
   background: var(--body);
   color: var(--bg);
 }
-.ja .login-guide {
+.ja .login-status,
+.ja .login-tip,
+.ja .login-scope {
   font-size: 13px;
+  line-height: 1.65;
   color: var(--muted);
 }
-.ja .login-guide summary {
-  width: fit-content;
-  outline-offset: 4px;
+.ja .login-tip {
+  margin-top: -6px;
 }
-.ja .login-guide summary:hover {
+.ja .login-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 0;
+}
+.ja .login-status i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--action);
+}
+.ja .login-status time {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+.ja .login-scope {
+  background: var(--field);
+  border-radius: var(--r3);
+  padding: 16px 18px;
+}
+.ja .login-scope strong {
+  display: block;
   color: var(--text);
+  margin-bottom: 5px;
 }
-.ja .login-guide p {
-  margin-top: 10px;
-  line-height: 1.6;
-  color: var(--muted);
-}
-.ja .login-guide code,
 .ja .login-code {
   display: block;
   user-select: all;

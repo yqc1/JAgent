@@ -35,7 +35,7 @@ export function Dialogs() {
     case 'rework':
       return <ReworkDialog task={modal.task} />
     case 'teamPlan':
-      return <TeamPlanner />
+      return <TeamPlanner initialGoal={modal.goal} />
     case 'recordPlan':
       return <TeamPlanner record={modal.record} />
     case 'assign':

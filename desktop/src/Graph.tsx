@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Task } from '../shared/contracts'
 import { useDesk } from './controller'
-import { colors, current, related, taskBy } from './model'
+import { colors, current, dispatchNote, related, taskBy, unfinishedDeps } from './model'
 import { Button, cx, Empty, Face, Hit, IB, Icon, Options, Pill, State, states } from './ui'
 
 type Point = [number, number]
@@ -124,7 +124,7 @@ export function Orbit() {
 }
 
 export function Ledger({ tasks }: { tasks: Task[] }) {
-  const { library, focus, inspectorOpen, inspect, assignment, label, review } = useDesk()
+  const { board, library, focus, inspectorOpen, inspect, assignment, label, review } = useDesk()
   return (
     <div className="ledger box-scroll">
       <div className="ledger-row ledger-header">
@@ -150,7 +150,7 @@ export function Ledger({ tasks }: { tasks: Task[] }) {
             </span>
           </span>
           <span className="colDeps clip">{t.spec.deps.join(' · ') || '无前置任务'}</span>
-          <span className="ledgerMsg muted clip">{t.summary}</span>
+          <span className="ledgerMsg muted clip">{dispatchNote(board, t)}</span>
           <State value={t.status} />
           <Icon name="right" size={15} />
         </Hit>
@@ -176,7 +176,10 @@ function NextAction() {
     board.tasks.find((t) => t.run === approval?.run.id && !!approval) ??
     board.tasks.find((t) => t.status === 'failed') ??
     board.tasks.find((t) => t.status === 'review') ??
-    board.tasks.find((t) => t.status === 'paused' || t.status === 'queued')
+    board.tasks.find(
+      (t) => (t.status === 'paused' || t.status === 'queued') && !unfinishedDeps(board, t).length,
+    ) ??
+    board.tasks.find((t) => t.status === 'queued' || t.status === 'paused')
   const delivered = board.tasks.every((t) => t.status === 'done')
     ? board.tasks.findLast((t) => !!t.output && !board.tasks.some((n) => n.spec.deps.includes(t.id)))
     : undefined
@@ -202,9 +205,13 @@ function NextAction() {
               : target.status === 'failed'
                 ? '查看失败原因'
                 : target.status === 'paused'
-                  ? '检查中断任务'
+                  ? unfinishedDeps(board, target).length
+                    ? '查看暂停任务'
+                    : '检查中断任务'
                   : target.status === 'queued'
-                    ? '接收任务'
+                    ? unfinishedDeps(board, target).length
+                      ? '查看前置任务'
+                      : '接收任务'
                     : '答复问题'
   const detail = stale
     ? '查看重做范围'
@@ -485,12 +492,13 @@ export function Graph() {
               {tasks.map((t) => {
                 const [x, y] = coords(t.id)
                 const selected = t.id === focus?.id && inspectorOpen
+                const remaining = unfinishedDeps(board, t).length
                 const note =
                   lens === 'traffic'
                     ? related(board, t.id).length + ' 条消息'
                     : lens === 'deps'
-                      ? t.waitingFor.length
-                        ? t.waitingFor.length + ' 项未完成'
+                      ? remaining
+                        ? remaining + ' 项未完成'
                         : t.spec.deps.length
                           ? '已就绪'
                           : '无前置'
@@ -500,7 +508,7 @@ export function Graph() {
                           ? '沿用 v' + board.files.find((f) => f.id === t.output)?.version
                           : review?.recomputed?.includes(t.id)
                             ? '更新至 v' + board.files.find((f) => f.id === t.output)?.version
-                            : t.summary
+                            : dispatchNote(board, t)
                 return (
                   <Hit
                     key={t.id}
@@ -508,13 +516,9 @@ export function Graph() {
                     className={cx('task-node movable', tone(t), selected && 'chosen')}
                     aria-pressed={selected}
                     style={{ left: x + '%', top: y + '%' }}
-                    aria-label={[
-                      t.id,
-                      t.spec.title,
-                      label(t.spec.agent),
-                      states[t.status][0],
-                      t.summary,
-                    ].join('，')}
+                    aria-label={[t.id, t.spec.title, label(t.spec.agent), states[t.status][0], note].join(
+                      '，',
+                    )}
                     onClick={(e) => {
                       if (!moved.current || e.detail === 0) inspect(t.id, 'summary', e.currentTarget)
                       moved.current = false

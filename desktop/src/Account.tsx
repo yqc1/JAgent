@@ -27,7 +27,8 @@ export function Account() {
         <Pill tone="green">已登录</Pill>
       </div>
       <small>
-        {account.via === 'cli' ? 'GitHub CLI' : 'GitHub 设备授权'} · #{account.id}
+        {account.via === 'cli' ? 'GitHub CLI' : account.via === 'web' ? 'GitHub 网页授权' : 'GitHub 设备授权'}{' '}
+        · #{account.id}
       </small>
       {confirm ? (
         <>

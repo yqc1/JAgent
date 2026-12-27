@@ -277,3 +277,68 @@
 .ja .infoBody .kv {
   overflow-wrap: anywhere;
 }
+
+.ja .chat-intro.chat-welcome {
+  padding-top: clamp(12px, 7vh, 86px);
+  gap: 13px;
+}
+.ja .welcome-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 660px);
+  margin-top: 14px;
+}
+.ja .welcome-actions button {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: start;
+  justify-items: start;
+  text-align: left;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  padding: 16px;
+  gap: 5px;
+}
+.ja .welcome-actions button:hover,
+.ja .welcome-actions button:focus-visible {
+  background: var(--field);
+  border-color: color-mix(in srgb, var(--action) 45%, var(--line));
+}
+.ja .welcome-actions svg {
+  color: var(--blue);
+  margin-bottom: 7px;
+}
+.ja .welcome-actions button:nth-child(2) svg {
+  color: var(--action);
+}
+.ja .welcome-actions button:last-child svg {
+  color: var(--green);
+}
+.ja .welcome-actions small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-height: 720px), (max-width: 1000px) {
+  .ja .chat-intro.chat-welcome {
+    padding-top: 8px;
+    gap: 9px;
+  }
+  .ja .chat-welcome > .portrait {
+    max-width: 48px;
+    max-height: 48px;
+  }
+  .ja .welcome-actions {
+    margin-top: 6px;
+    gap: 7px;
+  }
+  .ja .welcome-actions button {
+    padding: 11px 10px;
+  }
+  .ja .welcome-actions svg {
+    margin-bottom: 2px;
+  }
+}

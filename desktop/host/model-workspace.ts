@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { localManifest, type LocalAccess } from './local-access'
@@ -17,7 +17,21 @@ import {
 
 const instructions = {
   assistant: { instructions: 'Reply briefly and accurately in the language of the question.' },
-  ...customerCare.agents,
+  ...Object.fromEntries(
+    (['facts', 'policy', 'reply'] as const).map((id) => {
+      const specialty = {
+        facts: '整理与目标相关的事实、证据与缺失信息。',
+        policy: '独立核实依据，指出信息缺口、风险与需要用户确认的事项。',
+        reply: '汇总已有交付，按用户需要的格式直接给出结论和下一步。',
+      }[id]
+      return [
+        id,
+        {
+          instructions: `遵循本次任务分工，使用提问者的语言。${specialty} 禁止声称已经执行未经确认的操作。仅当本次目标是处理客户咨询时，遵循以下客服规则。其他任务按原目标完成，无需采用客服回复格式。\n${customerCare.agents[id].instructions}`,
+        },
+      ]
+    }),
+  ),
 }
 
 function definition(item: ModelEntry, env?: string, local?: string) {
@@ -67,6 +81,8 @@ export class ModelWorkspace {
   private active?: LocalModel
   private pending?: LocalModel
   private closed = false
+  private readonly checkSalt = randomBytes(32)
+  private proof?: { fingerprint: string; expires: number }
 
   constructor(
     private readonly home: string,
@@ -120,7 +136,23 @@ export class ModelWorkspace {
     this.pending = undefined
   }
 
-  async test(raw: ModelEntry) {
+  // A manual connection check is also a validation for the next save in this profile.
+  // Retain no plaintext credential or provider response. Discard on use or workspace change.
+  private fingerprint(entry: ModelEntry, key: string) {
+    return createHmac('sha256', this.checkSalt)
+      .update(JSON.stringify([entry.id, definition(entry), key]))
+      .digest('hex')
+  }
+  async consumeCheck(entry: ModelEntry) {
+    const proof = this.proof
+    this.proof = undefined
+    if (!proof || proof.expires <= performance.now() || entry.auth !== 'key') return false
+    const key = await this.store.key(entry)
+    return !!key && this.fingerprint(entry, key) === proof.fingerprint
+  }
+
+  async test(raw: ModelEntry, manual = true) {
+    this.proof = undefined
     const entry = normalizeEntry(raw)
     const path = join(this.dir, 'check-' + randomUUID() + '.json')
     try {
@@ -135,7 +167,11 @@ export class ModelWorkspace {
         models: { probe: spec },
         agents: { assistant: { model: 'probe', maxSteps: 1 } },
       })
-      return await probeModel(path, entry.model, key ? { [env]: key } : {})
+      const result = await probeModel(path, entry.model, key ? { [env]: key } : {})
+      if (manual && key && entry.auth === 'key' && this.owner && !this.closed) {
+        this.proof = { fingerprint: this.fingerprint(entry, key), expires: performance.now() + 120000 }
+      }
+      return result
     } finally {
       this.releaseCandidate()
       await rm(path, { force: true }).catch(() => {})
@@ -143,6 +179,7 @@ export class ModelWorkspace {
   }
 
   async activate(input?: ModelBook, access?: LocalAccess): Promise<RuntimeConnection> {
+    this.proof = undefined
     const book = normalizeBook(input ?? (await this.store.read()))
     if (access && !book.entries.length) throw Error('请先保存个人模型')
     const prepared = input ? await this.store.prepare(book) : undefined
@@ -227,6 +264,7 @@ export class ModelWorkspace {
     return this.active?.ready() ?? false
   }
   stop() {
+    this.proof = undefined
     this.active?.close()
     this.active = undefined
   }

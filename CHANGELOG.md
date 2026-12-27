@@ -1,5 +1,13 @@
 # Changelog
 
+## Desktop 0.8.0
+
+- Sign in from a browser using the bundled GitHub CLI after reviewing its permissions. Existing CLI accounts remain available. Distributors can configure a dedicated OAuth app with empty scopes, a loopback PKCE callback and a separate exchange service.
+- Try a meeting note or customer handoff, or turn a chat draft into a team plan. Review the agent, model, prompt, tools and skills for each task. Reassignment drops capabilities unavailable to the new agent.
+- See incomplete prerequisites before accepting a task and when resuming a saved plan. Closing the preview keeps your draft. Local planning and saving a plan do not call a model.
+- Reuse one successful manual connection test for an identical save within two minutes. Returning users can explicitly check a saved model catalog without another chat completion. The key field stays disabled until a compatible endpoint is valid.
+- The Windows portable package includes the unmodified GitHub CLI v2.108.0 binary and license. Java and Vue SDK artifacts remain at 0.6.0.
+
 ## Desktop 0.7.0
 
 - Sign in to GitHub at launch and verify your own provider key before opening the local workspace. The standard distribution uses GitHub CLI. Maintainers can enable a dedicated OAuth device flow.

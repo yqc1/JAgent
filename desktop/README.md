@@ -1,6 +1,6 @@
 # JAgent Desktop
 
-**0.7.0**　打开桌面端，先登录 GitHub，再用自己的 API Key 连接模型。验证成功后才能进入工作台。[桌面手册](https://github.com/yqc1/JAgent/blob/main/docs/desktop.md) · [账号说明](https://github.com/yqc1/JAgent/blob/main/docs/github.md)
+**0.8.0**　打开桌面端，先登录 GitHub，再用自己的 API Key 连接模型。验证成功后才能进入工作台。[桌面手册](https://github.com/yqc1/JAgent/blob/main/docs/desktop.md) · [账号说明](https://github.com/yqc1/JAgent/blob/main/docs/github.md)
 
 JAgent 的协作工作台由 Electron 承载，界面使用 React、TypeScript 与 Radix Dialog，Java 21 提供独立的本地服务。
 
@@ -12,11 +12,19 @@ JAgent 的协作工作台由 Electron 承载，界面使用 React、TypeScript �
 
 ## 首次登录与个人模型
 
-1. 若本机尚未登录 GitHub CLI，请先[安装 CLI](https://cli.github.com/)，在终端执行 `gh auth login --hostname github.com`，按提示完成授权。然后打开 JAgent，点击「使用 GitHub CLI 登录」。已配置独立设备授权的发行包也可以用「使用 GitHub 登录」。
+1. 打开 JAgent，点「通过 GitHub 网页登录」。Windows 便携包内置 GitHub CLI。先核对权限，再点「获取网页授权码」和「复制并打开 GitHub」，在 `github.com/login/device` 粘贴验证码并授权。已有登录记录可点「使用 GitHub CLI 登录」。
+
+   GitHub CLI 会申请仓库读写、读取组织和管理 Gist 的权限，并更新当前 CLI 登录。JAgent 仅核对公开账号名和编号。若不希望复制验证码，选「只打开验证页」。
 2. 核对账号，选择 DeepSeek、OpenAI、Anthropic 或兼容服务。核对请求地址，填写自己的 API Key。输入模型 ID 或点「读取模型列表」选择模型。
 3. 点「验证并进入工作台」。Java 会发送一次简短的模型测试，可能产生少量费用。验证失败时，请检查密钥、模型权限、地址和可用额度。兼容服务不提供模型目录时，请直接填写模型 ID。
-4. 每次启动都需登录。勾选自动核对后，登录时通过模型列表确认已保存的模型，无需再次发送测试消息。失效时请更新密钥。无法读取原配置时可重置本账号模型设置，保留会话与任务。
-5. 打开「偏好设置 → 退出登录」，本次连接会结束，未发送的草稿会清空。GitHub CLI 保持登录。切换 CLI 账号可在终端用 `gh auth switch --hostname github.com`。不同账号在本机使用独立目录。旧版本数据保留在原处，升级首次使用需重新填写自己的密钥。
+4. 每次启动都需登录。勾选自动核对后，登录时通过模型列表确认已保存的模型，无需再次发送测试消息。关闭自动核对后，可手动点「核对列表并进入工作台」。失效时请更新密钥。无法读取原配置时可重置本账号模型设置，保留会话与任务。
+5. 打开「偏好设置 → 退出登录」，本次连接会结束，未发送的草稿会清空。GitHub CLI 保持登录。切换 CLI 账号可在终端用 `gh auth switch --hostname github.com`。不同账号在本机使用独立目录。0.7.0 的账号设置可继续使用。更早的未绑定账号数据保留在原处，需重新填写密钥。
+
+## 用第一段草稿组队
+
+会话首页可以填入示例、直接输入目标，或选「处理本地资料」。点「用草稿组队」，生成分工后展开每一步，更换 Agent，检查执行模型、工具、技能、提示词与时限。关闭预览会保留原文。选择「仅创建任务」时可逐个接收，也可以「创建并执行」启动全部就绪任务。后者会调用模型，可能计费。
+
+有前置任务时，「接收并等待」会等到前置全部完成。退出工作台后，重进时若任务已暂停，请核对进度再点「恢复等待」或「恢复执行」。已保存的工作区会保留分工，未发送的会话草稿会在退出登录时清空。
 
 ## 离线演练
 

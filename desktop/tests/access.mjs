@@ -11,6 +11,7 @@ import { accessWindow, locked } from './access-window.mjs'
 const tmp = temporaryDirectory('access')
 let key = randomBytes(24).toString('hex')
 let revoked = false
+let catalogOffline = false
 const calls = []
 const server = createServer(async (req, res) => {
   let text = ''
@@ -23,6 +24,7 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify(response))
   }
   if (!ok) return reply({ error: 'refused' }, 401)
+  if (req.url === '/v1/models' && catalogOffline) return reply({ error: 'no model list' }, 404)
   if (req.url === '/v1/models') return reply({ data: [{ id: 'test-chat' }, { id: 'test-summary' }] })
   if (req.url !== '/v1/chat/completions' || body.model !== 'test-chat') return reply({}, 404)
   return reply({
@@ -104,6 +106,9 @@ try {
     await click('Anthropic')
     assert.equal(await field('API Key').inputValue(), '')
     await click('兼容服务')
+    await field('服务地址').fill('http://outside.example/v1')
+    assert(await field('API Key').isDisabled())
+    assert.equal(await field('服务地址').getAttribute('aria-invalid'), 'true')
     await field('服务地址').fill(endpoint)
     await field('模型 ID').fill('test-chat')
     await field('流式输出').uncheck({ force: true })
@@ -230,7 +235,7 @@ try {
   }
   {
     revoked = true
-    const { page, click, field } = await launch(101)
+    const { page, click, field, button, resize, snap } = await launch(101)
     await click('使用 GitHub CLI 登录')
     await page.getByRole('alert').filter({ hasText: /401/ }).waitFor()
     await locked(page, 'provider')
@@ -254,9 +259,149 @@ try {
     assert.equal(calls.length, count)
     assert.equal(await field('API Key').inputValue(), '')
     assert(!(await field('下次登录后自动验证').isChecked()))
-    await click('验证并进入工作台')
+    await assert.rejects(
+      page.evaluate(() => window.jagent.resume({ revision: -1, autoStart: true })),
+      /设置发生变化/,
+    )
+    assert.equal(calls.length, count)
+    catalogOffline = true
+    const beforeCatalogCheck = posts().length
+    await click('核对列表并进入工作台')
+    await button('验证并进入工作台').waitFor()
+    await page.getByText(/改用一次简短的模型请求/).waitFor()
+    await locked(page, 'provider')
+    assert.equal(posts().length, beforeCatalogCheck)
+    catalogOffline = false
+    await click('读取模型列表')
+    await page.locator('select#access-model').waitFor()
+    await click('核对列表并进入工作台')
     await field('会话输入').waitFor()
-    assert.equal(calls.length, count + 1)
+    assert.equal(posts().length, beforeCatalogCheck)
+    assert.equal(calls.length, count + 3)
+    console.log(
+      'PASS · catalog outage does not fall back to a paid completion, recovered list allows re-entry',
+    )
+    assert.equal(calls.at(-1).method, 'GET')
+    const manage = async () => {
+      await page.locator('aside.rail').getByRole('button', { name: '模型与服务', exact: true }).click()
+      await page.locator('#model-key').waitFor()
+    }
+    await manage()
+    await page.locator('#model-key').fill(key)
+    const beforeSave = posts().length
+    await click('测试连接')
+    await page.getByText(/连接成功/).waitFor()
+    await click('保存并应用')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await field('会话输入').waitFor()
+    assert.equal(
+      posts().length,
+      beforeSave + 1,
+      'Saving after an identical successful test must not bill twice',
+    )
+    await manage()
+    await page.locator('#model-key').fill(key)
+    await click('测试连接')
+    await page.getByText(/连接成功/).waitFor()
+    await page.locator('#model-key').fill('invalid-changed')
+    await click('保存并应用')
+    await page.getByRole('alert').filter({ hasText: /401/ }).waitFor()
+    assert.equal(posts().length, beforeSave + 3)
+    await click('取消')
+    await click('放弃更改')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    console.log('PASS · identical test and save bill once, changed key forces validation')
+    const beforePlan = posts().length
+    await resize(860, 600)
+    await snap('workspace-small')
+    const starts = page.locator('.welcome-actions')
+    const aligned = await starts.evaluate((el) =>
+      [...el.querySelectorAll('button')].every((b) => b.scrollWidth <= b.clientWidth + 1),
+    )
+    assert(aligned)
+    await resize(1340, 849)
+    await snap('workspace')
+    await starts.getByText('试写会议待办', { exact: true }).click()
+    const sample = await field('会话输入').inputValue()
+    assert(sample.includes('会议记录'))
+    await starts.getByText('用草稿组队', { exact: true }).click()
+    assert.equal(await field('协作目标').inputValue(), sample)
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    assert.equal(await field('会话输入').inputValue(), sample)
+    await field('会话输入').fill('')
+    await starts.getByText('体验多智能体协作', { exact: true }).click()
+    assert((await field('协作目标').inputValue()).includes('客户'))
+    await click('生成分工')
+    await button('仅创建任务').waitFor()
+    const rows = page.locator('.team-plan-row')
+    const total = await rows.count()
+    assert(total >= 2, 'The introductory team plan must demonstrate multiple agents')
+    assert.equal(total, 3)
+    assert.equal(await rows.first().locator('select[id^="team-agent-"]').inputValue(), 'facts')
+    const second = rows.nth(1)
+    await second.locator('summary').click()
+    const role = second.getByLabel('执行 Agent', { exact: true })
+    assert.equal(await role.inputValue(), 'policy')
+    const prompt = second.locator('textarea')
+    await prompt.fill('按反馈原文核实，保留疑问。')
+    await role.selectOption('assistant')
+    assert.equal(await prompt.inputValue(), '按反馈原文核实，保留疑问。')
+    await role.selectOption('policy')
+    await second.locator('summary').click()
+    await snap('team-preview')
+    await click('仅创建任务')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.locator('[data-node="T-02"]').getByText('核对缺失信息', { exact: true }).waitFor()
+    const summary = page.locator('[data-node="T-03"]')
+    await summary.getByText('等 2 项前置').waitFor()
+    await summary.click()
+    await button('接收并等待').waitFor()
+    await snap('team-queued')
+    await click('接收并等待')
+    await button('接收并等待').waitFor({ state: 'hidden' })
+    await button('查看待完成的前置任务').waitFor()
+    await click('查看待完成的前置任务')
+    await button('接收并执行').waitFor()
+    assert.equal((await page.evaluate(() => window.jagent.call('runs'))).length, 0)
+    assert.equal(posts().length, beforePlan)
+    console.log(
+      'PASS · example draft, team handoff, cancel keeps the original, ' +
+        total +
+        ' tasks created without a model call',
+    )
+    await click('偏好设置')
+    await click('退出登录')
+    await click('确认退出')
+    await locked(page, 'login')
+    await click('使用 GitHub CLI 登录')
+    await click('核对列表并进入工作台')
+    await page.locator('[data-node="T-03"]').waitFor()
+    assert.equal(await page.locator('[data-node]').count(), total)
+    const stored = await page.evaluate(async () => {
+      const { boards } = await window.jagent.call('boards')
+      return (await window.jagent.call('board', { id: boards[0].id })).board.tasks
+    })
+    assert.deepEqual(
+      stored.map((t) => t.spec.agent),
+      ['facts', 'policy', 'reply'],
+    )
+    assert.equal(stored[1].spec.prompt, '按反馈原文核实，保留疑问。')
+    assert.equal(stored[2].status, 'paused')
+    await summary.click()
+    await page.getByText('已暂停，前置任务尚未完成', { exact: true }).waitFor()
+    await click('恢复等待')
+    await button('恢复等待').waitFor({ state: 'hidden' })
+    await button('暂停').waitFor()
+    const current = await page.evaluate(async () => {
+      const { boards } = await window.jagent.call('boards')
+      return (await window.jagent.call('board', { id: boards[0].id })).board.tasks.at(-1)
+    })
+    assert.equal(current.status, 'blocked')
+    assert.deepEqual(current.waitingFor, ['T-01', 'T-02'])
+    assert.equal((await page.evaluate(() => window.jagent.call('runs'))).length, 0)
+    assert.equal(posts().length, beforePlan)
+    console.log('PASS · returning to a team restores the saved tasks and does not start blocked work')
     const active = await page.evaluate(() => window.jagent.modelBook())
     const empty = { ...active, entries: [], bindings: {}, defaultId: '' }
     await page.evaluate((input) => window.jagent.applyModels(input), empty)

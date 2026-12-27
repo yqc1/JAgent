@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -256,14 +257,19 @@ function installModels() {
   }
 
   // A returning user can enter without another paid completion. Never send a new key on resume.
-  ipcMain.handle('account:resume', async (event) => {
+  ipcMain.handle('account:resume', async (event, manual?: Pick<ModelBook, 'revision' | 'autoStart'>) => {
     authorize(event)
     const p = profile()
     if (p.ready) return (await backend()).info
     switching = true
     try {
       const book = await p.models.store.read()
-      if (!book.autoStart || !book.entries.length) return null
+      if (
+        manual !== undefined &&
+        (!manual || manual.revision !== book.revision || typeof manual.autoStart !== 'boolean')
+      )
+        throw Error('已保存的设置发生变化，请重新登录后再试。')
+      if ((!manual && !book.autoStart) || !book.entries.length) return null
       const { entry: chosen } = checkProfile(book, book, true)
       if (!book.entries.find((e) => e.id === chosen.id)?.hasKey) return null
       const ids = await p.models.list(chosen)
@@ -271,7 +277,9 @@ function installModels() {
         throw Error('当前密钥的模型列表中没有已保存的模型，请重新选择或手动验证')
       if (quitting || active !== p) throw Error('此会话已结束')
       hasStartup = true
-      return install(p, await p.models.activate())
+      const updated =
+        manual && book.autoStart !== manual.autoStart ? { ...book, autoStart: manual.autoStart } : undefined
+      return install(p, await p.models.activate(updated))
     } finally {
       switching = false
     }
@@ -294,7 +302,8 @@ function installModels() {
           return null
         }
         const checked = checkProfile(input, await models.store.read(), !p.ready)
-        if (checked.verify) await models.test(checked.entry)
+        if (checked.verify && (!p.ready || !(await models.consumeCheck(checked.entry))))
+          await models.test(checked.entry, false)
         input = checked.book
       }
       const access =
@@ -323,9 +332,17 @@ function installApi() {
   })
   ipcMain.handle('account:github', async (event, action: IdentityAction) => {
     if (!trusted(event) || quitting) throw Error('此页面无法使用账号服务')
+    // A poll may have approved the account before a queued cancel reached the host.
+    // While the login screen is still in front, cancel must also discard that fresh profile.
+    if (action === 'cancel' && active && !active.ready && !checking && !starting && !switching)
+      action = 'disconnect'
     if (action === 'disconnect' && (switching || checking || starting))
       throw Error('正在切换服务，请稍后退出登录')
-    const state = await identity.run(action, headless ? undefined : (url) => shell.openExternal(url))
+    const state = await identity.run(
+      action,
+      headless ? undefined : (url) => shell.openExternal(url),
+      headless ? undefined : (code) => clipboard.writeText(code),
+    )
     if (quitting || !trusted(event)) throw Error('窗口已关闭')
     if (loginRequired) {
       if (action === 'disconnect') lockProfile(true)
@@ -522,7 +539,7 @@ function createWindow() {
           if(document.querySelector('[data-access="login"]')){
             const status=await window.jagent.access()
             const denied=async fn=>{try{await fn();return false}catch{return true}}
-            return status.stage==='login' && !status.identity.account && !window.require && !window.process
+            return status.stage==='login' && (${app.isPackaged && process.platform === 'win32' ? 'status.identity.cli' : 'true'}) && !status.identity.account && !window.require && !window.process
               && !document.querySelector('.shell')
               && await denied(()=>window.jagent.call('runtime'))
               && await denied(()=>window.jagent.modelBook())

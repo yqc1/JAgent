@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Action, Task } from '../shared/contracts'
 import { useDesk } from './controller'
-import { current, failNames, formatNames, related, riskNames, taskBy } from './model'
+import { current, failNames, formatNames, related, riskNames, taskBy, unfinishedDeps } from './model'
 import { Button, Empty, Face, FileRow, Hit, IB, Icon, KV, Modal, Notice, Options, Pill, State } from './ui'
 import { MessageRow } from './Feed'
 import { ReviewSummary } from './Review'
@@ -199,13 +199,21 @@ function Summary({ task: t }: { task: Task }) {
   const q = board.messages.findLast((m) => m.kind === 'question' && m.from.id === t.id && current(board, m))
   const approval = approvals.find((a) => a.run.id === t.run)
   const [confirm, setConfirm] = useState<'stop' | 'reopen' | null>(null)
+  const waitingOn =
+    t.status === 'queued' || t.status === 'paused'
+      ? unfinishedDeps(board, t)
+      : t.status === 'blocked'
+        ? t.waitingFor
+        : []
+  const waitsOnAccept = t.status === 'queued' && waitingOn.length > 0
+  const waitsOnResume = t.status === 'paused' && waitingOn.length > 0
   const actions: Partial<Record<Action, string>> = t.managed
     ? {}
     : {
-        ...(t.status === 'queued' ? { accept: '接收并执行' } : {}),
+        ...(t.status === 'queued' ? { accept: waitsOnAccept ? '接收并等待' : '接收并执行' } : {}),
         ...(['active', 'waiting', 'blocked'].includes(t.status) ? { pause: '暂停' } : {}),
         ...(['stopped', 'failed'].includes(t.status) ? { retry: '重新执行' } : {}),
-        ...(t.status === 'paused' ? { resume: '恢复执行' } : {}),
+        ...(t.status === 'paused' ? { resume: waitsOnResume ? '恢复等待' : '恢复执行' } : {}),
         ...(!['done', 'stopped'].includes(t.status) ? { stop: '停止' } : {}),
       }
   const runAction = async (type: Action) => {
@@ -231,13 +239,23 @@ function Summary({ task: t }: { task: Task }) {
       ) : (
         <div className="stack gap10 sp12">
           <Notice
-            title={t.summary || '等待执行'}
+            title={
+              waitsOnResume
+                ? '已暂停，前置任务尚未完成'
+                : waitsOnAccept
+                  ? `还需完成 ${waitingOn.length} 项前置任务`
+                  : t.summary || '等待执行'
+            }
             icon={t.status === 'failed' ? 'triangle' : 'info'}
             tone={t.status === 'failed' ? 'red' : 'purple'}
           >
-            {t.status === 'review'
-              ? `复核请求已发给 ${addr(t.spec.reviewer)}。由工作区负责人核准。`
-              : t.feedback || t.waitingFor.join(' · ')}
+            {waitsOnResume
+              ? `请先核对已完成的操作。恢复后等待 ${waitingOn.join('、')}，全部完成后才执行。${t.feedback || ''}`
+              : waitsOnAccept
+                ? `接收后先等待 ${waitingOn.join('、')}，前置任务全部完成后自动执行。`
+                : t.status === 'review'
+                  ? `复核请求已发给 ${addr(t.spec.reviewer)}。由工作区负责人核准。`
+                  : t.feedback || t.waitingFor.join(' · ')}
           </Notice>
           {approval && (
             <Button icon="shield" className="primary" onClick={() => openRun(approval.run.id)}>
@@ -295,8 +313,8 @@ function Summary({ task: t }: { task: Task }) {
               查看补货面板
             </Button>
           )}
-          {t.status === 'blocked' && t.waitingFor.length > 0 && (
-            <Button icon="branch" onClick={() => inspect(t.waitingFor[0])}>
+          {waitingOn.length > 0 && (
+            <Button icon="branch" onClick={() => inspect(waitingOn[0])}>
               查看待完成的前置任务
             </Button>
           )}

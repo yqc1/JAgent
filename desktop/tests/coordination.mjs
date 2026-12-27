@@ -107,7 +107,7 @@ export async function coordinate(ui) {
     tools: ['ask_owner'],
     deps: ['T-01', 'T-02'],
   })
-  await click('接收并执行')
+  await click('接收并等待')
   assert.deepEqual(task(await wait(3, 'blocked'), 3).waitingFor, ['T-01', 'T-02'])
   await field('收件人').selectOption('all')
   await field('消息内容').fill('本轮只做内部复核，请保留纪要中的原始日期。')

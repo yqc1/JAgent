@@ -26,7 +26,7 @@ export type Invoke = <K extends keyof Methods>(
 export type Appearance = 'dark' | 'light'
 export interface Bridge {
   access(): Promise<import('./access').AccessState>
-  resume(): Promise<Runtime | null>
+  resume(manual?: { revision: number; autoStart: boolean }): Promise<Runtime | null>
   onLock(listener: () => void): () => void
   cliGuide(): Promise<void>
   identity(action: import('./identity').IdentityAction): Promise<import('./identity').IdentityState>

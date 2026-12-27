@@ -15,6 +15,7 @@ import type {
   View,
   WorkerInfo,
 } from '../shared/contracts'
+import { assignments, specialties } from '../shared/models'
 import { errorText } from './ui'
 import { roleLabel, taskBy, type Destination, type Draft } from './model'
 
@@ -22,13 +23,13 @@ export type Page = 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' |
 export type Inspector = 'summary' | 'config' | 'messages'
 export type Overlay =
   | {
-      kind:
-        'new' | 'search' | 'settings' | 'models' | 'local' | 'roster' | 'templates' | 'teamPlan' | 'examples'
+      kind: 'new' | 'search' | 'settings' | 'models' | 'local' | 'roster' | 'templates' | 'examples'
     }
   | { kind: 'assign'; task?: string; role?: string; preset?: number }
   | { kind: 'artifact'; id: string }
   | { kind: 'run'; id: string }
   | { kind: 'review' | 'rework'; task: string }
+  | { kind: 'teamPlan'; goal?: string }
   | { kind: 'recordPlan'; record: import('../shared/contracts').RecordReference }
   | { kind: 'confirmPlan'; intent: string }
 export type ChatNote = { text: string; worker: string; model: string }
@@ -86,6 +87,12 @@ export async function load(runtime: Runtime): Promise<Initial> {
     ready.library.roles = ready.library.roles.map((role) => {
       const labels = meta[role.id]
       return labels ? { ...role, label: labels[0], specialty: labels[1] } : role
+    })
+  } else if (runtime.personal) {
+    ready.library.roles = ready.library.roles.map((role) => {
+      if (!Object.hasOwn(assignments, role.id)) return role
+      const key = role.id as keyof typeof assignments
+      return { ...role, label: assignments[key], specialty: specialties[key] }
     })
   }
   return { health, catalog: ready, workers, panels, view }

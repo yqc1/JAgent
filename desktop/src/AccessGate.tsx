@@ -37,20 +37,88 @@ function Constellation() {
     </div>
   )
 }
+function Approval({
+  pending,
+  run,
+  opened,
+}: {
+  pending: NonNullable<IdentityState['pending']>
+  run: (action: IdentityAction) => void
+  opened: boolean
+}) {
+  const [now, time] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => time(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const remaining = Math.max(0, Math.ceil((pending.expiresAt - now) / 1000))
+  const duration = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')
+  const device = pending.via !== 'web'
+  return (
+    <div className="access-actions">
+      {device && pending.userCode ? (
+        <>
+          <code aria-label="设备验证码" className="login-code">
+            {pending.userCode}
+          </code>
+          <Button className="primary" icon="out" onClick={() => run('copy-open')}>
+            复制并打开 GitHub
+          </Button>
+          <Button className="tonal" onClick={() => run('open')}>
+            只打开验证页
+          </Button>
+        </>
+      ) : !device ? (
+        <Button className="tonal" icon="out" onClick={() => run('open')}>
+          重新打开 GitHub
+        </Button>
+      ) : null}
+      <div className="login-status">
+        <i />
+        <span role="status">
+          {device && !pending.userCode
+            ? '正在向 GitHub 申请验证码…'
+            : opened
+              ? '请在浏览器完成授权，桌面端将自动继续'
+              : '正在等待 GitHub 授权'}
+        </span>
+        {(!device || pending.userCode) && <time aria-label="登录剩余时间">{duration}</time>}
+      </div>
+      <Button className="ghost" onClick={() => run('cancel')}>
+        取消登录
+      </Button>
+    </div>
+  )
+}
+
 function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (account: Account) => void }) {
   const [auth, setAuth] = useState(initial)
-  const [busy, work] = useState(false)
+  const [busy, work] = useState<IdentityAction>()
   const [error, fail] = useState('')
+  const [consent, showConsent] = useState(false)
+  const [opened, markOpened] = useState(false)
   const sequence = useRef(0)
   const pending = auth.pending
+  const codeLogin = pending && pending.via !== 'web'
   async function run(action: IdentityAction) {
-    if (action === 'open') {
-      await api.identity('open').catch((e) => fail(errorText(e)))
+    if (action === 'open' || action === 'copy-open') {
+      const id = sequence.current
+      fail('')
+      try {
+        await api.identity(action)
+        if (id === sequence.current) markOpened(true)
+      } catch (error) {
+        if (id === sequence.current) fail(errorText(error))
+      }
       return
     }
     const id = ++sequence.current
-    if (action !== 'poll') work(true)
-    fail('')
+    if (action !== 'poll') {
+      work(action)
+      markOpened(action === 'web')
+      fail('')
+      showConsent(false)
+    }
     try {
       const state = await api.identity(action)
       if (id !== sequence.current) return
@@ -60,9 +128,12 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
       if (id !== sequence.current) return
       fail(errorText(e))
       const state = await api.identity('current').catch(() => null)
-      if (id === sequence.current && state) setAuth(state)
+      if (id === sequence.current && state) {
+        if (state.account) signedIn(state.account)
+        else setAuth(state)
+      }
     } finally {
-      if (id === sequence.current) work(false)
+      if (id === sequence.current) work(undefined)
     }
   }
   useEffect(() => {
@@ -73,49 +144,71 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
     )
     return () => clearTimeout(timer)
   }, [pending])
+  const start = () => {
+    fail('')
+    if (auth.web) void run('web')
+    else if (auth.device) void run('device')
+    else showConsent(true)
+  }
+  const note = consent
+    ? 'GitHub CLI 会在本机保存登录并切换当前账号。JAgent 只读取公开用户名和编号。'
+    : codeLogin
+      ? '只在 github.com/login/device 输入本次验证码，请勿发给他人。'
+      : pending
+        ? '授权完成后可关闭浏览器标签页。'
+        : '模型密钥由系统加密保存在这台电脑上。'
   return (
     <section aria-label="登录 JAgent" className="access-form login-form">
       <header>
-        <h1>{pending ? '授权你的设备' : '登录 JAgent'}</h1>
+        <h1>
+          {pending
+            ? codeLogin
+              ? '验证这台设备'
+              : '在浏览器中继续'
+            : consent
+              ? '通过 GitHub CLI 授权'
+              : '登录 JAgent'}
+        </h1>
         <p>
           {pending
-            ? '在 GitHub 核对应用名称，然后输入此设备验证码。'
-            : '使用 GitHub 账号登录，继续配置你的模型。'}
+            ? codeLogin
+              ? pending.via === 'cli-web'
+                ? '粘贴下方验证码，核对应用名为 GitHub CLI。'
+                : '在 GitHub 验证页输入下方验证码，并核对应用名称。'
+              : '请在 GitHub 确认账号和应用名称，完成后自动连接。'
+            : consent
+              ? '此版本使用 GitHub 官方工具进行网页授权。无需打开终端。'
+              : '登录 GitHub 后，连接你自己的模型。'}
         </p>
       </header>
       {pending ? (
+        <Approval pending={pending} run={run} opened={opened} />
+      ) : consent ? (
         <div className="access-actions">
-          <code aria-label="设备验证码" className="login-code">
-            {pending.userCode}
-          </code>
-          <Button className="primary" icon="out" onClick={() => run('open')}>
-            打开 GitHub 验证页
+          <div className="login-scope">
+            <strong>先核对授权范围</strong>
+            <p>
+              GitHub CLI 会申请仓库读写、读取组织信息和管理 Gist 的权限。这些权限超出身份验证所需。请在 GitHub
+              确认后再授权。
+            </p>
+          </div>
+          <Button className="github-primary" onClick={() => run('cli-web')}>
+            <GitHubMark />
+            获取网页授权码
           </Button>
-          <small role="status">等待授权中，请勿向任何人分享验证码。</small>
-          <Button className="ghost" onClick={() => run('cancel')}>
-            取消登录
+          <Button className="ghost" onClick={() => showConsent(false)}>
+            返回
           </Button>
         </div>
       ) : (
         <>
           <div className="access-actions">
-            {auth.device && (
-              <Button className="github-primary" disabled={busy} onClick={() => run('device')}>
+            {auth.web || auth.device || auth.cli ? (
+              <Button className="github-primary" disabled={!!busy} onClick={start}>
                 <GitHubMark />
-                使用 GitHub 登录
+                {busy === 'web' || busy === 'device' ? '正在连接 GitHub…' : '通过 GitHub 网页登录'}
               </Button>
-            )}
-            {auth.cli && (
-              <Button
-                className={auth.device ? 'tonal' : 'github-primary'}
-                disabled={busy}
-                onClick={() => run('cli')}
-              >
-                {auth.device ? <Icon name="terminal" size={18} /> : <GitHubMark />}
-                {busy && !auth.device ? '正在验证 GitHub 账号…' : '使用 GitHub CLI 登录'}
-              </Button>
-            )}
-            {!auth.device && !auth.cli && (
+            ) : (
               <Button
                 icon="out"
                 className="github-primary"
@@ -124,15 +217,30 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
                 安装 GitHub CLI
               </Button>
             )}
-            {busy && auth.device && <small role="status">正在核对 GitHub 身份…</small>}
+            {auth.cli && (
+              <Button className="tonal" disabled={!!busy} onClick={() => run('cli')}>
+                <Icon name="person" size={18} />
+                {busy === 'cli' ? '正在核对账号…' : '使用 GitHub CLI 登录'}
+              </Button>
+            )}
+            {auth.web && auth.device && (
+              <Button className="ghost" disabled={!!busy} onClick={() => run('device')}>
+                使用设备验证码
+              </Button>
+            )}
+            {busy && busy !== 'cancel' && (
+              <Button className="ghost" onClick={() => run('cancel')}>
+                取消登录
+              </Button>
+            )}
           </div>
-          {(!auth.device || auth.cli) && (
-            <details open={!auth.cli || !!error} className="login-guide">
-              <summary>{auth.cli ? '第一次使用 GitHub CLI？' : '如何登录'}</summary>
-              <p>安装 GitHub CLI 后，在终端运行以下命令并按提示登录。</p>
-              <code>gh auth login --hostname github.com</code>
-              <p>{auth.cli ? '完成后返回这里，点击上方登录按钮。' : '完成后请重新启动 JAgent。'}</p>
-            </details>
+          {auth.cli && (
+            <small className="login-tip">本机已有 GitHub CLI 登录记录？可直接用已有账号继续。</small>
+          )}
+          {!auth.cli && !auth.device && (
+            <p className="login-tip">
+              当前安装缺少登录组件。安装 GitHub CLI 后重启 JAgent，即可在浏览器授权。
+            </p>
           )}
         </>
       )}
@@ -143,7 +251,7 @@ function Login({ initial, signedIn }: { initial: IdentityState; signedIn: (accou
       )}
       <div className="access-note">
         <Icon name="lock" />
-        仅核对 GitHub 身份。工作区和模型密钥保存在这台电脑上。
+        {note}
       </div>
     </section>
   )

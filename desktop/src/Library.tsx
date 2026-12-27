@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useDesk } from './controller'
 import { templates, writeTemplates } from './Assignment'
-import { colors, riskNames } from './model'
+import { colors, dispatchNote, riskNames } from './model'
 import { Button, cx, Empty, Face, Hit, IB, Icon, Options, Pill, State } from './ui'
 import { RunStatus } from './Runs'
 
@@ -252,7 +252,7 @@ export function Inbox() {
             <div className="stack tight grow">
               <b className="clip">{t.spec.title}</b>
               <small className="clip">
-                {t.id} · {label(t.spec.agent)} · {t.summary}
+                {t.id} · {label(t.spec.agent)} · {dispatchNote(board, t)}
               </small>
             </div>
             <State value={t.status} />

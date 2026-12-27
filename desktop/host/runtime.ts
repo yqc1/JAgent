@@ -81,6 +81,8 @@ interface PersonalRuntime {
 function childEnvironment(keys?: Record<string, string>) {
   const env = { ...process.env }
   delete env.JAGENT_TOKEN
+  delete env.JAGENT_OAUTH_SECRET
+  delete env.JAGENT_GITHUB_CLIENT_SECRET
   for (const name of Object.keys(env)) {
     if (/^JAGENT_(?:PROFILE_KEY_|LOCAL_MODEL_KEY)/i.test(name)) delete env[name]
     if (keys && /^(?:JAGENT|ANTHROPIC|OPENAI|DEEPSEEK)_API_KEY$/i.test(name)) delete env[name]

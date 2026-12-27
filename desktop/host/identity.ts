@@ -1,81 +1,25 @@
-import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { fromCli, findCli, loginInBrowser } from './cli-login.ts'
+import { authorizeWeb, exchangeEndpoint } from './web-oauth.ts'
 import type { IdentityAction, IdentityState } from '../shared/identity.ts'
-
+export { cliEnvironment } from './cli-login.ts'
 const devicePage = 'https://github.com/login/device'
 const clientPattern = /^[A-Za-z0-9]{16,32}$/
-const cliArgs = ['api', 'user', '--hostname', 'github.com', '--jq', '{id: .id, login: .login}']
-
-// Never look up a program in a workspace, the current directory or a user-supplied server manifest.
-function findCli() {
-  const candidates =
-    process.platform === 'win32'
-      ? [process.env.ProgramFiles, process.env.ProgramW6432]
-          .filter((p): p is string => !!p && isAbsolute(p))
-          .map((p) => join(p, 'GitHub CLI', 'gh.exe'))
-      : ['/usr/bin/gh', '/usr/local/bin/gh', '/opt/homebrew/bin/gh']
-  return candidates.find((p) => existsSync(p))
+type BrowserAttempt = {
+  via: 'web' | 'cli-web'
+  controller: AbortController
+  expiresAt: number
+  timer: ReturnType<typeof setTimeout>
+  code?: string
+  url?: string
+  account?: IdentityState['account']
+  failure?: string
+}
+type BrowserOptions = {
+  exchange?: string
+  startCli?: typeof loginInBrowser
 }
 
-export function cliEnvironment(source: NodeJS.ProcessEnv) {
-  const env: NodeJS.ProcessEnv = {
-    GH_PROMPT_DISABLED: '1',
-    GH_NO_UPDATE_NOTIFIER: '1',
-    GH_NO_EXTENSION_UPDATE_NOTIFIER: '1',
-    GH_HOST: 'github.com',
-    GH_PAGER: 'cat',
-    NO_COLOR: '1',
-  }
-  for (const key of [
-    'HOME',
-    'SystemRoot',
-    'WINDIR',
-    'USERPROFILE',
-    'APPDATA',
-    'LOCALAPPDATA',
-    'TEMP',
-    'TMP',
-    'LANG',
-    'XDG_CONFIG_HOME',
-    'DBUS_SESSION_BUS_ADDRESS',
-    'HTTPS_PROXY',
-    'NO_PROXY',
-  ]) {
-    if (source[key]) env[key] = source[key]
-  }
-  return env
-}
-
-function fromCli(path: string, signal: AbortSignal): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      path,
-      cliArgs,
-      {
-        env: cliEnvironment(process.env),
-        windowsHide: true,
-        shell: false,
-        timeout: 25000,
-        maxBuffer: 4096,
-        signal,
-      },
-      (err, out) => {
-        if (!err) {
-          try {
-            resolve(JSON.parse(out))
-            return
-          } catch {
-            /* No command output in IPC errors. */
-          }
-        }
-        reject(new Error('无法核对 GitHub CLI 身份，请检查网络或先在终端运行 gh auth login。'))
-      },
-    )
-  })
-}
-
-function profile(data: unknown, via: 'cli' | 'device') {
+function profile(data: unknown, via: 'cli' | 'device' | 'web') {
   const value = data as { id?: number; login?: string }
   if (
     !value ||
@@ -102,6 +46,9 @@ type Reply = {
 }
 
 export class GitHubIdentity {
+  private browser?: BrowserAttempt
+  private readonly exchange?: string
+  private readonly startCli: typeof loginInBrowser
   private operation?: AbortController
   private account?: IdentityState['account']
   private pending?: NonNullable<IdentityState['pending']> & { code: string; interval: number }
@@ -117,7 +64,10 @@ export class GitHubIdentity {
     transport: typeof fetch = fetch,
     readCli = fromCli,
     now = Date.now,
+    options: BrowserOptions = {},
   ) {
+    this.exchange = clientPattern.test(clientId) ? exchangeEndpoint(options.exchange) : undefined
+    this.startCli = options.startCli ?? loginInBrowser
     this.clientId = clientId
     this.cli = cli
     this.transport = transport
@@ -128,12 +78,102 @@ export class GitHubIdentity {
   // Only public fields ever cross the isolated Electron bridge.
   current(): IdentityState {
     const result: IdentityState = { cli: !!this.cli, device: clientPattern.test(this.clientId) }
+    if (this.exchange) result.web = true
     if (this.account) result.account = { ...this.account }
+    if (this.browser) {
+      const { via, code: userCode, expiresAt } = this.browser
+      result.pending = { via, userCode, expiresAt, nextPoll: this.now() + 650 }
+    }
     if (this.pending) {
       const { userCode, expiresAt, nextPoll } = this.pending
       result.pending = { userCode, expiresAt, nextPoll }
     }
     return result
+  }
+
+  private clearBrowser() {
+    const attempt = this.browser
+    this.browser = undefined
+    if (attempt) {
+      clearTimeout(attempt.timer)
+      attempt.controller.abort()
+    }
+  }
+
+  private async fromToken(reply: Reply, signal: AbortSignal, via: 'device' | 'web') {
+    if (
+      reply.error ||
+      typeof reply.access_token !== 'string' ||
+      !reply.access_token ||
+      typeof reply.token_type !== 'string' ||
+      reply.token_type.toLowerCase() !== 'bearer'
+    )
+      throw Error('GitHub 没有完成授权，请重试。')
+    if (reply.scope) throw Error('登录只需要公开身份。请检查应用授权范围。')
+    const data = await this.request('https://api.github.com/user', signal, undefined, reply.access_token)
+    return profile(data, via)
+  }
+
+  private begin(via: BrowserAttempt['via'], open?: (url: string) => Promise<void>) {
+    if (via === 'web' && (!this.exchange || !open)) throw Error('此版本未配置网页回调登录')
+    if (via === 'cli-web' && (!open || !this.cli || this.current().device))
+      throw Error('请使用当前版本提供的 GitHub 登录方式')
+    const controller = new AbortController()
+    const { signal } = controller
+    const ttl = via === 'web' ? 300000 : 900000
+    const item: BrowserAttempt = {
+      via,
+      controller,
+      expiresAt: this.now() + ttl,
+      timer: setTimeout(() => controller.abort(), ttl),
+    }
+    item.timer.unref()
+    this.browser = item
+    const flow =
+      via === 'web'
+        ? authorizeWeb(
+            this.clientId,
+            signal,
+            async (url) => {
+              item.url = url
+              await open!(url)
+            },
+            async (fields) => {
+              const reply = await this.request(this.exchange!, signal, fields)
+              return this.fromToken(reply, signal, 'web')
+            },
+          ).then((who) => profile(who, 'web'))
+        : this.startCli(this.cli!, signal, (code) => {
+            if (!signal.aborted && this.browser === item && /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code))
+              item.code = code
+          }).then(async () => {
+            if (signal.aborted || this.browser !== item || !item.code) throw Error('网页授权未完成')
+            return profile(await this.readCli(this.cli!, signal), 'cli')
+          })
+    void flow.then(
+      (who) => {
+        if (!signal.aborted && this.browser === item) item.account = who
+      },
+      (error) => {
+        if (!signal.aborted && this.browser === item)
+          item.failure =
+            error instanceof Error && /^(GitHub |登录|无法|未取得|网页授权)/.test(error.message)
+              ? error.message
+              : 'GitHub 登录失败，请检查网络并重试。'
+      },
+    )
+    return this.current()
+  }
+
+  private pollBrowser(item: BrowserAttempt) {
+    const expired = item.controller.signal.aborted || this.now() >= item.expiresAt
+    if (expired || item.failure || item.account) {
+      this.clearBrowser()
+      if (expired) throw Error('本次登录已过期，请重新登录。')
+      if (item.failure) throw Error(item.failure)
+      this.account = item.account
+    }
+    return this.current()
   }
 
   private async request(
@@ -165,23 +205,37 @@ export class GitHubIdentity {
     }
   }
 
-  async run(action: IdentityAction, open?: (url: string) => Promise<void>) {
+  async run(action: IdentityAction, open?: (url: string) => Promise<void>, copy?: (code: string) => void) {
     if (action === 'current') return this.current()
     if (action === 'disconnect' || action === 'cancel') {
+      this.clearBrowser()
       this.operation?.abort()
       this.operation = undefined
       this.pending = undefined
       if (action === 'disconnect') this.account = undefined
       return this.current()
     }
-    if (action === 'open') {
-      if (!this.pending || this.pending.expiresAt <= this.now() || !open) throw Error('请重新获取设备验证码')
-      await open(devicePage)
+    if (action === 'open' || action === 'copy-open') {
+      const pending = this.current().pending
+      if (!pending || pending.expiresAt <= this.now() || !open) throw Error('请重新登录 GitHub')
+      const url = pending.via === 'web' ? this.browser?.url : pending.userCode ? devicePage : undefined
+      if (!url) throw Error('请等待登录页面就绪')
+      if (action === 'copy-open') {
+        if (!pending.userCode || !copy) throw Error('请手动复制验证码')
+        copy(pending.userCode)
+      }
+      try {
+        await open(url)
+      } catch {
+        throw Error('无法打开系统浏览器，请检查默认浏览器设置。')
+      }
       return this.current()
     }
-    if (!['cli', 'device', 'poll'].includes(action) || this.operation || this.account)
+    if (!['cli', 'device', 'web', 'cli-web', 'poll'].includes(action) || this.operation || this.account)
       throw Error('当前无法切换 GitHub 身份')
-    if (action !== 'poll' && this.pending) throw Error('请先取消本次登录')
+    if (action !== 'poll' && (this.pending || this.browser)) throw Error('请先取消本次登录')
+    if (action === 'web' || action === 'cli-web') return this.begin(action, open)
+    if (action === 'poll' && this.browser) return this.pollBrowser(this.browser)
     const op = new AbortController()
     const { signal } = op
     this.operation = op
@@ -245,18 +299,9 @@ export class GitHubIdentity {
         if (reply.error === 'access_denied') throw Error('已在 GitHub 取消授权。')
         if (reply.error === 'expired_token' || this.now() >= pending.expiresAt)
           throw Error('验证码已过期，请重新登录。')
-        if (
-          reply.error ||
-          !reply.access_token ||
-          typeof reply.access_token !== 'string' ||
-          reply.token_type?.toLowerCase() !== 'bearer'
-        )
-          throw Error('GitHub 没有完成授权，请重试。')
-        if (reply.scope) throw Error('登录只需要公开身份。请检查应用授权范围。')
-        // Consume the token once. Neither the access token nor a refresh token is retained.
-        const who = await this.request('https://api.github.com/user', signal, undefined, reply.access_token)
+        const who = await this.fromToken(reply, signal, 'device')
         if (!signal.aborted) {
-          this.account = profile(who, 'device')
+          this.account = who
           this.pending = undefined
         }
       }

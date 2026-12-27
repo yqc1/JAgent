@@ -80,11 +80,13 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
     }
   }
   let normalized = ''
+  let addressError = ''
   try {
     normalized = endpointFor(item.provider, item.endpoint)
-  } catch {
-    /* Keep the draft editable. */
+  } catch (error) {
+    if (item.endpoint.trim()) addressError = errorText(error)
   }
+  const invalidAddress = !!requiresKey && !local && !normalized
   const envAvailable = !!source.env && normalized === source.endpoint
   const showOptions = ids.length > 0 && !local
   return (
@@ -141,11 +143,13 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
             id="model-endpoint"
             label="服务地址"
             hint={
-              normalized && normalized !== item.endpoint
-                ? '请求将发送到 ' + normalized
-                : requiresKey && item.provider !== 'compatible'
-                  ? '官方地址已固定。其他地址请选择 OpenAI 兼容。'
-                  : '支持以 /v1 结尾的基础地址或完整请求地址。'
+              addressError
+                ? addressError
+                : normalized && normalized !== item.endpoint
+                  ? '请求将发送到 ' + normalized
+                  : requiresKey && item.provider !== 'compatible'
+                    ? '官方地址已固定。其他地址请选择 OpenAI 兼容。'
+                    : '支持以 /v1 结尾的基础地址或完整请求地址。'
             }
           >
             <input
@@ -153,6 +157,7 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
               type="url"
               readOnly={requiresKey && item.provider !== 'compatible'}
               id="model-endpoint"
+              aria-invalid={!!addressError}
               autoComplete="off"
               disabled={disabled}
               value={item.endpoint}
@@ -184,11 +189,17 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
                   id="model-key"
                   type="password"
                   spellCheck={false}
-                  disabled={disabled}
+                  disabled={disabled || invalidAddress}
                   autoComplete="new-password"
                   value={item.apiKey ?? ''}
                   onChange={(event) => patch({ apiKey: event.target.value })}
-                  placeholder={item.hasKey ? '已保存 · 留空保留，输入可替换' : '输入 API Key'}
+                  placeholder={
+                    invalidAddress
+                      ? '请先确认服务地址'
+                      : item.hasKey
+                        ? '已保存 · 留空保留，输入可替换'
+                        : '输入 API Key'
+                  }
                 />
               </Field>
             ) : (
@@ -205,7 +216,8 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
             <small className="model-key-caption r gap6">
               <Icon name="lock" size={13} />
               密钥由系统安全存储保护。变更服务地址后需要重新输入。
-              {requiresKey && '更改默认模型或密钥后，保存时会发送一次简短的验证请求，可能产生费用。'}
+              {requiresKey &&
+                '更换默认模型或密钥时会验证连接，可能产生费用。测试通过后 2 分钟内保存相同配置，不会重复请求。'}
             </small>
           )}
         </>
@@ -224,7 +236,12 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
             onChange={(event) => patch({ model: event.target.value })}
           />
           {!local && (
-            <Button icon="refresh" className="ghost" disabled={disabled} onClick={() => request('list')}>
+            <Button
+              icon="refresh"
+              className="ghost"
+              disabled={disabled || invalidAddress}
+              onClick={() => request('list')}
+            >
               {busy === 'list' ? '正在读取…' : '读取列表'}
             </Button>
           )}
@@ -308,7 +325,12 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
         >
           流式输出
         </Check>
-        <Button icon="signal" className="tonal" disabled={disabled} onClick={() => request('test')}>
+        <Button
+          icon="signal"
+          className="tonal"
+          disabled={disabled || invalidAddress}
+          onClick={() => request('test')}
+        >
           {busy === 'test' ? '正在测试…' : '测试连接'}
         </Button>
       </div>

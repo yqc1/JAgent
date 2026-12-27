@@ -7,7 +7,7 @@ ipcRenderer.on('jagent:notice', (_, key: number, notice: Notice) => listeners.ge
 
 const api: Bridge = {
   access: () => ipcRenderer.invoke('account:access'),
-  resume: () => ipcRenderer.invoke('account:resume'),
+  resume: (manual) => ipcRenderer.invoke('account:resume', manual),
   cliGuide: () => ipcRenderer.invoke('account:cli-guide'),
   onLock(listener) {
     const onLock = () => listener()

@@ -24,11 +24,11 @@ function draft(book: ModelBook, provider: KeyProvider) {
   return entry
 }
 function target(item?: ModelEntry) {
-  if (!item) return ''
+  if (!item?.endpoint.trim()) return { host: '', warning: '' }
   try {
-    return new URL(endpointFor(item.provider, item.endpoint)).host
-  } catch {
-    return ''
+    return { host: new URL(endpointFor(item.provider, item.endpoint)).host, warning: '' }
+  } catch (e) {
+    return { host: '', warning: errorText(e) }
   }
 }
 type Props = { account: NonNullable<IdentityState['account']>; connected: (runtime: Runtime) => void }
@@ -41,6 +41,19 @@ export function ProviderSetup({ account, connected }: Props) {
   const [confirmReset, confirm] = useState(false)
   const [autoStart, remember] = useState(true)
   const [visible, reveal] = useState(false)
+  const [catalogFailed, cannotList] = useState(false)
+  const saved = book?.entries.find((e) => e.id === book.defaultId)
+  const useCatalog = !!(
+    saved?.hasKey &&
+    item?.hasKey &&
+    !item.apiKey?.trim() &&
+    item.id === saved.id &&
+    item.provider === saved.provider &&
+    item.endpoint === saved.endpoint &&
+    item.model === saved.model &&
+    item.stream === saved.stream &&
+    !catalogFailed
+  )
   useEffect(() => {
     let alive = true
     async function read() {
@@ -58,7 +71,10 @@ export function ProviderSetup({ account, connected }: Props) {
           if (alive && runtime) connected(runtime)
         }
       } catch (e) {
-        if (alive) fail(errorText(e))
+        if (alive) {
+          cannotList(true)
+          fail(errorText(e))
+        }
       } finally {
         if (alive) wait('')
       }
@@ -93,6 +109,8 @@ export function ProviderSetup({ account, connected }: Props) {
     reveal(false)
     try {
       const ids = await api.listModels(item)
+      if (item.id === saved?.id && item.hasKey && !item.apiKey?.trim() && ids.includes(saved.model))
+        cannotList(false)
       options(ids)
       if (!ids.includes(item.model)) edit({ ...item, model: ids[0] })
     } catch (e) {
@@ -107,6 +125,12 @@ export function ProviderSetup({ account, connected }: Props) {
     wait('apply')
     reveal(false)
     try {
+      if (useCatalog) {
+        const runtime = await api.resume({ revision: book.revision, autoStart })
+        if (!runtime) throw Error('未找到已保存的密钥，请重新填写。')
+        connected(runtime)
+        return
+      }
       const entries = book.entries.filter((e) => e.id !== item.id)
       const next = await api.applyModels({
         ...book,
@@ -116,6 +140,7 @@ export function ProviderSetup({ account, connected }: Props) {
       })
       if (next) connected(next)
     } catch (e) {
+      if (useCatalog) cannotList(true)
       report(e)
       wait('')
     }
@@ -138,7 +163,7 @@ export function ProviderSetup({ account, connected }: Props) {
       wait('')
     }
   }
-  const host = target(item)
+  const { host, warning } = target(item)
   const blocked = !!busy
   const valid = !!host && !!(item?.apiKey?.trim() || item?.hasKey)
   return (
@@ -189,11 +214,16 @@ export function ProviderSetup({ account, connected }: Props) {
               ))}
             </div>
             {item.provider === 'compatible' && (
-              <Field label="服务地址" id="access-url">
+              <Field
+                label="服务地址"
+                id="access-url"
+                hint={warning || '请先核对服务地址。远程服务使用 HTTPS，本机可用 HTTP。'}
+              >
                 <input
                   className="jinput"
                   type="url"
                   id="access-url"
+                  aria-invalid={!!warning}
                   placeholder="https://gateway.example.com/v1"
                   value={item.endpoint}
                   onChange={(e) => update({ endpoint: e.target.value })}
@@ -216,15 +246,18 @@ export function ProviderSetup({ account, connected }: Props) {
                 <input
                   className="jinput"
                   id="access-key"
+                  disabled={!host}
                   type={visible ? 'text' : 'password'}
                   spellCheck={false}
                   autoComplete="new-password"
                   maxLength={4096}
                   value={item.apiKey ?? ''}
                   placeholder={
-                    item.hasKey
-                      ? '已加密保存，留空继续使用'
-                      : '输入你的 ' + providers[item.provider].title + ' API Key'
+                    !host
+                      ? '确认服务地址后再填写 API Key'
+                      : item.hasKey
+                        ? '已加密保存，留空继续使用'
+                        : '输入你的 ' + providers[item.provider].title + ' API Key'
                   }
                   onChange={(e) => update({ apiKey: e.target.value })}
                 />
@@ -292,7 +325,7 @@ export function ProviderSetup({ account, connected }: Props) {
               type="submit"
               disabled={blocked || !valid || !item.model.trim()}
             >
-              {busy === 'apply' ? '正在验证连接…' : '验证并进入工作台'}
+              {busy === 'apply' ? '正在验证连接…' : useCatalog ? '核对列表并进入工作台' : '验证并进入工作台'}
               <Icon name="right" size={17} />
             </Button>
           </fieldset>
@@ -317,7 +350,13 @@ export function ProviderSetup({ account, connected }: Props) {
       {!confirmReset && item && !['resume', 'load'].includes(busy) && (
         <div className="access-note">
           <Icon name="shield" size={17} />
-          <span>密钥由系统加密保存在本机。验证会向所选服务商发送一次简短的模型请求，可能产生少量费用。</span>
+          <span>
+            {useCatalog
+              ? '沿用本机已保存的密钥，只核对模型列表，不发送对话。'
+              : catalogFailed && saved?.hasKey && !item.apiKey
+                ? '模型列表验证未通过。确认密钥和服务地址后，可改用一次简短的模型请求验证，可能产生少量费用。'
+                : '密钥由系统加密保存在本机。验证会向所选服务商发送一次简短的模型请求，可能产生少量费用。'}
+          </span>
         </div>
       )}
     </section>

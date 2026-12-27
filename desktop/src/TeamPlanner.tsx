@@ -8,6 +8,7 @@ import {
   toggleCapability,
 } from '../../sdk/shared/plan'
 import type { Assignment, RecordReference, TeamStep, TeamPlan } from '../shared/contracts'
+import { changeAgent, exampleTeam, collaborationSample } from './plan-roles'
 import { api, useDesk } from './controller'
 import { Button, errorText, Face, Field, Modal, Notice, Pill, Select } from './ui'
 
@@ -20,7 +21,9 @@ function PlanRow({
   locked: boolean
   edit: (next: TeamStep) => void
 }) {
-  const { library, modelName } = useDesk()
+  const { library, modelName, runtime } = useDesk()
+  const available = library.roles.filter((r) => r.models.length > 0)
+  const canAssign = runtime.personal && available.length > 1
   const { spec, id } = step
   const { role, after, focus, review } = describeStep(step, library)
   const { tools, skills, models } = choicesFor(step, library)
@@ -43,9 +46,25 @@ function PlanRow({
         <span className="break sm">{focus}</span>
         <details>
           <summary>
-            工具 {spec.tools.length} · 技能 {spec.skills.length} · 查看与调整
+            {canAssign ? '更换 Agent · ' : ''}工具 {spec.tools.length} · 技能 {spec.skills.length} ·
+            查看与调整
           </summary>
           <div className="stack gap12 team-plan-controls">
+            {canAssign && (
+              <Field label="执行 Agent" id={'team-agent-' + id}>
+                <Select
+                  label="执行 Agent"
+                  id={'team-agent-' + id}
+                  value={spec.agent}
+                  disabled={locked}
+                  items={available.map((role) => [role.id, role.label + ' · ' + role.id] as const)}
+                  change={(value) => edit(changeAgent(step, library, value))}
+                />
+                <small>
+                  换人会切换到该成员的默认模型，仅保留双方都获准使用的工具和技能。自定义提示词会保留。
+                </small>
+              </Field>
+            )}
             <Field label="任务名称" id={'team-title-' + id}>
               <input
                 className="jinput"
@@ -151,11 +170,29 @@ function PlanRow({
   )
 }
 
-export function TeamPlanner({ record }: { record?: RecordReference }) {
-  const { board, planners, library, modelName, setModal, command, inspect, busy, toast, setFilter } =
-    useDesk()
+export function TeamPlanner({ record, initialGoal }: { record?: RecordReference; initialGoal?: string }) {
+  const {
+    board,
+    planners,
+    library,
+    modelName,
+    setModal,
+    command,
+    inspect,
+    busy,
+    toast,
+    setFilter,
+    page,
+    chatDrafts,
+    chatKey,
+    runtime,
+  } = useDesk()
   const [model, choose] = useState('')
-  const [goal, write] = useState(record ? '核对当前单据并汇总处理建议' : '')
+  const seed =
+    initialGoal ??
+    (page === 'chat' && runtime.personal && !record ? chatDrafts.get(chatKey)?.text?.trim() : '') ??
+    ''
+  const [goal, write] = useState(record ? '核对当前单据并汇总处理建议' : seed.length <= 2000 ? seed : '')
   const [draft, preview] = useState<TeamPlan>()
   const [planning, wait] = useState(false)
   const [failure, show] = useState('')
@@ -173,9 +210,15 @@ export function TeamPlanner({ record }: { record?: RecordReference }) {
     reset()
     wait(true)
     try {
-      preview(
-        await api.call('plan', { boardId: board.id, record, goal: goal.trim(), model: model || undefined }),
-      )
+      const result = await api.call('plan', {
+        boardId: board.id,
+        record,
+        goal: goal.trim(),
+        model: model || undefined,
+      })
+      const example =
+        runtime.personal && !runtime.localTasks && !record && !model && seed === collaborationSample
+      preview(example ? exampleTeam(result, library) : result)
     } catch (e) {
       show(errorText(e))
     } finally {
@@ -228,6 +271,9 @@ export function TeamPlanner({ record }: { record?: RecordReference }) {
       }
     >
       <div className="stack gap16 jbody box-scroll">
+        {seed.length > 2000 && !goal && (
+          <small>当前草稿超过 2000 字，已保留在会话中。请在此填写精简目标。</small>
+        )}
         <Field label="协作目标" id="team-goal">
           <textarea
             id="team-goal"
@@ -236,7 +282,11 @@ export function TeamPlanner({ record }: { record?: RecordReference }) {
             maxLength={2000}
             data-initial-focus=""
             disabled={locked}
-            placeholder="例如，核对库存与在途采购，给出补货建议"
+            placeholder={
+              runtime.personal
+                ? '例如，提取客户诉求，核对关键信息，拟一份回复供复核'
+                : '例如，核对库存与在途采购，给出补货建议'
+            }
             value={goal}
             onChange={(e) => {
               write(e.target.value)
@@ -302,7 +352,9 @@ export function TeamPlanner({ record }: { record?: RecordReference }) {
                 <PlanRow key={step.id} step={step} locked={locked} edit={edit} />
               ))}
             </ol>
-            <small>仅创建后可继续改派角色。立即执行将并行启动就绪任务，模型调用可能产生费用。</small>
+            <small>
+              「仅创建任务」会保留分工，等待你派发。「创建并执行」将启动已就绪的任务，后续任务等待依赖完成。模型调用可能产生费用。
+            </small>
           </>
         )}
       </div>

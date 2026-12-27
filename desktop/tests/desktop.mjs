@@ -139,7 +139,7 @@ await launch(async (p, size, snap) => {
   await click('存为模板')
   await click('确认指派')
   await taskStatus('T-05', 'queued')
-  await click('接收并执行')
+  await click('接收并等待')
   await taskStatus('T-05', 'blocked')
   await card('T-03').click()
   await p.locator('.decision-option').first().click()

@@ -43,6 +43,17 @@ export const toggle = <T>(items: T[], item: T) =>
   items.includes(item) ? items.filter((t) => t !== item) : [...items, item]
 export const sensitive = (t: Capability) => ['WRITE', 'EXECUTE', 'EXTERNAL'].includes(t.risk)
 export const taskBy = (b: Board, id: string) => b.tasks.find((t) => t.id === id)
+export function unfinishedDeps(board: Board, task: Task) {
+  return task.spec.deps.filter((id) => taskBy(board, id)?.status !== 'done')
+}
+
+export function dispatchNote(board: Board, task: Task) {
+  if (task.status !== 'queued' && task.status !== 'paused') return task.summary
+  const count = unfinishedDeps(board, task).length
+  if (count) return `等 ${count} 项前置`
+  return task.status === 'queued' ? '接收后可开始' : task.summary
+}
+
 export const roleLabel = (roles: Role[], id: string) =>
   id === 'me'
     ? '你'
