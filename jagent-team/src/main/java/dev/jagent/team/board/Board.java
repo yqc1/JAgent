@@ -13,6 +13,8 @@ public final class Board {
     public String template;
     /** Optional host-defined identifier for creating a board from a specific business record. */
     public String preset = "";
+    /** Set by a trusted preset, never copied from a client. A BoardService is a single host scope. */
+    public Binding binding;
     public long version;
     public long updated;
     public long sequence;
@@ -37,6 +39,8 @@ public final class Board {
         public String output;
         public boolean accepted;
         public boolean managed;
+        public PendingQuestion pendingQuestion;
+        public OwnerDecision decision;
         public List<String> waitingFor = new ArrayList<>();
 
         public boolean openTo(String peer) {
@@ -44,6 +48,24 @@ public final class Board {
         }
 
         public boolean is(String... states) { return Arrays.asList(states).contains(status); }
+    }
+
+    public record Binding(String panelId, String recordId) {
+        public Binding {
+            panelId = dev.jagent.core.Names.check(panelId);
+            recordId = Assignment.text(recordId, 256);
+        }
+    }
+
+    /** Only this post may wake the task. A revision denotes a durable pre-dispatch checkpoint. */
+    public record PendingQuestion(String id, long expiresAt, String revision, List<String> choices) {
+        public PendingQuestion { choices = List.copyOf(choices); }
+        public boolean durable() { return revision != null; }
+        public boolean expired(long now) { return expiresAt > 0 && now >= expiresAt; }
+    }
+
+    public record OwnerDecision(String questionId, String revision, List<String> choices, String value) {
+        public OwnerDecision { choices = List.copyOf(choices); }
     }
 
     public record Revision(String id, int revision, Assignment spec, String resolved, Map<String, String> skills,
@@ -97,6 +119,16 @@ public final class Board {
 
     public void deliver(String from, String to, String kind, String text, String quote, String file) {
         Routing.post(this, from, to, kind, text, quote, file);
+    }
+
+    /** Preserve the history, but deliver only live questions to running workers. */
+    List<Post> liveInbox(String id) {
+        return inbox(id).stream().filter(m -> {
+            if (!m.kind().equals("question") || m.from().revision() == 0) return true;
+            var source = task(m.from().id());
+            return source.pendingQuestion != null && source.pendingQuestion.id().equals(m.id())
+                    && !source.pendingQuestion.expired(System.currentTimeMillis());
+        }).toList();
     }
 
     public List<Post> inbox(String id) {

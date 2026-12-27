@@ -19,6 +19,8 @@ import './styles/layout.css'
 import './styles/models.css'
 import './styles/local.css'
 import './styles/plan.css'
+import './styles/review.css'
+import './styles/account.css'
 
 type Mode = 'light' | 'dark' | 'system'
 function App() {

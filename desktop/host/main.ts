@@ -6,6 +6,7 @@ import {
   Menu,
   protocol,
   session,
+  shell,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron'
@@ -14,6 +15,11 @@ import { mkdtempSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { ModelWorkspace } from './model-workspace'
+import { GitHubIdentity } from './identity'
+import type { IdentityAction } from '../shared/identity'
+
+declare const BUILD_GITHUB_CLIENT_ID: string
+const identity = new GitHubIdentity(process.env.JAGENT_GITHUB_CLIENT_ID ?? BUILD_GITHUB_CLIENT_ID)
 import { LocalDialogs } from './local-dialogs'
 import type { LocalKind, LocalRequest } from '../shared/local'
 import type { ModelBook, ModelEntry, FileKind } from '../shared/models'
@@ -197,6 +203,10 @@ function installModels() {
 
 function installApi() {
   installModels()
+  ipcMain.handle('account:github', (event, action: IdentityAction) => {
+    if (!trusted(event) || quitting) throw Error('此页面无法使用账号服务')
+    return identity.run(action, headless ? undefined : (url) => shell.openExternal(url))
+  })
   ipcMain.handle('jagent:call', async (event, method: keyof Methods, payload: unknown) => {
     if (!trusted(event)) throw Error('拒绝来自其他页面的请求')
     if (switching && ['act', 'command', 'start', 'create', 'fork', 'plan'].includes(method))
@@ -351,6 +361,7 @@ function createWindow() {
   })
   win.webContents.on('did-start-navigation', () => unsubscribeAll())
   win.on('closed', () => {
+    void identity.run('disconnect')
     unsubscribeAll()
     main = null
   })

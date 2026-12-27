@@ -1,5 +1,7 @@
 # JAgent Desktop
 
+**0.6.0**　从「协作演练」进入供应商延期或差旅归属，无需登录、网络或模型密钥。点击原文查看来源，预览重做范围，再对比新版交付。已配置个人模型时可在偏好设置中切回离线示例。GitHub 身份为可选功能，入口在「偏好设置」。[桌面手册](https://github.com/yqc1/JAgent/blob/main/docs/desktop.md) · [账号说明](https://github.com/yqc1/JAgent/blob/main/docs/github.md)
+
 JAgent 的协作工作台由 Electron 承载，界面使用 React、TypeScript 与 Radix Dialog，Java 21 提供独立的本地服务。
 
 ## Windows 便携版

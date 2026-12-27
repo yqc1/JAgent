@@ -3,6 +3,9 @@ package dev.jagent.server;
 import dev.jagent.core.*;
 import dev.jagent.business.*;
 import dev.jagent.mcp.McpClient;
+import dev.jagent.server.samples.EvidenceReview;
+import dev.jagent.server.samples.StockReview;
+import dev.jagent.team.review.ReviewLibrary;
 
 import java.nio.file.Path;
 import java.util.*;
@@ -21,7 +24,8 @@ public final class Application implements AutoCloseable {
                 .actions(new PurchaseRequests()).build();
         app.backend = new Backend(catalog, store, RunOptions.defaults().withPolicy(Policy.confirmChanges()))
                 .profile(new Backend.Profile("demo", "北辰零售", List.of()))
-                .library(new RetailLibrary(support));
+                .library(new ReviewLibrary(new RetailLibrary(support),
+                        EvidenceReview.create(() -> false), StockReview.create()));
         return app;
     }
 

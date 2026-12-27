@@ -5,6 +5,7 @@ import {
   JAgentProse,
   JAgentTeamReview,
   type ReviewProjection,
+  type ReviewChange,
   type RecordReference,
   type View,
   type WidgetAction,
@@ -41,6 +42,22 @@ function updateReview(view: View) {
 function remember(id: string) {
   if (props.current) boards.set(props.current.id, id)
 }
+const lastPatch = ref<{ recordId: string; value: string }>()
+function undo(record: RecordReference, changes: readonly ReviewChange[]) {
+  const patch = lastPatch.value
+  if (
+    !patch ||
+    patch.recordId !== record.recordId ||
+    props.locked ||
+    changes.length !== 1 ||
+    changes[0].field !== 'project' ||
+    changes[0].after !== patch.value
+  )
+    return false
+  if (!props.setProject(patch.recordId, '', patch.value)) return false
+  lastPatch.value = undefined
+  return true
+}
 function apply(record: RecordReference, review: ReviewProjection) {
   if (
     record.recordId !== props.current?.id ||
@@ -49,7 +66,11 @@ function apply(record: RecordReference, review: ReviewProjection) {
     !props.projects.includes(review.project)
   )
     return false
-  return props.draftProject === review.project || props.setProject(record.recordId, review.project, '')
+  lastPatch.value = undefined
+  if (props.draftProject === review.project) return true
+  if (!props.setProject(record.recordId, review.project, '')) return false
+  lastPatch.value = { recordId: record.recordId, value: review.project }
+  return true
 }
 const evidence = ref('')
 const selectedRecord = computed(() =>
@@ -80,6 +101,7 @@ watch(
   () => props.current?.id,
   () => {
     evidence.value = ''
+    lastPatch.value = undefined
   },
 )
 </script>
@@ -137,7 +159,10 @@ watch(
         title="成都差旅复核"
         goal="对照出差申请和培训通知，确认费用归属后整理复核意见。"
         :board-id="activeBoard"
+        choice-label="选用此项目"
         :fill-draft="apply"
+        :icons="['plane', 'sheet', 'blocks']"
+        :undo-draft="lastPatch ? undo : undefined"
         show-workspace
         @change="updateReview"
         @update:board-id="remember"

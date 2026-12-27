@@ -52,8 +52,11 @@ function Sidebar() {
   const {
     runtime,
     demo,
+    exercises,
+    review,
     workspaceName,
     disconnected,
+    identity,
     board,
     boards,
     workers,
@@ -144,6 +147,11 @@ function Sidebar() {
           page === 'inbox',
           count ? <span className="badge amber">{count}</span> : null,
         )}
+        {exercises &&
+          nav('协作演练', 'spark', () => {
+            if (compact) close()
+            setModal({ kind: 'examples' })
+          })}
         {nav('Agent 与技能', 'blocks', () => go('agents'), page === 'agents')}
         {nav('模型与服务', 'cube', () => {
           if (compact) close()
@@ -271,7 +279,7 @@ function Sidebar() {
         )}
         <div className="split menuhead rosterhead">
           <span>协作成员</span>
-          <IB icon="add" className="small" label="指派协作 Agent" onClick={() => assignment()} />
+          {!review && <IB icon="add" className="small" label="指派协作 Agent" onClick={() => assignment()} />}
         </div>
         <Hit className="side-entry member" onClick={() => setModal({ kind: 'roster' })}>
           <Face id="atlas" size={22} />
@@ -304,7 +312,9 @@ function Sidebar() {
             onClick={() => setModal({ kind: 'settings' })}
           >
             <Face id="me" size={28} />
-            <span className="clip">{disconnected ? '服务断开' : runtime.name}</span>
+            <span className="clip">
+              {disconnected ? '服务断开' : identity?.account ? '@' + identity.account.login : runtime.name}
+            </span>
           </Hit>
           <div className="r gap4">
             <IB
@@ -329,6 +339,8 @@ function Sidebar() {
 function Topbar() {
   const {
     board,
+    review,
+    exercises,
     library,
     workers,
     page,
@@ -397,20 +409,41 @@ function Topbar() {
             ))}
           </span>
         </Hit>
-        {!!library.roles.length && (
-          <Button
-            icon="spark"
-            className="tonal team-plan-btn"
-            aria-label="一句话组队"
-            title="一句话组队"
-            onClick={() => setModal({ kind: 'teamPlan' })}
-          >
-            <span>一句话组队</span>
-          </Button>
+        {review ? (
+          <>
+            {exercises && (
+              <Button
+                icon="spark"
+                className="tonal team-plan-btn"
+                aria-label="切换演练"
+                title="切换演练"
+                onClick={() => setModal({ kind: 'examples' })}
+              >
+                <span>切换演练</span>
+              </Button>
+            )}
+            <Button icon="users" className="primary assign-btn" onClick={() => setModal({ kind: 'roster' })}>
+              查看分工
+            </Button>
+          </>
+        ) : (
+          <>
+            {!!library.roles.length && (
+              <Button
+                icon="spark"
+                className="tonal team-plan-btn"
+                aria-label="一句话组队"
+                title="一句话组队"
+                onClick={() => setModal({ kind: 'teamPlan' })}
+              >
+                <span>一句话组队</span>
+              </Button>
+            )}
+            <Button icon="userplus" className="primary assign-btn" onClick={() => assignment()}>
+              指派 Agent
+            </Button>
+          </>
         )}
-        <Button icon="userplus" className="primary assign-btn" onClick={() => assignment()}>
-          指派 Agent
-        </Button>
         {page === 'team' && focus && (
           <IB
             icon="panel"

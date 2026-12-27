@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { Action, Task } from '../shared/contracts'
 import { useDesk } from './controller'
-import { failNames, formatNames, related, riskNames, taskBy } from './model'
+import { current, failNames, formatNames, related, riskNames, taskBy } from './model'
 import { Button, Empty, Face, FileRow, Hit, IB, Icon, KV, Modal, Notice, Options, Pill, State } from './ui'
 import { MessageRow } from './Feed'
+import { ReviewSummary } from './Review'
 
 export function Decision() {
   const { board, command, openFile, busy, toast, supply } = useDesk()
@@ -33,7 +34,13 @@ export function Decision() {
         )}
       </div>
       <h3>这 {supply.inbound} 件要计入在途吗？</h3>
-      <p className="muted">预计到货日还未确定。此决定只影响测算，不会提交采购申请。</p>
+      <p className="muted">
+        到货日尚未确定。
+        {supply.exclude > supply.include
+          ? '计入后少补 ' + (supply.exclude - supply.include) + ' 件。'
+          : '两种选择补货量相同。'}
+        只更新草稿，不提交采购申请。
+      </p>
       <div className="decision-cols">
         {(
           [
@@ -185,12 +192,11 @@ function Summary({ task: t }: { task: Task }) {
     approvals,
     runs,
     supply,
+    reworkable,
     addr,
   } = useDesk()
   const file = board.files.find((f) => f.id === t.output)
-  const q = board.messages.findLast(
-    (m) => m.kind === 'question' && m.from.id === t.id && m.from.revision === t.revision,
-  )
+  const q = board.messages.findLast((m) => m.kind === 'question' && m.from.id === t.id && current(board, m))
   const approval = approvals.find((a) => a.run.id === t.run)
   const [confirm, setConfirm] = useState<'stop' | 'reopen' | null>(null)
   const actions: Partial<Record<Action, string>> = t.managed
@@ -241,14 +247,39 @@ function Summary({ task: t }: { task: Task }) {
           {t.status === 'waiting' &&
             q &&
             (q.to === 'me' ? (
-              <Button className="primary" icon="reply" onClick={() => message(t.id, q.id, true)}>
-                回复问题
-              </Button>
+              t.pendingQuestion?.choices.length ? (
+                <div className="stack gap6">
+                  {t.pendingQuestion.choices.map((choice) => (
+                    <Button
+                      key={choice}
+                      className="ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        command({
+                          type: 'post',
+                          input: { kind: 'reply', to: t.id, quote: q.id, text: choice },
+                        })
+                      }
+                    >
+                      {choice}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <Button className="primary" icon="reply" onClick={() => message(t.id, q.id, true)}>
+                  回复问题
+                </Button>
+              )
             ) : (
               <Button icon="msg" onClick={() => inspect(q.to)}>
                 等待 {addr(q.to)} · 查看收件任务
               </Button>
             ))}
+          {reworkable.includes(t.id) && (
+            <Button icon="branch" onClick={() => setModal({ kind: 'rework', task: t.id })}>
+              预览局部重做
+            </Button>
+          )}
           {t.status === 'review' && (
             <Button className="primary" icon="eye" onClick={() => setModal({ kind: 'review', task: t.id })}>
               复核交付
@@ -335,6 +366,9 @@ export function Inspector() {
   const {
     board,
     focus: t,
+    review,
+    setModal,
+    exercises,
     library,
     label,
     tab,
@@ -387,12 +421,24 @@ export function Inspector() {
           ) : (
             <Empty title="还没有消息" />
           )
+        ) : review ? (
+          <ReviewSummary task={t} review={review} />
         ) : (
           <Summary task={t} />
         )}
       </div>
       <div className="infofoot r gap10">
-        {t.managed ? (
+        {review ? (
+          exercises ? (
+            <Button icon="spark" onClick={() => setModal({ kind: 'examples' })}>
+              切换演练
+            </Button>
+          ) : (
+            <Button icon="tune" onClick={() => setTab('config')}>
+              查看配置
+            </Button>
+          )
+        ) : t.managed ? (
           <Button icon="userplus" onClick={() => assignment(undefined, t.spec.agent)}>
             追加任务
           </Button>

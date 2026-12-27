@@ -6,6 +6,14 @@ export async function readEvents(
   consume: (notice: Notice) => void,
   signal?: AbortSignal,
 ) {
+  return readJsonEvents(body, (event) => consume(event as Notice), signal)
+}
+
+export async function readJsonEvents(
+  body: ReadableStream<Uint8Array>,
+  consume: (event: Record<string, unknown>) => void,
+  signal?: AbortSignal,
+) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   const limit = 2 * 1024 * 1024

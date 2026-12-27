@@ -21,11 +21,14 @@ import { roleLabel, taskBy, type Destination, type Draft } from './model'
 export type Page = 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' | 'history'
 export type Inspector = 'summary' | 'config' | 'messages'
 export type Overlay =
-  | { kind: 'new' | 'search' | 'settings' | 'models' | 'local' | 'roster' | 'templates' | 'teamPlan' }
+  | {
+      kind:
+        'new' | 'search' | 'settings' | 'models' | 'local' | 'roster' | 'templates' | 'teamPlan' | 'examples'
+    }
   | { kind: 'assign'; task?: string; role?: string; preset?: number }
   | { kind: 'artifact'; id: string }
   | { kind: 'run'; id: string }
-  | { kind: 'review'; task: string }
+  | { kind: 'review' | 'rework'; task: string }
   | { kind: 'recordPlan'; record: import('../shared/contracts').RecordReference }
   | { kind: 'confirmPlan'; intent: string }
 export type ChatNote = { text: string; worker: string; model: string }
@@ -89,6 +92,7 @@ export async function load(runtime: Runtime): Promise<Initial> {
 }
 
 function initialTask(view: View) {
+  if (view.projections?.review) return view.board.tasks.at(-1)?.id ?? ''
   return (
     (view.board.tasks.find((t) => ['waiting', 'review', 'queued'].includes(t.status)) ?? view.board.tasks[0])
       ?.id ?? ''
@@ -98,20 +102,53 @@ export function useWorkbench(props: Props, initial: Initial) {
   const { runtime } = props
   const { panels, workers } = initial
   const [health, setHealth] = useState(initial.health)
+  const [identity, setIdentity] = useState<import('../shared/identity').IdentityState>()
+  useEffect(() => {
+    let live = true
+    api
+      .identity('current')
+      .then((value) => {
+        if (live) setIdentity(value)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
   const demo = (health.backend?.mode ?? runtime.mode) === 'demo'
   const workspaceName = health.backend?.workspace || runtime.name
   function modelName(alias: string) {
     const binding = health.backend?.models.find((m) => m.alias === alias)
     const label = runtime.modelLabels?.[alias]
     if (binding && label && label !== binding.model) return label + ' · ' + binding.model
-    return binding ? binding.model : demo && alias === 'offline' ? '离线规则' : alias
+    return binding ? binding.model : demo && ['offline', 'workflow'].includes(alias) ? '离线规则' : alias
   }
   const [view, setView] = useState(initial.view)
   const board = view.board
   const [catalog, setCatalog] = useState(initial.catalog)
-  const { library } = catalog
+  const review = view.projections?.review
+  const scoped = (catalog.presets?.blank ?? []).filter((p) => p.roles?.length)
+  const exercises =
+    demo && runtime.mode === 'demo' && scoped.some((p) => ['evidence-review', 'stock-review'].includes(p.id))
+  const fixed = scoped.find((p) => p.id === board.preset && !!board.binding)
+  const reserved = new Set(scoped.flatMap((p) => p.roles ?? []))
+  const roles = catalog.library.roles.filter((r) =>
+    fixed ? fixed.roles!.includes(r.id) : !reserved.has(r.id),
+  )
+  const tools = new Set(roles.flatMap((r) => r.tools))
+  const skills = new Set(roles.flatMap((r) => r.skills))
+  const library = !scoped.length
+    ? catalog.library
+    : {
+        ...catalog.library,
+        roles,
+        tools: catalog.library.tools.filter((t) => tools.has(t.id)),
+        skills: catalog.library.skills.filter((s) => skills.has(s.id)),
+      }
   const [page, setPage] = useState<Page>(runtime.personal && !board.tasks.length ? 'chat' : 'team')
-  const [panel, setPanel] = useState(board.template === 'retail' ? 'plan' : (panels[0]?.id ?? ''))
+  const [panel, setPanel] = useState(
+    review ? '' : board.template === 'retail' ? 'plan' : (panels[0]?.id ?? ''),
+  )
   const [modal, setModal] = useState<Overlay | null>(null)
   const [selected, setSelected] = useState(() => initialTask(view))
   const [tab, setTab] = useState<Inspector>('summary')
@@ -190,6 +227,8 @@ export function useWorkbench(props: Props, initial: Initial) {
         id: b.id,
         title: b.title,
         template: b.template,
+        preset: b.preset,
+        binding: b.binding,
         version: b.version,
         updated: b.updated,
         tasks: b.tasks.length,
@@ -356,6 +395,12 @@ export function useWorkbench(props: Props, initial: Initial) {
     requestAnimationFrame(() => composer.current?.focus())
   }
   function assignment(t?: Task, role?: string) {
+    if (review) {
+      const assigned = role && board.tasks.find((task) => task.spec.agent === role)
+      if (assigned) inspect(assigned.id, 'config')
+      else setModal({ kind: 'new' })
+      return
+    }
     if (!library.roles.length) {
       toast('当前服务没有可动态指派的 Agent。', true)
       return
@@ -371,7 +416,9 @@ export function useWorkbench(props: Props, initial: Initial) {
     setDestination({ to: 'atlas' })
     setFilter('all')
     setFeedTab('messages')
-    setPanel(next.board.template === 'retail' ? 'plan' : (panels[0]?.id ?? ''))
+    setPanel(
+      next.projections?.review ? '' : next.board.template === 'retail' ? 'plan' : (panels[0]?.id ?? ''),
+    )
     setSession(undefined)
     setChatKey(newSessionId())
     go('team')
@@ -411,10 +458,15 @@ export function useWorkbench(props: Props, initial: Initial) {
     board,
     health,
     setHealth,
+    identity,
+    setIdentity,
     demo,
     modelName,
     workspaceName,
     supply: view.projections?.replenishment,
+    review,
+    exercises,
+    reworkable: view.reworkable ?? [],
     presets: catalog.presets ?? {},
     variables: view.variables,
     panels,

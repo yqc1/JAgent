@@ -40,6 +40,10 @@ final class Routing {
                         throw new IllegalStateException("问题已答复");
                     }
                     if (quote.equals(b.data.get("question"))) throw new IllegalStateException("请使用在途决定操作");
+                    if (source.from().revision() > 0) {
+                        var pending = b.task(to).pendingQuestion;
+                        if (pending == null || !quote.equals(pending.id())) throw new IllegalStateException("本次提问已失效");
+                    }
                 }
             }
         } else if (kind.equals("reply")) throw new IllegalArgumentException("请选择要回复的消息");

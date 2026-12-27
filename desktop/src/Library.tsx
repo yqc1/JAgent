@@ -6,7 +6,7 @@ import { Button, cx, Empty, Face, Hit, IB, Icon, Options, Pill, State } from './
 import { RunStatus } from './Runs'
 
 export function Library() {
-  const { library, runtime, assignment, setModal, toast } = useDesk()
+  const { library, runtime, assignment, setModal, toast, review } = useDesk()
   const [tab, setTab] = useState<'roles' | 'skills' | 'tools' | 'templates'>('roles')
   const [query, search] = useState('')
   const [presets, setPresets] = useState(() => templates(runtime.namespace))
@@ -28,7 +28,7 @@ export function Library() {
                   <h3>{role.label}</h3>
                   <small>{role.specialty}</small>
                 </div>
-                <Icon name="userplus" />
+                <Icon name={review ? 'tune' : 'userplus'} />
               </div>
               <p>{role.prompt}</p>
               <div className="r gap6">
@@ -38,7 +38,7 @@ export function Library() {
                 <Pill icon="bolt" tone="purple">
                   {role.defaultSkills.length} 技能
                 </Pill>
-                <span className="end muted">指派</span>
+                <span className="end muted">{review ? '查看配置' : '指派'}</span>
               </div>
             </Hit>
           ))
@@ -117,7 +117,7 @@ export function Library() {
                     <Button
                       className="tonal"
                       onClick={() => setModal({ kind: 'assign', preset: index })}
-                      disabled={!library.roles.length}
+                      disabled={!library.roles.length || !!review}
                     >
                       套用模板
                     </Button>
@@ -160,7 +160,9 @@ export function Library() {
               ['roles', '协作 Agent', 'users', library.roles.length],
               ['skills', '技能', 'bolt', library.skills.length],
               ['tools', '工具', 'tool', library.tools.length],
-              ['templates', '我的模板', 'copy', presets.length],
+              ...(!review
+                ? [['templates', '我的模板', 'copy', presets.length] as ['templates', string, string, number]]
+                : []),
             ]}
           />
         </div>

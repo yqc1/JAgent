@@ -1,80 +1,63 @@
-# JAgent
+# JAgent Desktop
 
-**Java agents that hand off evidence, ask for a decision, and rerun just the work that changed.**
+**A local workspace for agent teams.** Turn one goal into a plan, choose what each agent can do, and rerun only the tasks affected by a change.
 
 [![CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml/badge.svg)](https://github.com/yqc1/JAgent/actions/workflows/ci.yml)
 [![Java 21](https://img.shields.io/badge/Java-21-3065CC.svg)](pom.xml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-1a8977.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/yqc1/JAgent)](https://github.com/yqc1/JAgent/releases/latest)
 
-**[Try the interactive replay ↗](https://yqc1.github.io/JAgent/?lang=en)** · [Download the Java playground](https://github.com/yqc1/JAgent/releases/latest/download/jagent-playground.jar) · [中文文档](README.zh-CN.md) · [Vue SDK](docs/vue.md) · [Desktop](desktop/README.md)
+**[Download for Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip)** · [Watch the 30-second demo](https://yqc1.github.io/JAgent/?lang=en&watch=1) · [Desktop guide](docs/en.md) · [中文文档](README.zh-CN.md)
 
-A trip request charges a hotel stay to one project. The event notice names another. Two workers check the documents in parallel. A third compares their evidence and asks you once. Send back just the expense check and JAgent keeps the itinerary result, reruns the affected branch, and asks for approval on the new delivery.
+[![JAgent Desktop with four agent assignments, a live handoff feed and an owner decision about a shipment](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=en)
 
-<a href="https://yqc1.github.io/JAgent/?lang=en">
-  <picture>
-    <source media="(prefers-reduced-motion: no-preference)" srcset="https://github.com/yqc1/JAgent/releases/download/v0.5.0/JAgent-tour.gif">
-    <img src="docs/images/team-replay.png" width="960" alt="Interactive team review. Resolve conflicting project codes, recheck expenses and keep the original itinerary.">
-  </picture>
-</a>
+Extract the **entire ZIP** and open `JAgent/JAgent.exe`. The portable build includes Java and Electron. The interface is currently in Chinese. The [website](https://yqc1.github.io/JAgent/?lang=en) has an English walkthrough. The Windows preview is unsigned. [Check the SHA-256 digest](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip.sha256) or [browse all downloads](https://github.com/yqc1/JAgent/releases/tag/v0.6.0).
 
-[Watch the 14-second demo](https://github.com/yqc1/JAgent/releases/download/v0.5.0/JAgent-tour.webm) · [Static view](docs/images/team-replay.png) · [Inspect the rerun plan](docs/images/review-impact.png)
+## Try it in a minute
 
-The browser tour replays eight runs recorded by [a Java program](jagent-examples/src/main/java/dev/jagent/examples/ReviewTour.java). The downloadable app runs the same workflow locally with Java workers and synthetic data. Neither needs a model account.
+No account, model key or installation required. The two exercises use synthetic records and run on the local Java service.
 
-## Try it with one JAR
+1. Choose **协作演练** in the sidebar, then **供应商延期** (supplier delay). Two agents check inventory and an inbound shipment. A third recommends ordering **70** units.
+2. Click **模拟供应商延期**. The delivery slips beyond the planning window. Approval of the old recommendation stops.
+3. Click **预览局部重做** to inspect the [affected tasks](docs/images/desktop-impact.png). Confirm **只重做 2 项**. The team keeps the original inventory check, refreshes the shipment and revises the proposal to **94**.
+4. Compare the two versions and click **验收本次交付** to accept the review. No purchase is sent. Open **差旅归属** to try a conflicting-document decision you can answer after restarting the app.
 
-Download [jagent-playground.jar](https://github.com/yqc1/JAgent/releases/latest/download/jagent-playground.jar) and use Java 21 or newer.
+[![Desktop comparison of the original 70-unit order and revised 94-unit proposal, with the first inventory delivery retained](docs/images/desktop-changes.png)](https://yqc1.github.io/JAgent/?lang=en#practice)
 
-```sh
-java -jar jagent-playground.jar --proof
-```
+## Take control of the team
 
-The proof executes three roles, reopens the expense check, and verifies the new delivery. Look for **5 role executions**. A full second run would have used 6. The [test](jagent-examples/src/test/java/dev/jagent/examples/EvidenceReviewTest.java) checks exactly which run IDs and file IDs are preserved.
-
-```text
-T-01 + T-02 -> T-03
-Recomputed [T-02, T-03]
-Retained   [T-01]
-Role executions: 5 | model calls: 0 | business submissions: 0
-```
-
-Use `--proof --json` for a machine-readable check. It exits with an error if the workflow violates its invariants.
-
-Omit `--proof` to start a loopback web app. Open the printed URL, select **BX-1043**, click the blue droplet and choose **组队复核** (team review). The business app and desktop currently use Chinese labels. The [browser replay](https://yqc1.github.io/JAgent/?lang=en) is available in English and Chinese.
-
-## What runs where
-
-| Need | Starting point |
+| In the workbench | What you can do |
 | --- | --- |
-| Embed a review team in a Java service | [Branch rework](docs/rework.md) · [Domain adapter](jagent-examples/src/main/java/dev/jagent/examples/EvidenceReview.java) · [Regression test](jagent-examples/src/test/java/dev/jagent/examples/EvidenceReviewTest.java) |
-| Connect Spring Boot | [Starter setup](docs/spring.md) · [Integration test](jagent-spring-boot-starter/src/test/java/dev/jagent/spring/SpringTest.java) |
-| Give a model tools and enforce limits | [Java guide](docs/en.md) · [Runtime](jagent-core/src/main/java/dev/jagent/core/Agent.java) · [Model configuration](docs/configuration.md) |
-| Add a floating assistant to a Vue 3.5 app | [Quick start](docs/vue.md) · [Working component](sdk/vue/example/TravelAssistant.vue) · [Full contract](sdk/vue/README.md) |
-| Turn a Java method into a tool and a form | [Annotated purchase request](jagent-server/src/main/java/dev/jagent/server/PurchaseRequests.java) · [Spring Boot](jagent-spring-boot-starter) |
-| Work with local files, skills and MCP | [Windows desktop](https://github.com/yqc1/JAgent/releases/latest) · [Practice workspace](examples/daily) · [Access model](SECURITY.md) |
+| **一句话组队** · Plan | Preview the roles, their dependencies and handoffs. Adjust each agent’s [tools, skills, prompt and limits](docs/images/desktop-permissions.png) before dispatch. |
+| **任务通信** · Coordinate | Ask a peer, broadcast, quote a reply or hand off a versioned file. Switch between scheduling, dependencies and messages. |
+| **待我处理** · Decide | Compare [conflicting sources](docs/images/desktop-evidence.png), answer a question, review a delivery or approve a specific tool action. |
+| **模型与服务** · Configure | Connect your own model, including DeepSeek or a local GGUF through llama-server. Choose a model per role. [Configuration guide](docs/en.md) |
+| **本地任务** · Work with files | Choose a folder and add skills or trusted MCP servers. Turn meeting notes into actions or reconcile an expense table. [Local walkthrough](docs/local-tasks.md) |
 
-## Rework one branch
+Local tasks require a configured model. Remote providers can receive prompts and file contents returned by tools, and may charge for use. File writes are opt-in. Review the [security boundaries](SECURITY.md) before enabling tools or plugins. GitHub identity is optional and local to the app session. [How it works](docs/github.md)
 
-Use the same service API as the Vue panel. `impact` is read-only. It returns a vertex set and exact delivery versions to show the reviewer. The command below is for the moment **after** the user confirms.
+### Why a partial rerun is different
 
-```java
-var plan = service.impact(boardId, "T-02");
-var input = Json.object().put("task", plan.root())
-        .put("feedback", "Verify the source document again.");
-input.set("rerun", Json.parse(Json.write(plan.rerun())));
-var command = new BoardService.Command(requestId, plan.expectedVersion(), "rework", input);
-var updated = service.execute(boardId, command);
-```
+The Java service follows declared dependencies and checks current deliveries, skill versions, permissions and source revisions before accepting a rerun. The user gets an impact preview. The server validates it again under the board lock. Affected tasks receive a new revision. Independent results keep their original file and run IDs.
 
-- **Versioned handoffs.** Task addresses include the assignment revision. Files and approval requests point to a specific delivery. Late replies cannot approve a replacement.
-- **Constrained reruns.** The host opts in per task. Java walks declared dependencies, validates tools and skill versions, and checks the preview under the board lock. Rework refuses write, execution and external capabilities.
-- **Explicit human boundaries.** Choosing a project answers the team's question. Accepting the report can fill an editable draft. Submitting that draft uses a separate server-side preview and approval.
-- **Runtime choice.** Compose deterministic Java workers, model-backed agents or both. The runtime includes streaming, tool budgets, sessions, cancellation, MCP stdio and scoped skills. The [example](jagent-examples/src/main/java/dev/jagent/examples/EvidenceReview.java) intentionally uses deterministic workers so the behavior is testable offline.
+A host must mark tasks repeatable. Only read and draft tools qualify. A pending decision at a saved pre-dispatch checkpoint can survive a restart. Interrupted workers and external writes need explicit recovery. [Design and limits](docs/rework.md) · [Test the stock scenario](jagent-examples/src/test/java/dev/jagent/examples/StockReviewTest.java) · [Verification](docs/verification.md)
 
-See the [rework contract and limits](docs/rework.md) for stale versions, replay receipts, undeclared inputs and failure recovery.
+## Integrate with a business system
 
-## Bring a business operation
+Use the same Java runtime behind a custom operation panel, an existing web app, or a standalone service.
+
+| Goal | Start here |
+| --- | --- |
+| Run a separate Spring Boot and Vue application | [Download the starter ZIP](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Spring-Vue-0.6.0.zip) · [Example and setup](examples/spring-vue) |
+| Add a Java dependency | [Maven repository instructions](docs/spring.md) · [Download artifacts and sources](https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-maven-0.6.0.zip) |
+| Embed a floating Vue 3 assistant | [Quick start](docs/vue.md) · [Component API](sdk/vue/README.md) · [Travel review](https://yqc1.github.io/JAgent/?case=travel&lang=en) · [Supplier delay](https://yqc1.github.io/JAgent/?case=stock&lang=en) |
+| Verify the workflow locally | [Single JAR](https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-playground.jar) · [Commands and persistence](docs/playground.md) |
+| Add your own review | [Java review builder](jagent-team/src/main/java/dev/jagent/team/review/ReviewFlow.java) · [Example adapter](jagent-server/src/main/java/dev/jagent/server/samples/StockReview.java) |
+
+<details>
+<summary>Small examples for Java and Vue</summary>
+
+### Bring a business operation
 
 ```java
 @AgentAction(name = "Quote", risk = Tool.Risk.READ, approval = false)
@@ -86,10 +69,10 @@ public String quote(@Field(id = "quantity", value = "Quantity") int quantity,
 
 Register the service with `Catalog.builder().actions(service).build()`. Give individual agents only the tools they need. Use the same field definitions to render a panel or replace it with a Vue slot. [Runnable Java example](examples/Quote.java) · [Approval preview](docs/images/desktop-purchase-review.png).
 
-## Add the assistant to Vue
+### Add the assistant to Vue
 
 ```sh
-npm install https://github.com/yqc1/JAgent/releases/download/v0.5.1/jagent-vue-0.5.1.tgz
+npm install https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-vue-0.6.0.tgz
 ```
 
 ```vue
@@ -105,28 +88,21 @@ import '@jagent/vue/style.css'
 
 This expects your gateway at `/api/jagent` and an authorized worker named `finance`. The [integration guide](docs/vue.md) covers custom headers, context, the team component and lifecycle hooks. Provider keys and the local API bearer token stay server-side.
 
+</details>
+
 ## Build from source
+
+Use JDK 21 and Node.js 24. The desktop launcher downloads Electron on first use.
 
 ```sh
 git clone https://github.com/yqc1/JAgent.git
 cd JAgent
 ./mvnw -B -ntp clean verify
-./jagent demo --worker lead --json
+./jagent desktop
 ```
 
-On Windows, use `.\mvnw.cmd` and `.\jagent.cmd`. Use `./mvnw install` to install `dev.jagent` modules into your local Maven repository. Java artifacts are currently distributed through GitHub Releases and source builds. [Build the one-JAR demo](docs/playground.md) · [Verification](docs/verification.md).
-
-<details>
-<summary>Desktop workbench, in-app review and approvals</summary>
-
-![Desktop team and dependencies](docs/images/desktop-workbench.png)
-
-[Water assistant](docs/images/widget-water.png) · [Disagreement and evidence](docs/images/review-dispute.png) · [Preview a branch rerun](docs/images/review-impact.png) · [Permission editor](docs/images/vue-plan-permissions.png)
-
-</details>
+On Windows use `.\mvnw.cmd` and `.\jagent.cmd`. For headless use, run `./jagent demo --worker lead --json`. Java artifacts are available via the project Maven feed or a local `./mvnw install`. [Desktop source](desktop) · [Local protocol](docs/api.md) · [Tests](docs/verification.md)
 
 ## Contributing
 
-A useful first contribution is a small business case with two conflicting inputs and an executable acceptance test. Please use synthetic data. [Contributing](CONTRIBUTING.md) · [Community guidelines](CODE_OF_CONDUCT.md) · [Security and limitations](SECURITY.md) · [Report a reproducible issue](https://github.com/yqc1/JAgent/issues/new/choose).
-
-JAgent is an independent project under the [MIT license](LICENSE). Third-party notices are [listed here](third-party).
+Try a reproducible business scenario, an integration, or a desktop interaction improvement. Include synthetic data and a test. [Contributing](CONTRIBUTING.md) · [Community guidelines](CODE_OF_CONDUCT.md) · [Report an issue](https://github.com/yqc1/JAgent/issues/new/choose) · [MIT license](LICENSE)

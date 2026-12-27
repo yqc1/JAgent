@@ -1,30 +1,44 @@
-# JAgent
+# JAgent Desktop
 
-**用 Java 21 构建能交接证据、请求人工判断、按依赖局部重做的智能体团队。**
+**在桌面上组建自己的 Agent 团队。** 说出目标，逐人分配工具与技能，在一张图里追踪交接。原始依据变化时，只重做受影响的任务。
 
-**[免安装交互体验](https://yqc1.github.io/JAgent/?lang=zh)** · [Java 单文件试玩](https://github.com/yqc1/JAgent/releases/latest/download/jagent-playground.jar) · [全部下载](https://github.com/yqc1/JAgent/releases/latest) · [English](README.md) · [Vue 3 SDK](sdk/vue/README.md)
+**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
 
-一张 1,260 元的成都报销单，出差申请写着青岚交付，培训通知写着云帆培训。两名 Agent 同时核对材料，财务汇总员把分歧交给你一次决定。验收时可以只退回费用复核，保留行程结论，最后把建议填回原表单。
+[![JAgent 桌面工作台，包含协作图、任务通信和待确认的在途数量](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=zh)
 
-[![小岚交互回放](docs/images/team-replay-zh.png)](https://yqc1.github.io/JAgent/?lang=zh)
+将整个 ZIP 解压，打开 `JAgent\JAgent.exe`。内置 Java 和 Electron，无需安装开发环境。首次使用离线演练无需登录或 API Key。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip.sha256)。
 
-[14 秒操作演示](https://github.com/yqc1/JAgent/releases/download/v0.5.0/JAgent-tour.webm) · [局部重做预览](docs/images/review-impact.png) · [Spring Boot 接入](docs/spring.md)
+## 第一分钟，试试供应商延期
 
-## 两种体验方式
+1. 打开侧栏「协作演练」，选择「供应商延期」。库存和在途两项核对并行完成后，团队建议补货 **70 件**。
+2. 点「模拟供应商延期」。原本第 3 天到的 24 件货推迟至第 18 天，超出了备货周期。旧建议暂停验收。
+3. 点「预览局部重做」。在[影响范围](docs/images/desktop-impact.png)中确认只更新在途核查和补货建议。库存核对保留原运行记录和交付物。
+4. 点「只重做 2 项」，对比 **70 → 94 件**，查看新回执并验收。演练只记录审核结果，不会下单。
 
-**先体验**　上方链接是由 8 条真实 Java 执行记录生成的浏览器回放。无需模型或注册。选择项目后，点「退回一项」，查看受影响的分支与保留的交付。
+[![新版建议与原版对比，库存沿用 v1，另两项更新至 v2](docs/images/desktop-changes.png)](https://yqc1.github.io/JAgent/?lang=zh#practice)
 
-**本机运行**　用 Java 21 启动 [jagent-playground.jar](https://github.com/yqc1/JAgent/releases/latest/download/jagent-playground.jar)。单文件已包含 Java 服务、Vue 页面和合成数据。打开终端打印的本机地址，选择成都 BX-1043，点击右下角水滴和「组队复核」。Java 规则执行这次演练，不调用云模型。
+再试试「差旅归属」。两份凭证指向不同的费用项目，Agent 交给你判断。关掉工作台后再打开，仍能从[原来的问题](docs/images/desktop-evidence.png)继续。已经执行中的任务若中断，需要先核对现场再恢复。
 
-```sh
-java -jar jagent-playground.jar
-```
+## 从演练走向日常任务
 
-只看执行结果时加 `--proof`，持续集成可加 `--proof --json`。初次执行 3 项，退回费用核对后只增加 2 次执行，行程交付的文件编号保持不变。选择项目、采纳意见和送审是三个独立动作。
+- **一句话组队**　先预览分工、依赖和通信范围，逐人设置[工具、技能、提示词和执行上限](docs/images/desktop-permissions.png)。可以只创建任务，也可以立即执行。
+- **任务通信**　支持定向提问、广播、引用、文件交接和反馈。查看依赖图时可以定位阻塞任务。
+- **本地任务**　在「模型与服务」配置 DeepSeek 或本地模型，再授权目录、技能和 MCP 服务。可以用会议纪要生成行动清单，或让三名成员核对报销明细。详见[本地任务指南](docs/local-tasks.md)。
+- **权限与身份**　GitHub 身份连接可选，仅用于本次桌面会话。服务权限、模型密钥和文件授权独立管理。[GitHub 连接说明](docs/github.md) · [使用边界](SECURITY.md)
+- **按依赖重做**　只允许宿主明确开放、且仅使用读取与草稿工具的任务。服务端在预览和确认时检查版本、授权与依赖。详见[局部重做契约](docs/rework.md)。
 
-[Java 协作实例](jagent-examples/src/main/java/dev/jagent/examples/ReviewTour.java) · [局部重做契约](docs/rework.md) · [水滴协作设计](design/reviews/water-team-collaboration.md) · [验收与边界](docs/verification.md)
+## 给集成人员
 
-[Vue 集成](sdk/vue/README.md) · [业务接入](docs/business-workflows.md) · [协作 API](docs/collaboration.md) · [配置](docs/configuration.md) · [本地任务](docs/local-tasks.md) · [运行边界](SECURITY.md)
+| 目标 | 入口 |
+| --- | --- |
+| 接入独立 Spring Boot 和 Vue 3 应用 | [下载示例工程](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Spring-Vue-0.6.0.zip) · [源码与启动步骤](examples/spring-vue/) |
+| 添加 Java 依赖 | [项目 Maven 源](docs/spring.md) · [依赖与源码压缩包](https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-maven-0.6.0.zip) |
+| 在业务页面放入悬浮助手 | [Vue SDK](sdk/vue/README.md) · [差旅回放](https://yqc1.github.io/JAgent/?case=travel&lang=zh) · [补货回放](https://yqc1.github.io/JAgent/?case=stock&lang=zh) |
+| 用单个 JAR 验证真实后端 | [下载 Java 试玩包](https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-playground.jar) · [运行与保存进度](docs/playground.md) |
+| 声明业务操作和复核流程 | [业务面板](docs/business-workflows.md) · [补货示例](jagent-server/src/main/java/dev/jagent/server/samples/StockReview.java) |
+
+<details>
+<summary>水滴悬浮助手与集成设计</summary>
 
 ## 水滴悬浮助手
 
@@ -34,11 +48,7 @@ java -jar jagent-playground.jar
 
 [核对项目](docs/images/widget-answer.png) · [草稿回填](docs/images/widget-filled.png) · [接入说明](sdk/vue/README.md) · [业务组件示例](sdk/vue/example/TravelAssistant.vue) · [收起状态](docs/images/widget-closed.png) · [展开对话](docs/images/widget-open.png) · [自定义面板](docs/images/widget-slot.png)
 
-## 功能概览
-
-- **一个 Java 方法**　使用 `@AgentAction` 将方法同时注册为 Agent 工具和桌面、Vue 表单。[查看采购申请代码](jagent-server/src/main/java/dev/jagent/server/PurchaseRequests.java)和[实际审批页面](docs/images/desktop-purchase-review.png)。
-- **当前单据**　切换记录时分别保留提问和草稿。审批前检查业务条件，展示服务端提供的变更和依据，提交前重验版本。
-- **一句话组队**　先生成可编辑的分工，检查角色、提示词、工具、技能、预算和依赖。选择仅创建或立即执行。[按差旅单体验完整流程](docs/business-workflows.md)。
+</details>
 
 ## 从示例上手
 
@@ -72,7 +82,7 @@ chmod +x mvnw jagent
 
 启动脚本首次执行时可自动构建缺失的后端 JAR。源码有修改时请重新构建。只需要后端可以执行 `./mvnw -pl jagent-server -am verify`。
 
-离线演示使用确定性规则。需要完全基于 Java 的轻量客户端时，完整构建后也可通过 `java -jar jagent-desktop/target/jagent-desktop-0.5.1-all.jar` 启动 [Swing 版](docs/images/studio.png)。
+离线演示使用确定性规则。需要完全基于 Java 的轻量客户端时，完整构建后也可通过 `java -jar jagent-desktop/target/jagent-desktop-0.6.0-all.jar` 启动 [Swing 版](docs/images/studio.png)。
 
 ## 在已有 Vue 3 应用中使用
 
@@ -82,7 +92,7 @@ chmod +x mvnw jagent
 
 ![Vue 3 业务系统中的报销复核页](docs/images/vue-expense.png)
 
-运行 `npm pack` 生成本地包。在业务应用中执行 `npm install ./jagent-vue-0.5.1.tgz` 后调用组件。示例中 `/api/jagent` 由业务网关转发到 Java 服务 `/v1`，网关负责登录与数据权限。
+运行 `npm pack` 生成本地包。在业务应用中执行 `npm install ./jagent-vue-0.6.0.tgz` 后调用组件。示例中 `/api/jagent` 由业务网关转发到 Java 服务 `/v1`，网关负责登录与数据权限。
 
 ```vue
 <script setup lang="ts">
@@ -113,7 +123,7 @@ import '@jagent/vue/style.css'
 
 ## Java 接入
 
-在根目录执行 `./mvnw install`，当前版本以本地 Maven 仓库分发。基础依赖为 `dev.jagent:jagent-core:0.5.1`。需要内置模型和协作模块时再加入同版本的 `jagent-models` 与 `jagent-team`。
+在根目录执行 `./mvnw install`，或按[项目 Maven 源说明](docs/spring.md)添加仓库地址。基础依赖为 `dev.jagent:jagent-core:0.6.0`。需要内置模型和协作模块时再加入同版本的 `jagent-models` 与 `jagent-team`。
 
 ```java
 import dev.jagent.core.*;
@@ -177,5 +187,5 @@ var supervisor = Agent.builder().model(model)
 
 - [贡献指南](CONTRIBUTING.md) · [后端设计](docs/architecture.md) · [配置](docs/configuration.md) · [本地 API](docs/api.md) · [验收记录](docs/verification.md)
 - Windows x64 下先构建 Java，再在 `desktop` 目录执行 `npm ci` 和 `npm run package:win`。脚本会打包 Electron 工作台与 Java 运行时，解压自检，并在根目录 `dist` 下输出 ZIP 和 SHA-256。原 `.\scripts\package-windows.ps1` 仍用于 Swing 与 CLI 分发。
-- 目前是单 JVM、单用户的本地开发版本。模型适配器以文本和工具调用为主。未提供跨主机调度、崩溃后继续执行或系统级沙箱。
+- 目前是单 JVM、单用户的本地开发版本。模型适配器以文本和工具调用为主。预派发决策支持恢复。运行中断的任务需人工检查后再恢复。当前未提供跨主机调度或系统级沙箱。
 - 项目采用 [MIT](LICENSE) 许可。第三方组件保留[各自的许可与声明](third-party/)。桌面包内附前端依赖及 Electron 的许可，Java 许可位于 `resources/runtime/legal`。

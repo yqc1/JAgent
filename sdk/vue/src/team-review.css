@@ -37,6 +37,22 @@
   border: 0;
   border-radius: 0;
   padding: 3px 2px 5px;
+  gap: 10px;
+}
+.jg-widget-detail > .jg-team-review .jr-main-view {
+  gap: 7px;
+}
+.jg-widget-detail > .jg-team-review .jr-footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: 2px;
+  padding: 5px 0 3px;
+  background: var(--jr-paper);
+  z-index: 1;
+}
+.jg-widget-detail > .jg-team-review .jr-task {
+  min-height: 60px;
+  padding-block: 9px;
 }
 .jg-team-review .jr-heading,
 .jg-team-review .jr-task,
@@ -429,5 +445,91 @@
   .jg-team-review .jr-pick button:first-child {
     flex-wrap: wrap;
     gap: 4px;
+  }
+}
+
+.jg-team-review .jr-changes {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--jr-line);
+  border-radius: 15px;
+  background: var(--jr-soft);
+  min-width: 0;
+}
+.jg-team-review .jr-change + .jr-change {
+  border-top: 1px solid var(--jr-line);
+  padding-top: 8px;
+}
+.jg-team-review .jr-field,
+.jg-team-review .jr-select,
+.jg-team-review .jr-previous {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--jr-dim);
+  font-weight: 550;
+}
+.jg-team-review .jr-select {
+  cursor: pointer;
+  width: fit-content;
+  min-height: 27px;
+}
+.jg-team-review .jr-select input {
+  margin: 0;
+  accent-color: var(--jr-blue);
+  width: 15px;
+  height: 15px;
+}
+.jg-team-review .jr-change:has(input:not(:checked)) .jr-values strong {
+  color: var(--jr-dim);
+  font-weight: 450;
+}
+.jg-team-review .jr-values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin-top: 3px;
+  word-break: break-word;
+  color: var(--jr-dim);
+  font-size: 13px;
+}
+.jg-team-review .jr-values strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--jr-blue);
+  font-variant-numeric: tabular-nums;
+}
+.jg-team-review .jr-values small {
+  font-size: 12px;
+}
+.jg-team-review .jr-change[data-stale='true'] strong {
+  color: var(--jr-dim);
+  text-decoration: line-through;
+}
+.jg-team-review .jr-stale {
+  border-color: color-mix(in srgb, var(--jr-warn) 42%, var(--jr-line));
+  background: var(--jr-gold);
+}
+.jg-team-review .jr-basis {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jg-team-review .jr-basis .jg-btn {
+  font-size: 12px;
+  color: var(--jr-dim);
+}
+.jg-team-review .jr-main .jr-who {
+  min-width: 0;
+}
+.jg-team-review .jr-heading h3 {
+  min-width: 0;
+}
+@media (pointer: coarse) {
+  .jg-team-review .jr-select,
+  .jg-team-review .jr-footer .jg-btn {
+    min-height: 44px;
   }
 }

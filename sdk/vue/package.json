@@ -1,6 +1,6 @@
 {
   "name": "@jagent/vue",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Vue 3 floating assistant, embeddable workspace, chat, approvals, collaboration and business panels for JAgent",
   "repository": {
     "type": "git",
@@ -55,13 +55,19 @@
     "test:tour": "node tests/tour.mjs",
     "build:demo": "vite build --mode demo",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "test:e2e": "node tests/browser.mjs && node tests/global-check.mjs && node tests/flow.mjs && node tests/widget.mjs",
-    "test:playground": "node tests/playground.mjs",
+    "test:e2e": "node tests/browser.mjs && node tests/global-check.mjs && node tests/flow.mjs && node tests/widget.mjs && node tests/recovery.mjs && node tests/stock.mjs && node tests/agui-widget.mjs",
+    "test:playground": "node tests/playground.mjs && node tests/restart.mjs",
+    "test:soak": "node tests/restart.mjs --five-minutes",
+    "test:stock": "node tests/stock.mjs",
+    "test:recovery": "node tests/recovery.mjs",
     "test:widget": "node tests/widget.mjs",
     "test:flow": "node tests/flow.mjs",
     "test:consumer": "node tests/consumer.mjs",
     "test:deepseek": "node tests/deepseek.mjs",
     "test:widget:deepseek": "node tests/deepseek.mjs --widget",
+    "stage:spring": "node scripts/spring.mjs",
+    "test:agui": "node tests/agui-widget.mjs",
+    "test:spring": "node tests/spring.mjs",
     "bundle": "npm run build && npm run build:demo && node scripts/bundle.mjs",
     "verify": "npm run build && npm test && npm run build:demo && npm run test:e2e",
     "prepack": "npm run build"
@@ -70,6 +76,8 @@
     "vue": "^3.5.0"
   },
   "devDependencies": {
+    "@ag-ui/core": "1.0.8",
+    "@ag-ui/encoder": "1.0.8",
     "@types/node": "^24.0.0",
     "@vitejs/plugin-vue": "6.1.2",
     "playwright-core": "1.66.1",

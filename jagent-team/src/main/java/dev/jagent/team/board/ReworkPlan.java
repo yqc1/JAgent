@@ -10,11 +10,23 @@ import java.util.*;
  */
 public record ReworkPlan(String boardId, long expectedVersion, String root,
                          List<Delivery> rerun, List<Delivery> retained) {
+    /** A checkpoint with no prior output uses file=null and version=0. */
     public record Delivery(String task, String file, int version, String title) {}
 
     public ReworkPlan {
         rerun = List.copyOf(rerun);
         retained = List.copyOf(retained);
+    }
+
+    /** Candidates for preview only. The full branch, permissions and current inputs are checked by inspect. */
+    static List<String> candidates(Board b, BoardLibrary library) {
+        var permitted = new HashSet<String>();
+        for (var tool : library.catalog().tools()) {
+            if (Set.of("READ", "DRAFT").contains(tool.risk())) permitted.add(tool.id());
+        }
+        return b.tasks.stream().filter(t -> !t.managed && t.accepted && t.output != null && t.is("done", "review")
+                        && permitted.containsAll(t.spec.tools()) && library.allowsRework(b, t))
+                .map(t -> t.id).toList();
     }
 
     static ReworkPlan inspect(Board b, String id, BoardLibrary library) {
@@ -27,6 +39,7 @@ public record ReworkPlan(String boardId, long expectedVersion, String root,
         var affected = new LinkedHashSet<String>();
         var frontier = new ArrayDeque<String>();
         frontier.add(root.id);
+        for (var other : library.additionalReworkRoots(b, id)) frontier.add(b.task(other).id);
         while (!frontier.isEmpty()) {
             String current = frontier.removeFirst();
             if (!affected.add(current)) continue;
@@ -35,8 +48,10 @@ public record ReworkPlan(String boardId, long expectedVersion, String root,
         for (var task : b.tasks) {
             boolean included = affected.contains(task.id);
             if (included) {
-                if (task.managed || task.output == null || !task.is("done", "review") || !task.accepted)
-                    throw new IllegalStateException("仅支持已完成或待验收的非托管任务，相关分支必须全部完成");
+                boolean checkpoint = task.output == null && task.run == null && task.is("waiting","failed","paused")
+                        && library.reopensCheckpoint(b, task);
+                if (task.managed || !task.accepted || !checkpoint && (task.output == null || !task.is("done", "review")))
+                    throw new IllegalStateException("相关工作尚在执行或不支持重做");
                 if (!library.allowsRework(b, task))
                     throw new IllegalStateException("业务系统尚未允许该步骤重做");
                 for (String name : task.spec.tools()) {
@@ -46,6 +61,7 @@ public record ReworkPlan(String boardId, long expectedVersion, String root,
                 rules.validate(task.spec, false);
                 if (!rules.versions(task.spec).equals(task.skillVersions))
                     throw new IllegalStateException("技能版本已更新，请重新指派");
+                if (checkpoint) changed.add(new Delivery(task.id, null, 0, task.spec.title()));
                 for (var dep : task.spec.deps()) {
                     if (!affected.contains(dep) && !b.task(dep).is("done"))
                         throw new IllegalStateException("需要沿用的前置任务尚未交付");
@@ -56,7 +72,9 @@ public record ReworkPlan(String boardId, long expectedVersion, String root,
             if (!file.by().equals(b.address(task.id))) throw new IllegalStateException("交付版本不匹配");
             (included ? changed : kept).add(new Delivery(task.id, file.id(), file.version(), task.spec.title()));
         }
-        return new ReworkPlan(b.id, b.version, root.id, changed, kept);
+        var plan = new ReworkPlan(b.id, b.version, root.id, changed, kept);
+        library.validateRework(b, plan);
+        return plan;
     }
 
     /** Recompute under the board lock. No worker runs until the full change has been committed. */

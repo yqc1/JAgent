@@ -95,7 +95,7 @@ skills 顶层字段指向可信目录，每个直接子目录内放一个 SKILL.
 
 ## Spring Boot
 
-在根目录执行 `./mvnw install`，添加 `dev.jagent:jagent-spring-boot-starter:0.5.1`。本次验证使用 Spring Boot 3.5 系列。
+在根目录执行 `./mvnw install`，添加 `dev.jagent:jagent-spring-boot-starter:0.6.0`。本次验证使用 Spring Boot 3.5 系列。
 
 ```yaml
 jagent:

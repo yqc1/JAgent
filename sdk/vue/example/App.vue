@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StockDesk from './StockDesk.vue'
 import TravelAssistant from './TravelAssistant.vue'
 import { computed, onMounted, ref, shallowRef, nextTick } from 'vue'
 import {
@@ -23,8 +24,9 @@ function setProject(id: string, project: string, expected: string) {
   return travelForm.value?.setDraftField(id, 'project', project, expected) ?? false
 }
 const theme = ref<Theme>('light'),
-  screen = ref<'claims' | 'agents' | 'purchase'>('claims'),
+  screen = ref<'claims' | 'agents' | 'purchase' | 'stock'>('claims'),
   showPurchase = ref(false),
+  showStock = ref(false),
   visited = ref(false)
 const list = shallowRef<PanelItem[]>([]),
   selection = ref(''),
@@ -90,6 +92,10 @@ async function team() {
   await nextTick()
   await workbench.value?.planTeam('核对这张报销单的材料、项目归属并汇总财务复核意见')
 }
+function openStock() {
+  showStock.value = true
+  screen.value = 'stock'
+}
 function openPurchase() {
   screen.value = 'purchase'
   showPurchase.value = true
@@ -141,6 +147,14 @@ onMounted(refresh)
             @click="openPurchase"
           >
             采购申请
+          </button>
+          <button
+            type="button"
+            class="portal-tab"
+            :aria-current="screen === 'stock' ? 'page' : undefined"
+            @click="openStock"
+          >
+            补货复核
           </button>
         </nav>
         <span class="portal-spacer" />
@@ -286,7 +300,13 @@ onMounted(refresh)
                 </div>
               </template>
             </JAgentPanel>
-            <p class="portal-footnote">示例使用虚构单据。所有变更仅保存在本次 Java 服务中。</p>
+            <p class="portal-footnote">
+              {{
+                current?.metadata.boardStorage === 'directory'
+                  ? '本机示例已保存任务与差旅回执。未提交的表单草稿仅保留在当前页面。'
+                  : '示例使用虚构单据。所有变更仅保存在本次 Java 服务中。'
+              }}
+            </p>
           </div>
         </div>
       </section>
@@ -314,6 +334,7 @@ onMounted(refresh)
         <JAgentPanel :theme="theme" panel-id="purchase" />
         <p class="portal-footnote">字段由 Java 方法声明生成。示例仅在本机保存申请，不会向供应商下单。</p>
       </section>
+      <StockDesk v-if="showStock" v-show="screen === 'stock'" :theme="theme" />
     </main>
     <TravelAssistant
       :current="current"

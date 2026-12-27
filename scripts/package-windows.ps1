@@ -33,8 +33,8 @@ try {
     $cli = Join-Path $output 'JAgent-backend'
     foreach ($dir in @($inputDir, $preview, $cli)) { [IO.Directory]::CreateDirectory($dir) | Out-Null }
     $desktopJar = Join-Path $inputDir 'jagent-desktop.jar'
-    Copy-Item -LiteralPath 'jagent-desktop\target\jagent-desktop-0.5.1-all.jar' -Destination $desktopJar
-    Copy-Item -LiteralPath 'jagent-server\target\jagent-server-0.5.1-all.jar' -Destination (Join-Path $cli 'jagent.jar')
+    Copy-Item -LiteralPath 'jagent-desktop\target\jagent-desktop-0.6.0-all.jar' -Destination $desktopJar
+    Copy-Item -LiteralPath 'jagent-server\target\jagent-server-0.6.0-all.jar' -Destination (Join-Path $cli 'jagent.jar')
     Copy-Item -LiteralPath 'jagent.cmd','jagent' -Destination $cli
     & $java '-Djava.awt.headless=true' '-Dawt.useSystemAAFontSettings=on' -jar $desktopJar --snapshot $preview
     if ($LASTEXITCODE -ne 0) { throw 'Desktop verification failed' }

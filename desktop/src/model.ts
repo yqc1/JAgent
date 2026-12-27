@@ -1,3 +1,4 @@
+import { isPendingQuestion } from '../../sdk/shared/questions.ts'
 import type { Assignment, Board, Capability, Library, Post, PostKind, Role, Task } from '../shared/contracts'
 
 export const colors: Record<string, string> = {
@@ -53,7 +54,9 @@ export const roleLabel = (roles: Role[], id: string) =>
 export const related = (b: Board, peer: string) =>
   b.messages.filter((m) => m.from.id === peer || m.audience.some((a) => a.id === peer))
 export const current = (b: Board, m: Post) =>
-  !m.from.revision || taskBy(b, m.from.id)?.revision === m.from.revision
+  m.kind === 'question'
+    ? isPendingQuestion(b, m)
+    : !m.from.revision || taskBy(b, m.from.id)?.revision === m.from.revision
 export const answered = (b: Board, m: Post) =>
   b.messages.some((v) => v.quote === m.id && ['decision', 'reply'].includes(v.kind))
 export function canTalk(a: Task, b: Task) {

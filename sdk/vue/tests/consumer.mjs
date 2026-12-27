@@ -53,6 +53,9 @@ try {
   run(root, ['tests/global-check.mjs'], env)
   run(root, ['tests/flow.mjs'], env)
   run(root, ['tests/widget.mjs'], env)
+  run(root, ['tests/recovery.mjs'], env)
+  run(root, ['tests/stock.mjs'], env)
+  run(root, ['tests/agui-widget.mjs'], env)
 } finally {
   const path = realpathSync(scratch)
   if (dirname(path) !== parent || !basename(path).startsWith('jagent-vue-host-'))

@@ -1,0 +1,214 @@
+.ja .exercise-dialog {
+  width: min(620px, 94vw);
+}
+.ja .exercise-intro h2 {
+  font-size: var(--typeTitle);
+  line-height: 1.4;
+  margin: 0 0 var(--gap2);
+  letter-spacing: -0.4px;
+}
+.ja .exercise-intro p {
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.7;
+}
+.ja .exercise-cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: var(--gap3);
+}
+.ja .exercise-case {
+  display: flex;
+  white-space: normal;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gap3);
+  border: 1px solid color-mix(in srgb, currentColor 22%, var(--line));
+  padding: var(--gap5);
+  border-radius: var(--r4);
+  text-align: left;
+  background:
+    radial-gradient(130% 100% at 0% 0%, color-mix(in srgb, currentColor 13%, transparent), transparent 82%),
+    var(--field);
+  transition:
+    background-color var(--quick),
+    border-color var(--quick);
+}
+.ja .exercise-case:hover {
+  background-color: var(--raised);
+  border-color: currentColor;
+}
+.ja .exercise-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r3);
+  background: color-mix(in srgb, currentColor 12%, var(--surface));
+}
+.ja .exercise-case > b {
+  font-size: var(--typeSection);
+  color: var(--text);
+}
+.ja .exercise-hint {
+  line-height: 1.7;
+  font-size: var(--typeLabel);
+  color: var(--body);
+  flex: 1;
+}
+.ja .exercise-case > .r {
+  font-weight: 600;
+  font-size: var(--typeLabel);
+  margin-top: var(--gap1);
+}
+.ja .review-kicker,
+.ja .review-cap {
+  font-size: var(--typeLabel);
+}
+.ja .review-kicker {
+  color: var(--muted);
+}
+.ja .review-kicker button {
+  gap: var(--gap1);
+  color: var(--purple);
+}
+.ja .review-result {
+  border-radius: var(--r3);
+  padding: var(--gap4);
+  border: 1px solid color-mix(in srgb, var(--purple) 23%, var(--line));
+  background: linear-gradient(125deg, color-mix(in srgb, var(--purple) 10%, var(--field)), var(--field));
+}
+.ja .review-result.obsolete {
+  background: var(--field);
+  border-color: var(--line);
+}
+.ja .review-result > .split {
+  font-size: var(--typeLabel);
+}
+.ja .review-delta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--gap2);
+  line-height: 1.28;
+  margin: var(--gap2) 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ja .review-delta > span {
+  color: var(--muted);
+  font-size: var(--typeTitle);
+}
+.ja .review-delta > svg {
+  align-self: center;
+  color: var(--muted);
+}
+.ja .review-delta strong {
+  font-size: var(--typePage);
+  font-weight: 620;
+  letter-spacing: -0.4px;
+}
+.ja .review-delta strong:has(+ b) {
+  font-size: var(--typeDisplay);
+}
+.ja .review-delta strong:not(:first-child) {
+  color: var(--green);
+}
+.ja .obsolete .review-delta strong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.ja .review-result p {
+  margin: var(--gap1) 0 0;
+  font-size: var(--typeLabel);
+  color: var(--body);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ja .review-result small {
+  color: var(--green);
+  margin-top: var(--gap2);
+}
+.ja .review-prompt {
+  display: grid;
+  gap: var(--gap2);
+  line-height: 1.65;
+}
+.ja .review-prompt span {
+  font-size: var(--typeLabel);
+}
+.ja .evidence-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: stretch;
+  gap: var(--gap1);
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  padding: 10px var(--gap3);
+  background: var(--field);
+  font-size: var(--typeLabel);
+}
+.ja .evidence-item:hover {
+  background: var(--hover);
+  border-color: var(--strong);
+}
+.ja .evidence-item.outdated {
+  border-color: color-mix(in srgb, var(--amber) 48%, var(--line));
+}
+.ja .evidence-item > .r {
+  width: 100%;
+  line-height: 1.5;
+}
+.ja .evidence-item > .r > svg {
+  color: var(--muted);
+}
+.ja .evidence-item > span:last-child {
+  color: var(--body);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ja .evidence .btn {
+  min-height: var(--hMedium);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  padding-block: 7px;
+}
+.ja .evidence small {
+  line-height: 1.55;
+}
+.ja .impact-heading span {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 6%, var(--field));
+  border-radius: var(--r3);
+  line-height: 1.4;
+  padding: var(--gap3) var(--gap4);
+}
+.ja .impact-heading b {
+  font-size: var(--typePage);
+  margin-right: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.ja .impact-list {
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  font-size: var(--typeLabel);
+}
+.ja .impact-list > .r {
+  padding: var(--gap3);
+}
+.ja .impact-list > .r + .r {
+  border-top: 1px solid var(--line);
+}
+.ja .impact-list .r span {
+  display: grid;
+  place-items: center;
+}
+.ja .impact-list .r small {
+  white-space: nowrap;
+}

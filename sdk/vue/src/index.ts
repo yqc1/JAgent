@@ -21,6 +21,7 @@ export const JAgentPanel: typeof Panel = /* @__PURE__ */ scoped(Panel, 'JAgentPa
 export const JAgentBoard: typeof Board = /* @__PURE__ */ scoped(Board, 'JAgentBoard')
 export const JAgentActivity: typeof Activity = /* @__PURE__ */ scoped(Activity, 'JAgentActivity')
 export const JAgentRun: typeof Run = /* @__PURE__ */ scoped(Run, 'JAgentRun')
+export { createAgUiClient, type AgUiClient, type AgUiOptions } from './agui'
 export { createJAgentClient, JAgentError } from './client'
 export type { JAgentClient, JAgentOptions, CallArgs, RequestOptions } from './client'
 export const JAgentPlugin = {

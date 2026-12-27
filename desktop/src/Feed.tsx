@@ -8,13 +8,16 @@ export function MessageRow({ m, full = false, mini = false }: { m: Post; full?: 
   const { board, library, label, addr, openFile, message, inspect, go, setFilter } = useDesk()
   const file = board.files.find((f) => f.id === m.file)
   const quote = board.messages.find((v) => v.id === m.quote)
-  const decision = board.data.question === m.id && !board.data.choice
+  const waiting = taskBy(board, m.from.id)?.pendingQuestion
+  const decision =
+    (board.data.question === m.id && !board.data.choice) || (waiting?.id === m.id && !!waiting.choices.length)
   const resolved = m.kind === 'question' && answered(board, m)
+  const expired = m.kind === 'question' && !resolved && !current(board, m)
   const replyable =
     m.from.id !== 'me' && current(board, m) && !resolved && (m.kind !== 'question' || m.to === 'me')
   const author = label(m.from.agent)
   const tone =
-    m.kind === 'question' && !resolved
+    m.kind === 'question' && !resolved && !expired
       ? 'amber'
       : m.kind === 'delivery' || m.kind === 'pass'
         ? 'green'
@@ -23,7 +26,7 @@ export function MessageRow({ m, full = false, mini = false }: { m: Post; full?: 
           : 'purple'
   const kind = (
     <Pill tone={tone} className="msgKind">
-      {resolved ? '已回复' : kindNames[m.kind]}
+      {resolved ? '已回复' : expired ? '已失效' : kindNames[m.kind]}
     </Pill>
   )
   const recipient = m.audience.find((v) => v.id === m.to)
@@ -197,7 +200,7 @@ function Composer({ full }: { full: boolean }) {
           />
         </div>
       )}
-      {!valid && <small className="amber">指派或交付版本已变化，请重新选择收件人或附件。</small>}
+      {!valid && <small className="amber">提问、指派或交付已发生变化，请核对最新内容。</small>}
       <div className="r composer">
         <Select label="收件人" className="recipient-select" value={to} items={recipients} change={choose} />
         <i className="vr" />

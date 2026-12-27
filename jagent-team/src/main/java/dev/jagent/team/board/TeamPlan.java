@@ -170,5 +170,8 @@ public record TeamPlan(String boardId, long expectedVersion, String goal, String
         }
     }
 
-    static String number(int index) { return String.format(Locale.ROOT, "T-%02d", index); }
+    public static String number(int index) {
+        if (index < 1) throw new IllegalArgumentException("Task numbers start at 1");
+        return String.format(Locale.ROOT, "T-%02d", index);
+    }
 }

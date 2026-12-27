@@ -171,6 +171,7 @@ export class ModelWorkspace {
               instructions: definition.instructions,
               model: book.bindings[role as ProfileRole] || book.defaultId,
               allowedModels: aliases,
+              allowRework: true,
             },
           ]),
         )

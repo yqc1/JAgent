@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, shallowRef, nextTick } from 'vue'
+import { isPendingQuestion } from '../../shared/questions'
 import TeamPlanner from './TeamPlanner.vue'
 import { planCommand, planTitle } from '../../shared/plan'
 import type { Action, BoardCommand, Post, Task, View, TeamPlan, RecordReference } from '../../shared/protocol'
@@ -67,19 +68,14 @@ const {
 const board = computed(() => latest.value?.board)
 const task = computed(() => board.value?.tasks.find((t) => t.id === selection.value) ?? board.value?.tasks[0])
 const file = computed(() => board.value?.files.find((f) => f.id === task.value?.output))
-const questions = computed(() =>
-  (board.value?.messages ?? []).filter(
-    (m) =>
-      m.kind === 'question' &&
-      m.audience.some((a) => a.id === 'me') &&
-      (!m.from.revision ||
-        board.value?.tasks.some(
-          (t) => t.id === m.from.id && t.revision === m.from.revision && t.status === 'waiting',
-        )) &&
-      m.id !== board.value?.data.question &&
-      !board.value?.messages.some((r) => r.quote === m.id && r.kind === 'reply'),
-  ),
-)
+const questions = computed(() => {
+  const snapshot = board.value
+  return (
+    snapshot?.messages.filter(
+      (m) => m.to === 'me' && m.id !== snapshot.data.question && isPendingQuestion(snapshot, m),
+    ) ?? []
+  )
+})
 const asks = computed(() =>
   questions.value.filter((m) => m.from.id === task.value?.id && m.from.revision === task.value.revision),
 )
@@ -470,7 +466,24 @@ defineExpose({ refresh: () => refresh(), planTeam })
               </details>
               <div v-for="q in asks" :key="q.id" class="jg-approval">
                 <div>{{ q.text }}</div>
-                <button type="button" class="jg-btn jg-soft" @click="reply(q)">回答问题</button>
+                <div v-if="task.pendingQuestion?.choices.length" class="jg-row jg-wrap">
+                  <button
+                    v-for="choice in task.pendingQuestion.choices"
+                    :key="choice"
+                    type="button"
+                    class="jg-btn jg-soft"
+                    :disabled="busy"
+                    @click="
+                      command({
+                        type: 'post',
+                        input: { kind: 'reply', to: task.id, quote: q.id, text: choice },
+                      })
+                    "
+                  >
+                    {{ choice }}
+                  </button>
+                </div>
+                <button v-else type="button" class="jg-btn jg-soft" @click="reply(q)">回答问题</button>
               </div>
               <div v-if="file" class="jg-inset jg-output">
                 <strong>{{ file.title }} · v{{ file.version }}</strong>

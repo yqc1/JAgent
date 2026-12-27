@@ -202,7 +202,7 @@ export class LocalChoices {
 
 export function localManifest(access: LocalAccess, model: string, allowedModels: string[]) {
   const { summary, commands } = access
-  const common = { model, allowedModels, skills: !!summary.skills, maxSteps: 12 }
+  const common = { model, allowedModels, allowRework: true, skills: !!summary.skills, maxSteps: 12 }
   const read = ['list_files', 'search_files', 'read_file']
   const edit = summary.write ? [...read, 'write_file', 'edit_file'] : read
   const rules =

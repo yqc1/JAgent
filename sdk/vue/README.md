@@ -4,10 +4,10 @@
 
 ## 快速接入悬浮小机器人
 
-在已有 Vue 3.5 项目中安装本地包。0.5.1 版本包含样式的 TypeScript 声明，无需额外配置 Vite 全局类型。Java 0.2.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
+在已有 Vue 3.5 项目中安装本地包。0.6.0 版本包含样式的 TypeScript 声明，无需额外配置 Vite 全局类型。Java 0.6.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
 
 ```sh
-npm install ./jagent-vue-0.5.1.tgz
+npm install ./jagent-vue-0.6.0.tgz
 ```
 
 在布局组件中放一个实例，路由变化时更新关联单据。以下示例使用体验包的 `finance` 角色。换成你的 Java 服务注册的角色即可。省略 `worker` 时可从服务端角色列表选择。
@@ -134,9 +134,31 @@ const bot = mountJAgentWidget({ worker: 'finance', title: '差旅助手' })
 
 `bot` 提供相同的控制方法，另外支持 `bot.update({ record: { panelId: 'travel', recordId: 'BX-1043' } })` 和 `bot.unmount()`。传入不同的 `client` 会重建实例并清除旧关联及会话编号。可在配置中传 `onAction`、`onComplete`、`onStatusChange`、`onOpenChange` 等事件，以及用 Vue 的 `h` 返回节点的 `slots`。该入口创建独立 Vue 应用。若需复用当前应用的 Router、Pinia 或依赖注入，请选择模板组件。服务端渲染项目仅在浏览器挂载后调用函数式入口。
 
+## AG-UI 文本会话
+
+已有 AG-UI 服务可以复用悬浮入口。以下示例假设当前业务应用在同源地址验证登录和访问权限。
+
+```ts
+import { createAgUiClient, mountJAgentWidget } from '@jagent/vue'
+import '@jagent/vue/style.css'
+
+const client = createAgUiClient({ url: '/api/assistant', worker: 'ag-ui' })
+const widget = mountJAgentWidget({ client, worker: 'ag-ui', title: '业务助手' })
+function disconnect() {
+  widget.unmount()
+  client.dispose()
+}
+```
+
+退出登录、切换账号或卸载页面时调用 `disconnect()`。适配器只支持 POST + SSE 文本回复、取消、超时、内存会话和分支。不会执行前端工具，不处理业务审批和中断恢复。使用任务协作、操作面板和复核时需要 JAgent 的业务接口。
+
 ## 接入一张业务单据
 
-### 0.5.1 团队复核
+### 0.6.0 团队复核
+
+[下载独立 Spring + Vue 示例](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Spring-Vue-0.6.0.zip) · [补货交期](https://yqc1.github.io/JAgent/?case=stock&lang=zh) · [差旅归属](https://yqc1.github.io/JAgent/?case=travel&lang=zh)
+
+工作区按服务端绑定的记录复用。刷新后使用服务端返回的 `board.id`。来源版本变化时 `staleTasks` 列出需要更新的任务。`changes` 内的 `previous` 用于显示与上一版的差异，`before` 用于核对草稿原值。调用 `JAgentPanel` 的 `patchDraft(recordId, changes)` 时，所有目标字段必须仍与原值一致。第三个参数为 true 表示撤销，只有当前值仍与填入值一致时才会恢复。两种操作都不会提交业务表单。
 
 `JAgentTeamReview` 可单独挂载，也能放在 `JAgentWidget` 的 `#panel` 内。示例见 `example/TravelAssistant.vue`。使用已有的 `client`、`record`、`preset` 和 `goal`，通过 `v-model:board-id` 保留工作区编号。组件支持 `locale="zh"` 或 `locale="en"`，文字材料由宿主提供。使用 `@workspace` 传递当前工作区给完整任务板。
 
@@ -146,7 +168,7 @@ const bot = mountJAgentWidget({ worker: 'finance', title: '差旅助手' })
 
 ### 自定义单据
 
-本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.5.1.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.5.1.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
+本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.6.0.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.6.0.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
 
 ```vue
 <script setup lang="ts">

@@ -32,6 +32,10 @@ public final class RunHandle {
     private int toolCalls;
     private long inputTokens;
     private long outputTokens;
+    private long pausedNanos;
+    private boolean waitingForOwner;
+    private long waitStarted;
+    private long waitLimit;
 
     private RunHandle(RunOptions options) {
         this.options = options;
@@ -89,14 +93,70 @@ public final class RunHandle {
         if (committing || stop != null) return false;
         stop = new Stop(status, reason);
         if (work != null) work.cancel(true);
+        notifyAll();
         return true;
     }
 
     boolean stopped() { return stop != null || committing; }
 
-    Duration remaining() {
-        long nanos = options.limits().timeout().toNanos() - (System.nanoTime() - started);
+    synchronized Duration remaining() {
+        long now = waitingForOwner ? waitStarted : System.nanoTime();
+        long nanos = options.limits().timeout().toNanos() - (now - started - pausedNanos);
         return Duration.ofNanos(Math.max(0, nanos));
+    }
+
+    public synchronized boolean waitingForOwner() { return waitingForOwner && !stopped(); }
+
+    /**
+     * For a host-bound question on a live worker. Only the wait is excluded from the shared
+     * execution deadline. Tool approvals, peer replies and actual computation keep their budgets.
+     * Use a board checkpoint before dispatch when an answer must survive process exit.
+     */
+    public <T> T awaitOwner(CompletableFuture<T> answer, Duration limit)
+            throws ExecutionException, InterruptedException, TimeoutException {
+        Objects.requireNonNull(answer);
+        long nanos = limit.toNanos();
+        if (nanos <= 0) throw new IllegalArgumentException("Invalid owner wait");
+        synchronized (this) {
+            if (stopped() || remaining().isZero()) throw new CancellationException("Run stopped");
+            if (waitingForOwner) throw new IllegalStateException("Already waiting for an owner");
+            waitStarted = System.nanoTime();
+            waitLimit = nanos;
+            waitingForOwner = true;
+        }
+        try {
+            return answer.get(nanos, TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            stop(TIMED_OUT, "等待负责人答复已超时，请重新发起确认");
+            throw e;
+        } finally {
+            synchronized (this) {
+                pausedNanos += System.nanoTime() - waitStarted;
+                waitingForOwner = false;
+                notifyAll();
+            }
+        }
+    }
+
+    private String awaitWork() throws InterruptedException, ExecutionException, TimeoutException {
+        while (true) {
+            try {
+                return work.get(remaining().toNanos(), TimeUnit.NANOSECONDS);
+            } catch (TimeoutException deadline) {
+                // A human wait can begin or finish while Future.get is blocked. Re-read the clock.
+                synchronized (this) {
+                    while (waitingForOwner && !stopped()) {
+                        long left = waitLimit - (System.nanoTime() - waitStarted);
+                        if (left <= 0) {
+                            stop(TIMED_OUT, "等待负责人答复已超时，请重新发起确认");
+                            throw deadline;
+                        }
+                        TimeUnit.NANOSECONDS.timedWait(this, left);
+                    }
+                    if (remaining().isZero() || stopped()) throw deadline;
+                }
+            }
+        }
     }
 
     synchronized void reserve(boolean model) {
@@ -149,7 +209,7 @@ public final class RunHandle {
             work = new FutureTask<>(() -> context.invoke(worker, task));
             if (stop != null) throw new CancellationException();
             Thread.ofVirtual().name("jagent-worker-" + id).start(work);
-            text = work.get(remaining().toNanos(), TimeUnit.NANOSECONDS);
+            text = awaitWork();
             synchronized (this) {
                 if (stop != null) throw new CancellationException();
                 committing = true;

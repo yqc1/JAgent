@@ -49,6 +49,37 @@ class CollaborationTest {
         return (ObjectNode) Json.parse(Json.write(s));
     }
 
+    @Test void desktopExercisesAreScopedOfflineAndPreserveCompletedRounds() throws Exception {
+        assertThrows(IllegalStateException.class, () -> execute("host.practice", Map.of()));
+        for (var option : service.presets().get("blank")) {
+            assertEquals(3, option.roles().size());
+            board = service.create(option.id(), option.label(), "blank", option.id()).board();
+            var plan = app.backend().plan(board.id, "开始协作", null, null);
+            assertEquals(option.roles(), plan.steps().stream().map(s -> s.spec().agent()).toList());
+            assertTrue(plan.steps().stream().allMatch(s -> "workflow".equals(s.spec().model())));
+            execute("assignTeam", Map.of("steps",plan.steps(),"start",true));
+            boolean stock = option.id().equals("stock-review");
+            await("T-03", stock ? "review" : "waiting");
+            assertFalse(board.task("T-01").summary.startsWith("{"));
+            assertThrows(IllegalStateException.class, () -> execute("host.practice", Map.of()));
+            if (!stock) {
+                var question = board.task("T-03").pendingQuestion;
+                execute("post", Map.of("kind","reply","to","T-03","quote",question.id(),"text",question.choices().getFirst()));
+                await("T-03","review");
+            }
+            assertEquals(3, service.get(board.id).reworkable().size());
+            var first = board.task("T-03").output;
+            execute("review",Map.of("task","T-03","verdict","pass","file",first));
+            assertTrue(service.get(board.id).reworkable().isEmpty());
+            execute("host.practice",Map.of());
+            await("T-03",stock ? "review" : "waiting");
+            assertEquals(2,board.task("T-03").revision);
+            assertNull(board.task("T-03").decision);
+            assertNotNull(board.file(first));
+            assertThrows(IllegalStateException.class, () -> execute("review",Map.of("task","T-03","verdict","pass","file",first)));
+        }
+    }
+
     @Test void editedSkillMustBeReconfirmedBeforeAStoredAssignmentCanRun(@TempDir Path root) throws Exception {
         var path = java.nio.file.Files.createDirectories(root.resolve("skills/audit")).resolve("SKILL.md");
         var store = BoardStore.directory(root.resolve("boards"));
@@ -216,6 +247,26 @@ class CollaborationTest {
         await("T-05", "review");
         assertTrue(board.file(board.task("T-05").output).text().contains("按已确认数"));
         assertThrows(IllegalStateException.class, () -> execute("post", answer));
+    }
+
+    @Test void aRetryRetiresOnlyTheInterruptedQuestionEvenWithoutReassignment() throws Exception {
+        execute("assign", Map.of("spec", spec("/ask 原单的项目归属？")));
+        execute("accept", Map.of("task", "T-05"));
+        await("T-05", "waiting");
+        var old = board.messages.getLast();
+        execute("pause", Map.of("task", "T-05"));
+        execute("resume", Map.of("task", "T-05"));
+        await("T-05", "waiting");
+        var current = board.messages.getLast();
+        assertEquals(old.from(), current.from());
+        assertNotEquals(current.id(), old.id());
+        var previous = board.version;
+        assertThrows(IllegalStateException.class, () -> execute("post",
+                Map.of("to","T-05","kind","reply","quote",old.id(),"text","过期选择")));
+        assertEquals(previous, service.get(board.id).board().version);
+        execute("post", Map.of("to","T-05","kind","reply","quote",current.id(),"text","当前决定"));
+        await("T-05", "review");
+        assertTrue(board.file(board.task("T-05").output).text().contains("当前决定"));
     }
 
     @Test void bothPeersMustAgreeAndNewAssigneeGetsNoOldMail() throws Exception {

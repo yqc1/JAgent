@@ -1,6 +1,6 @@
 # Verification and release boundaries
 
-The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) runs Java tests on Windows and Linux, then exercises the Vue SDK, the recorded tour, the desktop build and the runnable playground on Linux. The desktop Electron end-to-end suite is an additional local check.
+The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) runs Java tests on Windows and Linux, then exercises the Vue SDK, the recorded tour, the desktop build and the runnable playground on Linux. A hidden Windows Electron smoke test runs the two built-in exercises. The full desktop end-to-end suite is an additional local check.
 
 ## Reproduce the release checks
 
@@ -16,12 +16,20 @@ npm --prefix sdk/vue run verify
 npm --prefix sdk/vue run test:consumer
 java scripts/AssemblePlayground.java
 java -jar dist/jagent-playground.jar --proof --json
+java -jar dist/jagent-playground.jar --stock-proof
 java -cp dist/jagent-playground.jar examples/Quote.java
 npm --prefix sdk/vue run test:playground
 npm --prefix desktop ci --ignore-scripts
 npm --prefix desktop run format:check
 npm --prefix desktop test
 npm --prefix desktop run build
+java scripts/StageMaven.java sdk/vue/tour-dist/maven
+npm --prefix sdk/vue run stage:spring
+starter="$(cat dist/spring-consumer.txt)"
+npm --prefix "$starter/web" install --ignore-scripts --no-fund --no-audit
+npm --prefix "$starter/web" run build
+./mvnw -B -ntp -f "$starter/pom.xml" package
+npm --prefix sdk/vue run test:spring
 ```
 
 To test the desktop windows, run `npm ci` with install scripts enabled inside `desktop`, run `npm run build` then `npm run test:e2e` on a graphical development machine. Use `npm run package:win` on Windows x64 to build and self-test a portable application. The [desktop guide](../desktop/README.md) describes optional model checks, including potential cost.
@@ -30,6 +38,12 @@ To test the desktop windows, run `npm ci` with install scripts enabled inside `d
 
 | Check | Evidence |
 | --- | --- |
+| Desktop evidence, blocked stale approval, task scope and saved question | [Electron review](../desktop/tests/review.mjs) |
+| GitHub identity, cancellation, minimum polling interval and denied scopes | [Offline protocol tests](../desktop/tests/identity.test.ts) |
+| Reading the new receipt without repeating inventory | [StockReviewTest](../jagent-examples/src/test/java/dev/jagent/examples/StockReviewTest.java) |
+| Java waits, restart and new browser origin | [Recovery check](../sdk/vue/tests/restart.mjs) |
+| Independent Spring app, two sessions and draft checks | [Spring integration](../sdk/vue/tests/spring.mjs) |
+| Text-only AG-UI through the floating assistant | [Protocol check](../sdk/vue/tests/agui.test.ts) and [browser check](../sdk/vue/tests/agui-widget.mjs) |
 | Atomic team creation and stale grants | [TeamPlanTest](../jagent-server/src/test/java/dev/jagent/server/TeamPlanTest.java) |
 | Diamond-shaped dependency graph, denied work and skill drift | [ReworkPlanTest](../jagent-team/src/test/java/dev/jagent/team/board/ReworkPlanTest.java) |
 | Both project choices, all rerun roots, unchanged artifact ID and rejected stale review | [EvidenceReviewTest](../jagent-examples/src/test/java/dev/jagent/examples/EvidenceReviewTest.java) |
@@ -40,6 +54,10 @@ To test the desktop windows, run `npm ci` with install scripts enabled inside `d
 
 ## 本机验收路径
 
-点击[交互回放](https://yqc1.github.io/JAgent/?lang=zh)，先从一份凭证进入选择界面，答复后退回费用复核。检查行程核对仍为 v1，费用和汇总更新至 v2。回放使用合成数据，只有预先录制的路径。本机单文件应用则由 Java 根据用户操作即时执行任务和工具。
+桌面端打开「协作演练 → 供应商延期」，模拟延期，在预览内确认两项受影响，取消后原任务版本不变。确认重做后应看到 70 → 94 件，库存运行和文件编号不变。验收后可再次演练，旧文件仍可查看。另一个案例在待答复时退出再打开，仍可选择归属项目。独立运行 `npm --prefix sdk/vue run test:soak` 可以实等 310 秒，验证原问题跨 JVM 恢复与验收状态。
+
+可选的 `npm --prefix desktop run test:identity:live` 通过已登录的本机 GitHub CLI 核实当前身份并断开。设备授权网络请求由单元测试替身验证，真实授权另需项目方注册 OAuth 应用。
+
+点击[交互回放](https://yqc1.github.io/JAgent/?case=travel&lang=zh)，先从一份凭证进入选择界面，答复后退回费用复核。检查行程核对仍为 v1，费用和汇总更新至 v2。回放使用合成数据，只有预先录制的路径。本机单文件应用则由 Java 根据用户操作即时执行任务和工具。
 
 桌面录入模型密钥前请核对连接目标。Java 本机示例的模型替身、演示数据和离线规则与付费推理分开测试。常规验证不发送模型请求。可选的 DeepSeek 测试仅使用明确启用的专用配置。 Windows 便携开发版没有数字签名，尚未验证 macOS 或 Linux 桌面分发。参见[使用边界](../SECURITY.md)。

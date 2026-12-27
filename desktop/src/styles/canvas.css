@@ -525,3 +525,80 @@
     gap: 6px;
   }
 }
+
+/* Make the decision visible on the map, even when the inspector is collapsed. */
+.ja .motion-layer:has(.flow-action) .hubNode .orbits {
+  width: clamp(105px, min(18cqw, 32cqh), 175px);
+}
+.ja .motion-layer:has(.flow-action) .orbits:before {
+  opacity: 0.52;
+}
+.ja .motion-layer:has(.flow-action) .hub-label {
+  top: auto;
+  bottom: calc(100% + 3px);
+  font-size: 12px;
+  font-weight: 500;
+  gap: 6px;
+  color: var(--muted);
+}
+.ja .flow-action {
+  --focus-tone: var(--amber);
+  position: absolute;
+  left: 50%;
+  top: calc(48% + clamp(52.5px, min(9cqw, 16cqh), 87.5px) + 5px);
+  transform: translateX(-50%);
+  max-width: min(29cqw, 232px);
+  padding: 9px 16px;
+  gap: 4px;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--focus-tone) 32%, var(--line));
+  color: var(--text);
+  background:
+    linear-gradient(130deg, color-mix(in srgb, var(--focus-tone) 10%, transparent), transparent),
+    var(--surface);
+  box-shadow: 0 8px 23px #1214310f;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+.ja .flow-action.delivered {
+  --focus-tone: var(--green);
+}
+.ja .flow-action .r {
+  color: var(--focus-tone);
+  font-weight: 550;
+  font-size: 12px;
+}
+.ja .flow-action b {
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ja .flow-action:hover {
+  border-color: var(--focus-tone);
+  filter: brightness(1.05);
+}
+@container map (width<675px) or (height<415px) {
+  .ja .flow-action {
+    padding: 7px 9px;
+    gap: 3px;
+    max-width: min(26cqw, 185px);
+  }
+  .ja .flow-action .r {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .ja .flow-action b {
+    font-size: 12px;
+  }
+  .ja .flow-action .r svg:first-child {
+    display: none;
+  }
+}
+@container map (height<363px) or (width<536px) {
+  .ja .flow-action b {
+    display: none;
+  }
+  .ja .flow-action .r {
+    white-space: normal;
+  }
+}

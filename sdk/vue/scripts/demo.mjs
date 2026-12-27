@@ -71,6 +71,7 @@ function javaPath() {
   if (process.platform === 'win32') {
     if (process.env.LOCALAPPDATA)
       homes.push(
+        join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.6.0', 'JAgent', 'resources', 'runtime'),
         join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.5.1', 'JAgent', 'resources', 'runtime'),
         join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.5.0', 'JAgent', 'resources', 'runtime'),
         join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.2.0', 'JAgent', 'resources', 'runtime'),
@@ -92,8 +93,8 @@ async function startJava() {
   const classes = existsSync(join(root, 'lib', 'examples.jar'))
     ? [join(root, 'lib', 'examples.jar'), join(root, 'lib', 'server.jar')]
     : [
-        resolve(repo, 'jagent-examples/target/jagent-examples-0.5.1.jar'),
-        resolve(repo, 'jagent-server/target/jagent-server-0.5.1-all.jar'),
+        resolve(repo, 'jagent-examples/target/jagent-examples-0.6.0.jar'),
+        resolve(repo, 'jagent-server/target/jagent-server-0.6.0-all.jar'),
       ]
   if (!classes.every((file) => existsSync(file)))
     throw Error('请先在仓库根目录执行 mvn package，生成 Java 示例和服务。')

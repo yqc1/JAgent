@@ -44,6 +44,6 @@
 
 ## 接入路径
 
-将 [Java 业务预设](../../jagent-examples/src/main/java/dev/jagent/examples/EvidenceReview.java)、[协调与调度](../../jagent-team/src/main/java/dev/jagent/team/board/BoardRoom.java) 和 [重做预览](../../jagent-team/src/main/java/dev/jagent/team/board/ReworkPlan.java) 分开。页面可用自己的授权网关、审批面板、证据展示和表单回填。权限、金额和最终写入均由业务宿主管理。
+将 [Java 业务预设](../../jagent-server/src/main/java/dev/jagent/server/samples/EvidenceReview.java)、[协调与调度](../../jagent-team/src/main/java/dev/jagent/team/board/BoardRoom.java) 和 [重做预览](../../jagent-team/src/main/java/dev/jagent/team/board/ReworkPlan.java) 分开。页面可用自己的授权网关、审批面板、证据展示和表单回填。权限、金额和最终写入均由业务宿主管理。
 
 本文是产品与交互设计。具体已发布接口和可运行示例以 SDK 手册、代码和测试为准。

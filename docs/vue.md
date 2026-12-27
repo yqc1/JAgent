@@ -1,11 +1,11 @@
 # Vue 3.5 integration
 
-[完整中文文档](../sdk/vue/README.md) · [Travel assistant](../sdk/vue/example/TravelAssistant.vue) · [Java adapter](../jagent-examples/src/main/java/dev/jagent/examples/EvidenceReview.java)
+[完整中文文档](../sdk/vue/README.md) · [Travel assistant](../sdk/vue/example/TravelAssistant.vue) · [Java adapter](../jagent-server/src/main/java/dev/jagent/server/samples/EvidenceReview.java)
 
 Install the release artifact into a Vue 3.5 application.
 
 ```sh
-npm install https://github.com/yqc1/JAgent/releases/download/v0.5.1/jagent-vue-0.5.1.tgz
+npm install https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-vue-0.6.0.tgz
 ```
 
 ## Floating assistant
@@ -53,3 +53,20 @@ const boardId = ref<string>()
 The component previews a plan, shows each handoff, presents source choices, checks rework impact, and requests a decision on one specific artifact. The review projection includes `panelId` and `recordId`, which must match the selected business record. The locale controls the review UI. Role names, questions and evidence are supplied by your backend. The sample server returns those in Chinese. Pass a `fillDraft` callback for an explicit host update, and set `allowRework` to false if the host does not support a branch rerun.
 
 When changing accounts, use a new client, component key and board ID. Only associate a board with the same panel and record. The reference identifies a record, it does not authorize access. Recheck scope for lists, streams, approvals and attachments. See [the API](api.md) and [security boundaries](../SECURITY.md).
+
+## Connect an existing AG-UI text endpoint
+
+```ts
+import { createAgUiClient, mountJAgentWidget } from '@jagent/vue'
+import '@jagent/vue/style.css'
+
+const client = createAgUiClient({ url: '/api/chat' })
+const widget = mountJAgentWidget({ client, worker: 'ag-ui' })
+// On logout or teardown
+widget.unmount()
+client.dispose()
+```
+
+This adapter consumes the assistant text channel over POST and SSE. It supports cancellation, timeout and in-memory chat history. It does not execute frontend tools, resume interrupts or handle business approvals. [Protocol tests](../sdk/vue/tests/agui.test.ts) use the AG-UI schema and encoder. For the full review workflow, use the [Spring + Vue starter](../examples/spring-vue/) or the JAgent gateway.
+
+Use `changes[].previous` for delivery comparisons and `changes[].before` for a guarded host draft. The panel applies all selected fields or none. Undo checks the proposed values again and refuses to overwrite subsequent user edits. Reset the component and client whenever the authenticated user changes.

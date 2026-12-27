@@ -66,7 +66,7 @@ function awaitPort(child: ChildProcessWithoutNullStreams) {
 export function bundledJar() {
   const jar = app.isPackaged
     ? join(process.resourcesPath, 'jagent.jar')
-    : resolve(__dirname, '../../../jagent-server/target/jagent-server-0.5.1-all.jar')
+    : resolve(__dirname, '../../../jagent-server/target/jagent-server-0.6.0-all.jar')
   if (!existsSync(jar)) throw Error('缺少 jagent.jar。请先在仓库根目录构建 jagent-server。')
   return jar
 }

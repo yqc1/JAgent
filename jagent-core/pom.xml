@@ -5,7 +5,7 @@
   <parent>
     <groupId>dev.jagent</groupId>
     <artifactId>jagent-parent</artifactId>
-    <version>0.5.1</version>
+    <version>0.6.0</version>
   </parent>
   <artifactId>jagent-core</artifactId>
 

@@ -53,11 +53,19 @@ public interface BoardLibrary {
     }
 
     /** Creation choices and read-only business views belong to the host, not to the command payload. */
-    record Preset(String id, String label, String suggestedTitle) {
+    record Preset(String id, String label, String suggestedTitle, Board.Binding binding, List<String> roles) {
+        public Preset { roles = List.copyOf(roles); }
+        public Preset(String id, String label, String suggestedTitle, Board.Binding binding) {
+            this(id, label, suggestedTitle, binding, List.of());
+        }
+        public Preset(String id, String label, String suggestedTitle) { this(id, label, suggestedTitle, null); }
         public Preset(String id, String label) { this(id, label, ""); }
     }
     default Map<String, List<Preset>> presets() { return Map.of(); }
     default Map<String, ?> projections(Board snapshot) { return Map.of(); }
+
+    /** Display label for a successful source. Data dependencies still receive the full artifact. */
+    default String deliverySummary(Board board, Board.Task task, String text) { return text; }
 
     /** Supply domain-specific work and dependencies. No dispatch or external writes during planning. */
     default void plan(TeamPlan.Builder plan) { plan.recommend(); }
@@ -81,8 +89,29 @@ public interface BoardLibrary {
         throw new IllegalArgumentException("未知命令");
     }
 
+    /**
+     * Optional durable checkpoint before dispatch. Must be side-effect free. Recomputed at reply
+     * and dispatch so an old decision can never authorize a different source revision.
+     */
+    default OwnerGate ownerGate(Board board, Board.Task task) { return null; }
+
+    /** Wall-clock budget for a live Mailbox.askOwner call. Peer messages use the execution budget. */
+    default java.time.Duration ownerWaitTimeout() { return java.time.Duration.ofDays(3); }
+
     /** Read-only policy hook. Returning true means this operation is repeatable with the retained inputs. */
     default boolean allowsRework(Board snapshot, Board.Task task) { return false; }
+
+    /** The host may widen the preview to cover all changed sources of the same decision. */
+    default List<String> additionalReworkRoots(Board snapshot, String root) { return List.of(); }
+
+    /** Opt in a not-yet-dispatched checkpoint when its source documents change. */
+    default boolean reopensCheckpoint(Board snapshot, Board.Task task) { return false; }
+
+    /** Check external versions that affect retained work, before presenting or committing a rerun. */
+    default void validateRework(Board snapshot, ReworkPlan plan) {}
+
+    /** Last read-only domain check before accepting the current delivery under the board lock. */
+    default void validateApproval(Board snapshot, Board.Task task) {}
 
     default void afterChange(Board board) {}
 }

@@ -37,8 +37,27 @@ jobs:
           .\mvnw.cmd -B -ntp clean verify
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\jagent.cmd demo --worker lead --json
+      - name: Set up Node for the Windows desktop smoke test
+        if: runner.os == 'Windows'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Desktop exercise smoke test
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        env:
+          JAGENT_TEST: '1'
+          JAGENT_TEST_SILENT: '1'
+        run: |
+          npm ci --no-fund --no-audit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/review.mjs
   web:
-    name: Browser, SDK, desktop build and packaged JAR
+    name: Desktop, website, SDK and packaged integrations
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -65,6 +84,17 @@ jobs:
           npm run format:check
           npm test
           npm run build
+      - name: Include the verified desktop video when the release is public
+        if: github.repository == 'yqc1/JAgent' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          url=https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop.webm
+          if curl -fsSL --max-time 35 "$url" -o "$RUNNER_TEMP/desktop.webm"; then
+            echo "2a676ed323fd200f5b9e4e10a5dba3eb065533ecbaab914ffd190d3ac4bad6f4  $RUNNER_TEMP/desktop.webm" | sha256sum -c -
+            mkdir -p sdk/vue/tour/public
+            cp "$RUNNER_TEMP/desktop.webm" sdk/vue/tour/public/JAgent-Desktop.webm
+            echo 'VITE_DESKTOP_FILM=bundled' >> "$GITHUB_ENV"
+            echo 'JAGENT_TEST_BUNDLED_FILM=1' >> "$GITHUB_ENV"
+          fi
       - name: Vue SDK, external consumer and replay
         working-directory: sdk/vue
         run: |
@@ -73,10 +103,20 @@ jobs:
           npm run test:tour
           npm run verify
           npm run test:consumer
+      - name: Package the public Maven feed and run the standalone Spring + Vue consumer
+        run: |
+          java scripts/StageMaven.java sdk/vue/tour-dist/maven
+          npm --prefix sdk/vue run stage:spring
+          starter="$(cat dist/spring-consumer.txt)"
+          npm --prefix "$starter/web" install --ignore-scripts --no-fund --no-audit
+          npm --prefix "$starter/web" run build
+          ./mvnw -B -ntp -f "$starter/pom.xml" package
+          npm --prefix sdk/vue run test:spring
       - name: Run the actual release JAR
         run: |
           java scripts/AssemblePlayground.java
           java -jar dist/jagent-playground.jar --proof --json
+          java -jar dist/jagent-playground.jar --stock-proof
           java -cp dist/jagent-playground.jar examples/Quote.java
           npm --prefix sdk/vue run test:playground
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

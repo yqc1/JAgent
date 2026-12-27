@@ -119,3 +119,11 @@ function dispatch(start: boolean) {
 在 `POST /v1/plans` 中可传 `preset`，按业务预设预览尚未创建的空白工作区。预设由宿主提供，不能借此覆盖已有任务板绑定的记录。成都差旅演练使用 `preset="evidence-review"` 和记录 `travel/BX-1043`。选择后创建工作区时沿用相同预设。
 
 `GET /v1/boards/{id}/tasks/{taskId}/impact` 预览要重做的交付以及仍可沿用的文件。确认时把返回的 `rerun` 数组作为命令输入的一部分，附上 `task` 和 `feedback`。命令类型是 `rework`。校验使用该次预览的 `expectedVersion`。宿主显式开启、所有受影响的任务都可重复且版本未变时才会接收。见[协议和测试](rework.md)。
+
+## 人工等待和恢复
+
+- `task.pendingQuestion.id` 是本轮有效问题的消息编号。回复时必须用它作为 `quote`，`to` 为提出问题的任务。若有 `choices`，应发送其中一个原始值。旧问题、超时、重复答复和变化后的凭证都不能继续本轮。
+- 普通 `Mailbox.askOwner` 的等待时间从模型执行预算中分离，默认上限为 72 小时。任务间提问仍使用执行预算。启动中的线程、工具和实时问答不会跨进程恢复。
+- 在调度前通过 `BoardLibrary.ownerGate` 返回带来源版本和可选值的 `OwnerGate`，可以在不启动执行线程的情况下等待决定。启用目录存储后，可在重启后继续同一个问题。答复和派发时重新检查来源版本，决定记录在 `task.decision`。只有原始依据仍一致时才能沿用。
+- 按 `template + preset + binding` 复用工作区的范围是一个已授权的 BoardService。不同用户、租户和权限范围应由宿主分配不同服务与存储位置。浏览器不能自行决定权限边界。
+- 离线演练中，已过期的多份依据会一同进入预览。不允许一边重做一份资料，一边沿用已经过期的其他资料。尚未生成交付物的检查点在预览里使用 `file = null`、`version = 0`。

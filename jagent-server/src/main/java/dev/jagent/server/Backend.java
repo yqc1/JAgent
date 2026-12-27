@@ -104,13 +104,20 @@ public final class Backend implements AutoCloseable {
                          String preset) throws IOException {
         if (goal == null || goal.isBlank() || goal.length() > 2000) throw new IllegalArgumentException("请输入 1 至 2000 字的协作目标");
         var service = collaboration();
-        if (boardId != null) service.get(Names.check(boardId));
+        if (boardId != null) Names.check(boardId);
         String id = null;
         if (record != null) {
             var source = catalog.panel(record.panelId());
             if (source.spec().assistant() == null) throw new IllegalArgumentException("记录未开放协作");
             id = source.record(record.recordId()).id();
         }
+        var boundRecord = boardId != null ? service.get(boardId).board().binding :
+                preset != null ? service.requirePreset("blank", preset) : null;
+        // Offline exercises have no external record endpoint. Only trust an existing server-side binding.
+        if (boundRecord != null && boardId != null && record == null && model == null && preset == null
+                && "demo".equals(profile.mode())) return service.plan(boardId, goal, boundRecord.recordId());
+        if (boundRecord != null && (record == null || !record.panelId().equals(boundRecord.panelId())
+                || !boundRecord.recordId().equals(id))) throw new IllegalArgumentException("预设与当前单据不匹配");
         if (model == null) return service.plan(boardId, goal, id, "local", null, preset);
         if (preset != null) throw new IllegalArgumentException("业务预设使用业务系统提供的规划规则");
         if (!(library instanceof ConfiguredLibrary binding)) throw new IllegalArgumentException("当前工作区未配置规划模型");

@@ -2,12 +2,18 @@
 
 Report a vulnerability through [GitHub private reporting](https://github.com/yqc1/JAgent/security/advisories/new). Please use synthetic data and omit bearer tokens, private prompts, provider keys and customer records.
 
-JAgent is a trusted local development toolkit. The CLI and demo bind to loopback. The demonstration gateway serves a single user and an in-memory fixture. Never port-forward it as a production service. In a business deployment, authenticate every user and authorize individual records, tools, attachments and approvals at the host boundary.
+JAgent is a trusted local development toolkit. The CLI and demo bind to loopback. The demonstration gateway serves a single user and synthetic fixtures, in memory by default or in a private directory with `--state-dir`. Never port-forward it as a production service. In a business deployment, authenticate every user and authorize individual records, tools, attachments and approvals at the host boundary.
 
 - Use a dedicated workspace. File access controls, MCP stdio and command allowlists do not provide OS isolation. Only install trusted extensions. Grant the minimum folder and tool access required.
 - An LLM provider may receive prompts, tool results and document excerpts. Keep session files, logs and workspaces private. Check the destination before testing a model.
 - A board receipt protects a bounded history of commands. Approval applies to a specific operation. Cancellation does not reverse file or business effects. Verify business revisions and use idempotency keys when committing changes.
 - Use the latest tagged release. The project is pre-1.0. Published binaries are development builds without a code-signing certificate. Checksums are provided for transfer verification.
+
+## Account and review boundaries
+
+Connecting a [GitHub identity](docs/github.md) reads a public profile for the current desktop session. Only authorize a device code shown on your own machine for an app you recognize. Never send credentials or codes in issues. The desktop identity does not authenticate a business API. Browser applications must authorize each request on the server and preserve their host's CSRF controls.
+
+A repeatable Java role must be reviewed for side effects outside its declared tools. Keep each storage directory private and assign exactly one writer. The preview and board version check cannot make a separate external transaction atomic. A saved pre-dispatch question can survive a restart. Never automatically replay an interrupted write.
 
 # 使用边界
 

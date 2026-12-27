@@ -19,7 +19,7 @@ public class AssemblePlayground {
             for (var entry : jar.stream().sorted(Comparator.comparing(JarEntry::getName)).toList()) {
                 String name = entry.getName();
                 if (entry.isDirectory() || name.equalsIgnoreCase("META-INF/MANIFEST.MF")) continue;
-                if (examples && !name.matches("dev/jagent/examples/(Playground|ReviewTour|TravelDesk|EvidenceReview)([$][^/]*)?[.]class")) continue;
+                if (examples && !name.matches("dev/jagent/examples/(Playground|ReviewTour|TravelDesk)([$][^/]*)?[.]class")) continue;
                 try (var data = jar.getInputStream(entry)) { add(out, name, data.readAllBytes()); }
             }
         }

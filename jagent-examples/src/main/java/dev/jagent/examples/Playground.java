@@ -8,6 +8,8 @@ import dev.jagent.server.LocalApi;
 import java.io.*;
 import java.net.*;
 import java.net.http.*;
+import java.nio.channels.FileChannel;
+import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.Pattern;
@@ -38,9 +40,11 @@ public final class Playground implements AutoCloseable {
     private final HttpClient client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
             .version(HttpClient.Version.HTTP_1_1).followRedirects(HttpClient.Redirect.NEVER).build();
 
-    Playground(int port) throws IOException {
+    Playground(int port) throws IOException { this(port, null); }
+
+    private Playground(int port, Path state) throws IOException {
         token = UUID.randomUUID().toString() + UUID.randomUUID();
-        backend = TravelDesk.open();
+        backend = state == null ? TravelDesk.open() : TravelDesk.open(state);
         web = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 32);
         origin = "http://127.0.0.1:" + web.getAddress().getPort();
         api = new LocalApi(backend, 0, token);
@@ -143,7 +147,10 @@ public final class Playground implements AutoCloseable {
         }
     }
 
-    @Override public void close() {
+    private boolean closed;
+    @Override public synchronized void close() {
+        if (closed) return;
+        closed = true;
         web.stop(0);
         pool.shutdownNow();
         api.close();
@@ -153,6 +160,10 @@ public final class Playground implements AutoCloseable {
 
     public static void main(String[] args) throws Exception {
         System.setOut(new PrintStream(System.out, true, java.nio.charset.StandardCharsets.UTF_8));
+        if (Arrays.equals(args, new String[]{"--stock-proof"})) {
+            System.out.println(dev.jagent.core.Json.write(ReviewTour.captureStock().get("proof")));
+            return;
+        }
         if (Arrays.equals(args, new String[]{"--proof", "--json"})) {
             System.out.println(dev.jagent.core.Json.write(ReviewTour.proof()));
             return;
@@ -162,26 +173,53 @@ public final class Playground implements AutoCloseable {
             return;
         }
         if (args.length == 1 && args[0].equals("--help")) {
-            System.out.println("java -jar jagent-playground.jar [--port PORT | --proof [--json]]");
+            System.out.println("java -jar jagent-playground.jar [--port PORT] [--state-dir DIRECTORY]");
+            System.out.println("java -jar jagent-playground.jar --proof [--json] | --stock-proof");
             return;
         }
-        boolean managed = args.length == 1 && args[0].equals("--managed");
-        if (!managed && args.length != 0 && !(args.length == 2 && args[0].equals("--port")))
-            throw new IllegalArgumentException("Use --help for available options");
+        boolean managed = false;
+        int port = 0;
+        Path state = null;
+        for (int i=0; i < args.length; i++) {
+            if (args[i].equals("--managed")) managed = true;
+            else if (args[i].equals("--port") && i+1 < args.length) port = Integer.parseInt(args[++i]);
+            else if (args[i].equals("--state-dir") && i+1 < args.length && !args[i+1].isBlank()) {
+                state = Files.createDirectories(Path.of(args[++i])).toRealPath().resolve(".jagent-state");
+                Files.createDirectories(state);
+                if (Files.isSymbolicLink(state)) throw new IOException("Use a dedicated local directory");
+            } else throw new IllegalArgumentException("Use --help for available options");
+        }
         if (Playground.class.getResource("/playground/index.html") == null)
             throw new IllegalStateException("Build jagent-playground.jar first. See docs/playground.md.");
-        try (var example = new Playground(args.length == 2 ? Integer.parseInt(args[1]) : 0)) {
+        // Keep the writer lock until the local server and its workers have finished closing.
+        try (var channel = state == null ? null : FileChannel.open(state.resolve("playground.lock"),
+                StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+             var lock = channel == null ? null : channel.tryLock()) {
+            if (channel != null && lock == null) throw new IOException("This demo workspace is already open");
+            serve(port, state, managed);
+        }
+    }
+
+    private static void serve(int port, Path state, boolean managed) throws Exception {
+        try (var example = new Playground(port, state)) {
             System.out.println("JAgent Playground  " + example.origin() + "/");
             System.out.println("Offline demo. Open the URL above. Select BX-1043, then click the blue assistant.");
             System.out.println("本地体验。打开上方网址，选择成都单据，点击右下角水滴，再选「组队复核」。");
-            System.out.println("Ctrl+C to stop. Demo changes stay in memory.");
+            System.out.println(state == null ? "Ctrl+C to stop. Demo changes stay in memory."
+                    : "Board checkpoints and travel receipts persist in .jagent-state. Browser drafts are temporary.");
             if (managed) {
                 System.in.read();
                 return;
             }
-            var latch = new CountDownLatch(1);
-            Runtime.getRuntime().addShutdownHook(new Thread(latch::countDown));
-            latch.await();
+            var stopped = new CountDownLatch(1);
+            var closed = new CountDownLatch(1);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                stopped.countDown();
+                try { closed.await(8, TimeUnit.SECONDS); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            }));
+            try { stopped.await(); }
+            finally { example.close(); closed.countDown(); }
         }
     }
 }

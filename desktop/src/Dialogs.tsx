@@ -18,6 +18,8 @@ import {
 } from './ui'
 import { taskBy } from './model'
 import { TeamPlanner } from './TeamPlanner'
+import { Account } from './Account'
+import { ExercisePicker, ReworkDialog, artifactText } from './Review'
 import { AssignmentDialog } from './Assignment'
 import { RunDialog } from './Runs'
 import { ModelSettings } from './ModelSettings'
@@ -28,6 +30,10 @@ export function Dialogs() {
   const { modal } = useDesk()
   if (!modal) return null
   switch (modal.kind) {
+    case 'examples':
+      return <ExercisePicker />
+    case 'rework':
+      return <ReworkDialog task={modal.task} />
     case 'teamPlan':
       return <TeamPlanner />
     case 'recordPlan':
@@ -60,7 +66,7 @@ export function Dialogs() {
 }
 
 function NewTask() {
-  const { demo, presets, setModal, enter, report, openChat, workers, assignment, board } = useDesk()
+  const { demo, presets, setModal, enter, report, openChat, workers, assignment, board, review } = useDesk()
   const [name, setName] = useState('')
   const [template, setTemplate] = useState<'blank' | 'retail'>('blank')
   const choices = presets.retail ?? []
@@ -137,13 +143,15 @@ function NewTask() {
           </Field>
         )}
         <div className="divider" />
-        <Hit className="desk-item" onClick={() => assignment()} icon="userplus">
-          <span className="stack tight grow">
-            <b>给当前团队追加任务</b>
-            <small className="clip">{board.title}</small>
-          </span>
-          <Icon name="right" />
-        </Hit>
+        {!review && (
+          <Hit className="desk-item" onClick={() => assignment()} icon="userplus">
+            <span className="stack tight grow">
+              <b>给当前团队追加任务</b>
+              <small className="clip">{board.title}</small>
+            </span>
+            <Icon name="right" />
+          </Hit>
+        )}
         {!!workers.length && (
           <Hit className="desk-item" icon="msg" onClick={() => openChat()}>
             <span className="stack tight grow">
@@ -158,16 +166,18 @@ function NewTask() {
   )
 }
 function Roster() {
-  const { board, label, library, inspect, message, setModal, assignment } = useDesk()
+  const { board, label, library, inspect, message, setModal, assignment, review } = useDesk()
   return (
     <Modal
       title="协作成员"
       icon="users"
       close={() => setModal(null)}
       footer={
-        <Button className="primary" icon="userplus" onClick={() => assignment()}>
-          指派 Agent
-        </Button>
+        !review && (
+          <Button className="primary" icon="userplus" onClick={() => assignment()}>
+            指派 Agent
+          </Button>
+        )
       }
     >
       <div className="jbody rosterPane">
@@ -241,7 +251,7 @@ function Search() {
     ...library.roles.map((r) => ({
       title: r.label,
       meta: r.specialty,
-      icon: 'userplus',
+      icon: board.binding ? 'tune' : 'userplus',
       open: () => assignment(undefined, r.id),
     })),
     ...[...chatDrafts].map(([id, note]) => ({
@@ -419,6 +429,7 @@ function Settings() {
             ]}
           />
         </Field>
+        <Account />
         <div className="divider" />
         <div className="stack gap12">
           <BackendDetails />
@@ -475,13 +486,14 @@ function Settings() {
   )
 }
 function ArtifactDialog({ id }: { id: string }) {
-  const { board, label, setModal, toast } = useDesk()
+  const { board, label, setModal, toast, review } = useDesk()
   const file = board.files.find((f) => f.id === id)
   if (!file) return null
   const live = taskBy(board, file.by.id)?.output === file.id
+  const content = review ? artifactText(file.text, review.recordId) : file.text
   async function copy() {
     try {
-      await navigator.clipboard.writeText(file!.text)
+      await navigator.clipboard.writeText(content)
       toast('已复制交付物')
     } catch {
       toast('未能访问剪贴板，请选中文本后复制。', true)
@@ -514,7 +526,13 @@ function ArtifactDialog({ id }: { id: string }) {
           </small>
         </div>
         {!live && <Notice title="历史版本，不能再作为当前任务交付物转发" tone="amber" />}
-        <pre className="wrap code-card">{file.text}</pre>
+        <pre className="wrap code-card">{content}</pre>
+        {content !== file.text && (
+          <details>
+            <summary>原始交付数据</summary>
+            <pre className="wrap code-card">{file.text}</pre>
+          </details>
+        )}
       </div>
     </Modal>
   )

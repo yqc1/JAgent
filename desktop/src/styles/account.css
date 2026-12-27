@@ -1,0 +1,20 @@
+.ja .account-box {
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  padding: var(--gap4);
+  background: var(--field);
+  overflow-wrap: anywhere;
+}
+.ja .account-box small {
+  line-height: 1.6;
+}
+.ja .account-box .device-code {
+  user-select: all;
+  background: var(--surface);
+  padding: var(--gap3);
+  border-radius: var(--r2);
+  text-align: center;
+  color: var(--action);
+  font: 600 var(--typeTitle) var(--mono);
+  letter-spacing: 3px;
+}

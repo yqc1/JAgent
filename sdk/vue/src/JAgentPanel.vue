@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
-import type { Fields, Panel, PanelAction, PanelItem, RunResult } from '../../shared/protocol'
+import type { DraftPatch, Fields, Panel, PanelAction, PanelItem, RunResult } from '../../shared/protocol'
 import { JAgentError } from './client'
 import { useJAgent, type ComponentOptions } from './context'
 import { useResource, useAction, riskNames, sensitive, fieldErrors } from './state'
@@ -217,7 +217,7 @@ function draftValue(recordId: string, field: string) {
     return undefined
   return values.value[field]
 }
-function setDraftField(recordId: string, field: string, value: string, expected?: string): boolean {
+function canFill(recordId: string, field: string, value: string, expected?: string): boolean {
   const current = draftValue(recordId, field)
   const definition = fields.value.find((f) => f.id === field)
   if (
@@ -231,10 +231,44 @@ function setDraftField(recordId: string, field: string, value: string, expected?
   )
     return false
   if (value && Object.keys(fieldErrors([definition], { [field]: value })).length) return false
+  return true
+}
+function setDraftField(recordId: string, field: string, value: string, expected?: string): boolean {
+  if (!canFill(recordId, field, value, expected)) return false
   edit(field, value)
   return true
 }
+/** Apply the entire selection or nothing. A later manual edit also invalidates undo. */
+function patchDraft(recordId: string, changes: readonly DraftPatch[], reverse = false): boolean {
+  if (!Array.isArray(changes) || changes.length === 0 || changes.length > fields.value.length) return false
+  const seen = new Set<string>()
+  const entries: [string, string][] = []
+  for (const change of changes) {
+    if (
+      !change ||
+      typeof change.before !== 'string' ||
+      typeof change.after !== 'string' ||
+      seen.has(change.field)
+    )
+      return false
+    const [expected, value] = reverse ? [change.after, change.before] : [change.before, change.after]
+    if (!canFill(recordId, change.field, value, expected)) return false
+    seen.add(change.field)
+    entries.push([change.field, value])
+  }
+  const patch: Fields = Object.assign(Object.create(null), drafts.get(recordKey.value))
+  for (const [field, value] of entries) {
+    if (value === sourceValue(field)) delete patch[field]
+    else patch[field] = value
+  }
+  if (Object.keys(patch).length) drafts.set(recordKey.value, patch)
+  else drafts.delete(recordKey.value)
+  remoteErrors.value = {}
+  values.value = { ...values.value, ...Object.fromEntries(entries) }
+  return true
+}
 defineExpose({
+  patchDraft,
   draftValue,
   setDraftField,
   refresh: async () => {

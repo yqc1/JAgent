@@ -81,8 +81,8 @@ export function makeStarter(dir, archive) {
 export function includeRuntime(dir) {
   const lib = join(dir, 'lib')
   mkdirSync(lib, { recursive: true })
-  copyFileSync(join(repo, 'jagent-server/target/jagent-server-0.5.1-all.jar'), join(lib, 'server.jar'))
-  copyFileSync(join(repo, 'jagent-examples/target/jagent-examples-0.5.1.jar'), join(lib, 'examples.jar'))
+  copyFileSync(join(repo, 'jagent-server/target/jagent-server-0.6.0-all.jar'), join(lib, 'server.jar'))
+  copyFileSync(join(repo, 'jagent-examples/target/jagent-examples-0.6.0.jar'), join(lib, 'examples.jar'))
   copyFileSync(
     join(repo, 'jagent-examples/src/main/java/dev/jagent/examples/TravelDesk.java'),
     join(dir, 'TravelDesk.java'),
@@ -91,9 +91,15 @@ export function includeRuntime(dir) {
     join(repo, 'jagent-server/src/main/java/dev/jagent/server/PurchaseRequests.java'),
     join(dir, 'PurchaseRequests.java'),
   )
-  for (const name of ['EvidenceReview', 'ReviewTour']) {
+  for (const name of ['EvidenceReview', 'ReviewTour', 'StockReview']) {
     copyFileSync(
-      join(repo, 'jagent-examples/src/main/java/dev/jagent/examples/' + name + '.java'),
+      join(
+        repo,
+        name === 'ReviewTour'
+          ? 'jagent-examples/src/main/java/dev/jagent/examples/'
+          : 'jagent-server/src/main/java/dev/jagent/server/samples/',
+        name + '.java',
+      ),
       join(dir, name + '.java'),
     )
   }

@@ -6,6 +6,7 @@ const listeners = new Map<number, (notice: Notice) => void>()
 ipcRenderer.on('jagent:notice', (_, key: number, notice: Notice) => listeners.get(key)?.(notice))
 
 const api: Bridge = {
+  identity: (action) => ipcRenderer.invoke('account:github', action),
   pickLocal: (kind) => ipcRenderer.invoke('local:choose', kind),
   openLocal: (request) => ipcRenderer.invoke('local:open', request),
   showLocal: () => ipcRenderer.invoke('local:reveal'),

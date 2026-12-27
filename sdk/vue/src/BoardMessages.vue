@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch, nextTick } from 'vue'
 import type { Board, Post, BoardCommand } from '../../shared/protocol'
+import { isPendingQuestion } from '../../shared/questions'
 import Icon from './Icon.vue'
 import Prose from './Prose.vue'
 import { stamp } from './state'
@@ -30,17 +31,14 @@ function name(id: string) {
 }
 function canReply(m: Post) {
   if (m.from.id === 'me' || m.id === props.board.data.question) return false
-  if (
-    m.kind === 'question' &&
-    (!m.audience.some((a) => a.id === 'me') ||
-      props.board.messages.some((p) => p.quote === m.id && p.kind === 'reply'))
-  )
-    return false
+  if (m.kind === 'question' && (m.to !== 'me' || !isPendingQuestion(props.board, m))) return false
   return (
     !m.from.revision || props.board.tasks.some((t) => t.id === m.from.id && t.revision === m.from.revision)
   )
 }
+const stale = computed(() => !!draft.value.quote && !canReply(draft.value.quote))
 function reply(m: Post) {
+  if (!canReply(m)) return
   to.value = m.from.id
   draft.value.quote = m
   void nextTick(() => editor.value?.focus({ preventScroll: true }))
@@ -48,7 +46,7 @@ function reply(m: Post) {
 function post() {
   const d = draft.value,
     key = recipient.value
-  if (!d.text.trim() || props.busy) return
+  if (!d.text.trim() || props.busy || stale.value) return
   emit(
     'post',
     {
@@ -83,7 +81,12 @@ defineExpose({ reply })
       <article v-for="m in board.messages" :key="m.id" class="jg-post">
         <div class="jg-row jg-wrap">
           <strong>{{ name(m.from.id) }}</strong><span class="jg-note">→ {{ name(m.to) }}</span
-          ><span v-if="m.kind === 'question'" class="jg-pill" data-tone="warn">提问</span>
+          ><span
+            v-if="m.kind === 'question'"
+            class="jg-pill"
+            :data-tone="isPendingQuestion(board, m) ? 'warn' : undefined"
+            >{{ isPendingQuestion(board, m) ? '提问' : '已结束' }}</span
+          >
           <span class="jg-grow" /><span class="jg-note">{{ stamp(m.at) }}</span>
           <button v-if="canReply(m)" type="button" class="jg-btn jg-small" :disabled="busy" @click="reply(m)">
             <Icon name="reply" :size="14" />回复
@@ -130,6 +133,7 @@ defineExpose({ reply })
           <Icon name="close" />
         </button>
       </div>
+      <div v-if="stale" class="jg-note" role="alert">这条提问已结束，请选择最新问题。</div>
       <textarea
         ref="editor"
         v-model="draft.text"
@@ -149,7 +153,12 @@ defineExpose({ reply })
         "
       />
       <div class="jg-row jg-end">
-        <button type="button" class="jg-btn jg-primary" :disabled="busy || !draft.text.trim()" @click="post">
+        <button
+          type="button"
+          class="jg-btn jg-primary"
+          :disabled="busy || !draft.text.trim() || stale"
+          @click="post"
+        >
           <Icon :name="to === 'all' ? 'broadcast' : 'send'" />{{
             to === 'all' ? '广播' : draft.quote ? '发送回复' : '发送消息'
           }}

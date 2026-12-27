@@ -433,3 +433,13 @@ body {
     padding-inline: 0;
   }
 }
+
+@media (max-width: 480px) {
+  .portal-tabs {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .portal-tab {
+    font-size: 12px;
+  }
+}

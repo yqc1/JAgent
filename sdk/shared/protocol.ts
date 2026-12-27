@@ -53,7 +53,16 @@ export interface Assignment {
   deadline: number
   onError: 'pause' | 'retry' | 'notify'
 }
+export interface PendingQuestion {
+  id: string
+  expiresAt: number
+  revision: string | null
+  choices: string[]
+}
 export interface Task {
+  /** Undefined only on servers older than v0.6. Null marks a closed question. */
+  pendingQuestion?: PendingQuestion | null
+  decision?: { questionId: string; revision: string; choices: string[]; value: string } | null
   id: string
   spec: Assignment
   status: Status
@@ -113,6 +122,7 @@ export interface Board {
   title: string
   template: 'blank' | 'retail'
   preset?: string
+  binding?: RecordReference | null
   version: number
   updated: number
   data: Record<string, string>
@@ -124,6 +134,8 @@ export interface Board {
   history: Revision[]
 }
 export interface BoardInfo {
+  preset?: string
+  binding?: RecordReference | null
   id: string
   title: string
   template: string
@@ -170,10 +182,30 @@ export interface ReviewEvidence {
   recordId: string
   sourceId: string
   source: string
+  taskId?: string
+  revision?: string
+  value?: string
   project: string
   excerpt: string
 }
+export interface DraftPatch {
+  field: string
+  before: string
+  after: string
+}
+
+export interface ReviewChange extends DraftPatch {
+  label: string
+  unit?: string
+  /** The same field in the previous delivery. Null on first delivery. */
+  previous?: string | null
+}
 export interface ReviewProjection {
+  note?: string
+  changes?: ReviewChange[]
+  staleTasks?: string[]
+  recomputed?: string[]
+  retained?: string[]
   panelId: string
   recordId: string
   revision: string
@@ -183,7 +215,7 @@ export interface ReviewProjection {
 }
 export interface DeliveryVersion {
   task: string
-  file: string
+  file: string | null
   version: number
   title: string
 }
@@ -196,6 +228,7 @@ export interface ReworkPlan {
 }
 export interface View {
   board: Board
+  reworkable?: string[]
   projections?: { replenishment?: ReplenishmentData; review?: ReviewProjection; [key: string]: unknown }
   variables: Record<string, string>
 }
@@ -213,11 +246,21 @@ export interface TeamPlan {
 }
 export interface Catalog {
   planners?: string[]
-  presets?: Record<string, { id: string; label: string; suggestedTitle?: string }[]>
+  presets?: Record<
+    string,
+    {
+      id: string
+      label: string
+      suggestedTitle?: string
+      binding?: RecordReference | null
+      roles?: string[]
+    }[]
+  >
   boards: BoardInfo[]
   library: Library
 }
 export type BoardCommand =
+  | { type: `host.${string}`; input: Record<string, unknown> }
   | { type: 'rework'; input: { task: string; rerun: DeliveryVersion[]; feedback: string } }
   | { type: 'assignTeam'; input: { steps: TeamStep[]; start: boolean } }
   | {
@@ -317,6 +360,8 @@ export interface Approval {
   preview?: OperationPreview | null
 }
 export interface Usage {
+  /** False when the external chat transport does not report usage. */
+  measured?: boolean
   modelCalls: number
   toolCalls: number
   inputTokens: number

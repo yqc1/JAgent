@@ -5,12 +5,17 @@ import drop from '../src/water-drop.webp?inline'
 import { createReplay } from './replay'
 
 const repo = 'https://github.com/yqc1/JAgent'
-const film = repo + '/releases/download/v0.5.0/JAgent-tour.webm'
+const film = computed(() =>
+  stock.value
+    ? repo + '/releases/download/v0.6.0/JAgent-supplier.webm'
+    : repo + '/releases/download/v0.5.0/JAgent-tour.webm',
+)
 const download = repo + '/releases/latest/download/jagent-playground.jar'
 const query = new URLSearchParams(location.search).get('lang')
 const zh = ref(query ? query === 'zh' : navigator.language.startsWith('zh'))
 const t = (cn: string, en: string) => (zh.value ? cn : en)
-const client = shallowRef(createReplay(!zh.value))
+const stock = ref(new URLSearchParams(location.search).get('case') === 'stock')
+const client = shallowRef(createReplay(!zh.value, stock.value))
 const view = shallowRef<View>()
 const applied = ref('')
 const copied = ref(false)
@@ -20,8 +25,33 @@ const count = computed(() => view.value?.board.files.length ?? 0)
 const changed = computed(() => count.value > 3)
 const doc = computed(() => repo + '/blob/main/' + (zh.value ? 'README.zh-CN.md' : 'README.md'))
 const version = (obj: string | null) => view.value?.board.files.find((f) => f.id === obj)?.version ?? 0
-const command = 'java -jar jagent-playground.jar --proof'
+const command = computed(
+  () => 'java -jar jagent-playground.jar ' + (stock.value ? '--stock-proof' : '--proof'),
+)
+const caseCode = computed(
+  () =>
+    repo +
+    '/blob/main/jagent-server/src/main/java/dev/jagent/server/samples/' +
+    (stock.value ? 'StockReview' : 'EvidenceReview') +
+    '.java',
+)
 const message = computed(() => {
+  if (stock.value) {
+    if (applied.value)
+      return t(
+        '只填入了模拟草稿，没有下单。可以随时撤销填入。',
+        'The sample draft is editable. No order was placed. You can undo the change.',
+      )
+    if (changed.value)
+      return t(
+        '库存结果仍有效。24 件货赶不上本期，补货建议从 70 件调整到 94 件。',
+        'The stock count still holds. With 24 units delayed, the proposed order increases from 70 to 94.',
+      )
+    return t(
+      '24 件货推迟到第 18 天，超出了 14 天备货周期。退回在途核查，看看需要多补多少。',
+      'A shipment of 24 units will arrive on day 18, outside the 14-day window. Recheck the inbound shipment to update the draft.',
+    )
+  }
   if (applied.value)
     return t(
       '只改了这份模拟草稿。没有向业务系统提交或付款。',
@@ -45,20 +75,36 @@ const message = computed(() => {
 function restart() {
   applied.value = ''
   view.value = undefined
-  client.value = createReplay(!zh.value)
+  client.value = createReplay(!zh.value, stock.value)
+  const url = new URL(location.href)
+  url.searchParams.set('lang', zh.value ? 'zh' : 'en')
+  url.searchParams.set('case', stock.value ? 'stock' : 'travel')
+  if (location.protocol.startsWith('http')) history.replaceState(null, '', url)
+}
+function choose(value: boolean) {
+  if (value === stock.value) return
+  stock.value = value
+  restart()
 }
 function toggle() {
   zh.value = !zh.value
   document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
   restart()
 }
+function undo() {
+  if (!applied.value) return false
+  applied.value = ''
+  return true
+}
 function fill(_: RecordReference, review: ReviewProjection) {
-  applied.value = review.project
+  applied.value = stock.value
+    ? (review.changes?.find((c) => c.field === 'quantity')?.after ?? '')
+    : review.project
   return true
 }
 async function copy() {
   try {
-    await navigator.clipboard.writeText(command)
+    await navigator.clipboard.writeText(command.value)
     copied.value = true
     setTimeout(() => (copied.value = false), 1800)
   } catch {
@@ -69,11 +115,14 @@ async function copy() {
   }
 }
 document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
+document.title = 'JAgent · Vue 3 SDK'
 </script>
 <template>
   <div class="tour" :lang="zh ? 'zh-CN' : 'en'">
     <header class="tour-nav">
-      <a class="wordmark" :href="repo"><img width="37" height="37" :src="drop" alt="" />JAgent</a>
+      <a class="wordmark" :href="zh ? '?lang=zh' : '?lang=en'"
+        ><img width="37" height="37" :src="drop" alt="" />JAgent</a
+      >
       <nav>
         <button type="button" @click="toggle">{{ zh ? 'English' : '中文' }}</button>
         <a :href="doc">{{ t('文档', 'Docs') }}</a>
@@ -86,7 +135,25 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
     <main class="tour-main">
       <article>
         <div class="tour-stamp"><span></span>{{ t('Java 运行回放', 'Interactive Java replay') }}</div>
-        <h1 v-if="applied">
+        <div class="tour-switch" role="group" :aria-label="t('选择业务案例', 'Business example')">
+          <button :aria-pressed="!stock" type="button" @click="choose(false)">
+            {{ t('差旅归属', 'Travel claim') }}
+          </button>
+          <button :aria-pressed="stock" type="button" @click="choose(true)">
+            {{ t('供应商延期', 'Supplier delay') }}
+          </button>
+        </div>
+        <h1 v-if="stock && !applied && !changed">
+          {{ t('24 件货延期了。', '24 units are late.') }}<br /><span>{{
+            t('哪些工作要重做？', 'What needs a rerun?')
+          }}</span>
+        </h1>
+        <h1 v-else-if="stock && !applied">
+          {{ t('从 70 件到 94 件。', '70 → 94 units.') }}<br /><span>{{
+            t('库存无需重查。', 'Stock check reused.')
+          }}</span>
+        </h1>
+        <h1 v-else-if="applied">
           {{ t('草稿已更新。', 'Draft updated.') }}<br /><span>{{
             t('你仍有决定权。', 'You stay in control.')
           }}</span>
@@ -107,8 +174,22 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
           }}</span>
         </h1>
         <p class="tour-lede">{{ message }}</p>
-        <div class="case" :aria-label="t('模拟报销单', 'Sample claim')">
-          <div class="price">
+        <div
+          class="case"
+          :aria-label="stock ? t('模拟补货单', 'Sample order') : t('模拟报销单', 'Sample claim')"
+        >
+          <div class="price" v-if="stock">
+            <div>
+              <small>PO-208 · {{ t('供应商回执', 'Supplier ETA') }}</small
+              ><strong>{{ t('第 3 天 → 第 18 天', 'Day 3 → Day 18') }}</strong>
+            </div>
+            <div>
+              <small>{{ t('草稿数量', 'Draft quantity') }}</small><b
+                >{{ applied || '70' }} {{ t('件', 'units') }}</b
+              >
+            </div>
+          </div>
+          <div class="price" v-else>
             <div>
               <small>{{ t('成都 · 季度培训', 'Chengdu · Workshop stay') }}</small><strong>¥1,260.00</strong>
             </div>
@@ -128,6 +209,21 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
               <b>{{ item.output ? 'v' + version(item.output) : t('等待中', 'Pending') }}</b>
             </div>
           </div>
+        </div>
+        <div class="tour-code-links">
+          <a :href="caseCode">{{ t('Java 规则', 'Java logic') }} ↗</a>
+          <a :href="repo + '/blob/main/sdk/vue/example/' + (stock ? 'StockDesk' : 'TravelAssistant') + '.vue'"
+            >{{ t('Vue 接入', 'Vue component') }} ↗</a
+          >
+          <a
+            :href="
+              repo +
+              '/blob/main/jagent-examples/src/test/java/dev/jagent/examples/' +
+              (stock ? 'StockReview' : 'EvidenceReview') +
+              'Test.java'
+            "
+            >{{ t('验收测试', 'Tests') }} ↗</a
+          >
         </div>
       </article>
       <section class="tour-demo" :aria-label="t('小岚', 'JAgent')">
@@ -155,13 +251,18 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
         </header>
         <JAgentTeamReview
           :client="client"
-          :record="{ panelId: 'travel', recordId: 'BX-1043' }"
-          preset="evidence-review"
-          board-id="trip"
-          :title="t('成都差旅复核', 'Expense review')"
+          :record="
+            stock ? { panelId: 'stock', recordId: 'SKU-221' } : { panelId: 'travel', recordId: 'BX-1043' }
+          "
+          :preset="stock ? 'stock-review' : 'evidence-review'"
+          :board-id="stock ? 'stock' : 'trip'"
+          :title="stock ? t('库存与在途', 'Supply review') : t('成都差旅复核', 'Expense review')"
           :locale="zh ? 'zh' : 'en'"
           :allow-rework="!changed"
+          :choice-label="t('选用此项目', 'Choose project')"
           :fill-draft="fill"
+          :undo-draft="undo"
+          :icons="stock ? ['box', 'sheet', 'chart'] : ['plane', 'sheet', 'blocks']"
           goal="Review project attribution"
           theme="auto"
           @change="view = $event"
@@ -174,8 +275,8 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
         <p>
           {{
             t(
-              '上方使用 8 条实测记录。只需 Java 21，无需密钥。去掉 --proof 即可打开完整示例。',
-              'This replay uses eight recorded runs. With Java 21, omit --proof to serve the full local app. No API key needed.',
+              '两个案例取自 9 次实测记录。只需 Java 21，无需密钥。省略命令末尾的参数即可打开完整示例。',
+              'Both cases use nine recorded Java runs. Use Java 21. Omit the final flag to launch the full app. No API key needed.',
             )
           }}
         </p>
@@ -195,7 +296,7 @@ document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
       <span>JAgent · MIT</span
       ><a :href="repo + '/blob/main/jagent-examples/src/main/java/dev/jagent/examples/ReviewTour.java'"
         >{{ t('查看记录生成代码', 'Recording source') }} ↗</a
-      ><a :href="film">{{ t('下载 14 秒演示', '14s demo · WebM') }}</a
+      ><a :href="film">{{ t('下载演示', 'Download demo · WebM') }}</a
       ><a href="./vue-license.txt">{{ t('第三方许可', 'Notices') }}</a>
     </footer>
   </div>

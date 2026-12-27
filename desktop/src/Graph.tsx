@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Task } from '../shared/contracts'
 import { useDesk } from './controller'
-import { colors, related, taskBy } from './model'
+import { colors, current, related, taskBy } from './model'
 import { Button, cx, Empty, Face, Hit, IB, Icon, Options, Pill, State, states } from './ui'
 
 type Point = [number, number]
@@ -16,6 +16,14 @@ function coordinate(i: number, n: number, lens: Lens): Point {
       [20, 48],
       [80, 48],
     ][i] as Point
+  if (n === 3 && lens !== 'traffic')
+    return (
+      [
+        [19.4, 26],
+        [19.4, 74],
+        [80.6, 48],
+      ] as Point[]
+    )[i]
   if (n > 4) {
     const left = lens === 'flow' ? i % 2 === 0 : i < 3
     const slot = lens === 'flow' ? Math.floor(i / 2) : i % 3
@@ -116,7 +124,7 @@ export function Orbit() {
 }
 
 export function Ledger({ tasks }: { tasks: Task[] }) {
-  const { library, focus, inspectorOpen, inspect, assignment, label } = useDesk()
+  const { library, focus, inspectorOpen, inspect, assignment, label, review } = useDesk()
   return (
     <div className="ledger box-scroll">
       <div className="ledger-row ledger-header">
@@ -147,17 +155,105 @@ export function Ledger({ tasks }: { tasks: Task[] }) {
           <Icon name="right" size={15} />
         </Hit>
       ))}
-      <div className="center sp12">
-        <Button icon="add" className="ghost" onClick={() => assignment()}>
-          再指派一项任务
-        </Button>
-      </div>
+      {!review && (
+        <div className="center sp12">
+          <Button icon="add" className="ghost" onClick={() => assignment()}>
+            再指派一项任务
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
+// The next action opens the appropriate inspector. It never decides, retries or submits work.
+function NextAction() {
+  const { board, supply, review, inspect, openFile, openRun, approvals } = useDesk()
+  const owner = board.messages.findLast((m) => m.to === 'me' && m.kind === 'question' && current(board, m))
+  const decision = owner && taskBy(board, owner.from.id)
+  const approval = approvals.find((a) => board.tasks.some((t) => t.run === a.run.id))
+  const task =
+    decision ??
+    board.tasks.find((t) => t.run === approval?.run.id && !!approval) ??
+    board.tasks.find((t) => t.status === 'failed') ??
+    board.tasks.find((t) => t.status === 'review') ??
+    board.tasks.find((t) => t.status === 'paused' || t.status === 'queued')
+  const delivered = board.tasks.every((t) => t.status === 'done')
+    ? board.tasks.findLast((t) => !!t.output && !board.tasks.some((n) => n.spec.deps.includes(t.id)))
+    : undefined
+  if (!task && !delivered?.output) return null
+  const target = task ?? delivered!
+  const isApproval = !!approval && approval.run.id === target.run
+  const stock = decision && supply?.sources.purchase === decision.id && supply ? supply : null
+  const diff = stock ? stock.exclude - stock.include : 0
+  const stale = review?.staleTasks?.length
+  const result = review?.changes?.[0]
+  const title = stale
+    ? '原始依据已更新'
+    : review && decision
+      ? '两份凭证有分歧'
+      : stock
+        ? '在途数量待确认'
+        : isApproval
+          ? '工具操作待确认'
+          : delivered
+            ? '查看最终交付'
+            : target.status === 'review'
+              ? '验收交付'
+              : target.status === 'failed'
+                ? '查看失败原因'
+                : target.status === 'paused'
+                  ? '检查中断任务'
+                  : target.status === 'queued'
+                    ? '接收任务'
+                    : '答复问题'
+  const detail = stale
+    ? '查看重做范围'
+    : review && decision
+      ? '选择归属项目'
+      : result
+        ? (result.previous && result.previous !== result.after ? result.previous + ' → ' : '') +
+          result.after +
+          (result.unit ? ' ' + result.unit : '')
+        : stock
+          ? diff > 0
+            ? '计入后少补 ' + diff + ' 件'
+            : '两种选择补货量相同'
+          : target.spec.title
+  return (
+    <Hit
+      className={cx('flow-action', delivered ? 'delivered' : 'attention')}
+      aria-label={title + ' · ' + detail}
+      onClick={(event) => {
+        if (delivered?.output && !review) openFile(delivered.output)
+        else if (isApproval) openRun(approval.run.id)
+        else inspect(target.id, 'summary', event.currentTarget)
+      }}
+    >
+      <span className="r gap6">
+        <Icon name={delivered ? 'file' : isApproval ? 'shield' : states[target.status][2]} size={14} />
+        {title}
+        <Icon name="right" size={13} />
+      </span>
+      <b className="clip">{detail}</b>
+    </Hit>
+  )
+}
+
 export function Graph() {
-  const { board, library, focus, inspectorOpen, inspect, assignment, label, setModal, go, setFilter } =
-    useDesk()
+  const {
+    board,
+    library,
+    focus,
+    inspectorOpen,
+    inspect,
+    assignment,
+    label,
+    setModal,
+    go,
+    setFilter,
+    review,
+    exercises,
+  } = useDesk()
   const [lens, setLens] = useState<Lens>('flow')
   const [listing, setListing] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -255,11 +351,19 @@ export function Graph() {
     return (
       <div className="graphArea mapping center">
         <Orbit />
-        <Empty icon="hub" title="指派第一项任务" hint="选择角色、工具、技能与交付要求，接收后开始执行。">
-          <Button className="primary" icon="userplus" onClick={() => assignment()}>
-            指派 Agent
-          </Button>
-        </Empty>
+        {review && exercises ? (
+          <Empty icon="spark" title="继续演练">
+            <Button icon="play" className="primary" onClick={() => setModal({ kind: 'examples' })}>
+              打开演练
+            </Button>
+          </Empty>
+        ) : (
+          <Empty icon="hub" title="指派第一项任务" hint="选择角色、工具、技能与交付要求，接收后开始执行。">
+            <Button className="primary" icon="userplus" onClick={() => assignment()}>
+              指派 Agent
+            </Button>
+          </Empty>
+        )}
       </div>
     )
   return (
@@ -358,6 +462,7 @@ export function Graph() {
                   </span>
                 </Hit>
               )}
+              {lens === 'flow' && <NextAction />}
               {lens === 'deps' && (
                 <div className="midnote">
                   <Pill icon="branch" tone="purple">
@@ -389,7 +494,13 @@ export function Graph() {
                         : t.spec.deps.length
                           ? '已就绪'
                           : '无前置'
-                      : t.summary
+                      : review?.staleTasks?.includes(t.id)
+                        ? '依据已变化'
+                        : review?.retained?.includes(t.id)
+                          ? '沿用 v' + board.files.find((f) => f.id === t.output)?.version
+                          : review?.recomputed?.includes(t.id)
+                            ? '更新至 v' + board.files.find((f) => f.id === t.output)?.version
+                            : t.summary
                 return (
                   <Hit
                     key={t.id}

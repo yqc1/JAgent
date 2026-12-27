@@ -17,8 +17,17 @@ public final class BoardService implements AutoCloseable {
         RunHandle start(String name, Worker worker, String task, Assignment budget);
     }
 
-    public record Info(String id, String title, String template, long version, long updated, int tasks, long pending) {}
-    public record View(Board board, Map<String, String> variables, Map<String, ?> projections) {
+    public record Info(String id, String title, String template, long version, long updated, int tasks, long pending,
+                       String preset, Board.Binding binding) {
+        public Info(String id, String title, String template, long version, long updated, int tasks, long pending) {
+            this(id, title, template, version, updated, tasks, pending, "", null);
+        }
+    }
+    private record RecordKey(String template, String preset, Board.Binding binding) {}
+    public record View(Board board, Map<String, String> variables, Map<String, ?> projections, List<String> reworkable) {
+        public View(Board board, Map<String, String> variables, Map<String, ?> projections) {
+            this(board, variables, projections, List.of());
+        }
         public View(Board board, Map<String, String> variables) { this(board, variables, Map.of()); }
     }
     public record Command(String commandId, long expectedVersion, String type, JsonNode input) {
@@ -33,6 +42,7 @@ public final class BoardService implements AutoCloseable {
     private final BoardStore store;
     private final Dispatcher dispatcher;
     private final Map<String, BoardRoom> rooms = new ConcurrentHashMap<>();
+    private final Map<RecordKey, BoardRoom> records = new HashMap<>();
     private boolean closed;
 
     public BoardService(BoardLibrary library, BoardStore store, Dispatcher dispatcher) throws IOException {
@@ -42,6 +52,9 @@ public final class BoardService implements AutoCloseable {
         for (var entry : store.load()) {
             var room = new BoardRoom(library, store, dispatcher, entry);
             rooms.put(entry.board().id, room);
+            var b = entry.board();
+            if (b.binding != null && records.putIfAbsent(new RecordKey(b.template, b.preset, b.binding), room) != null)
+                throw new IOException("Duplicate board binding for the same record and preset");
         }
     }
 
@@ -70,13 +83,15 @@ public final class BoardService implements AutoCloseable {
             candidate.title = defaultTeamTitle(goal);
             candidate.template = "blank";
             candidate.preset = Objects.requireNonNullElse(preset, "");
-            requirePreset(candidate.template, candidate.preset);
+            candidate.binding = requirePreset(candidate.template, candidate.preset);
             candidate.version = 1;
             library.initialize(candidate);
         } else {
             candidate = get(id).board().copy();
         }
         if (record != null) Assignment.text(record, 256);
+        if (candidate.binding != null && !candidate.binding.recordId().equals(record))
+            throw new IllegalArgumentException("业务记录与预设不匹配");
         var builder = new TeamPlan.Builder(catalog(), candidate, goal, record);
         if (outline == null) library.plan(builder);
         else builder.outline(outline);
@@ -92,27 +107,31 @@ public final class BoardService implements AutoCloseable {
         return create(id, title, template, "");
     }
 
-    private void requirePreset(String template, String preset) {
-        if (preset == null || (!preset.isEmpty() && presets().getOrDefault(template, List.of()).stream()
-                .noneMatch(option -> option.id().equals(preset)))) {
-            throw new IllegalArgumentException("当前工作区不支持该业务记录");
-        }
+    public Board.Binding requirePreset(String template, String preset) {
+        if ("".equals(preset)) return null;
+        var match = presets().getOrDefault(template, List.of()).stream()
+                .filter(option -> option.id().equals(preset)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("当前工作区不支持该业务记录"));
+        return match.binding();
     }
 
     public synchronized View create(String id, String title, String template, String preset) {
         if (closed) throw new IllegalStateException("协作服务已关闭");
         Names.check(template);
-        requirePreset(template, preset);
+        var binding = requirePreset(template, preset);
         var existing = rooms.get(Names.check(id));
         if (existing != null) {
             var view = existing.view();
             if (!Objects.equals(view.board.title, title) || !Objects.equals(view.board.template, template)
-                    || !Objects.equals(view.board.preset, preset)) {
+                    || !Objects.equals(view.board.preset, preset) || !Objects.equals(view.board.binding, binding)) {
                 throw new IllegalStateException("工作区标识已存在");
             }
             return view;
         }
+        var key = new RecordKey(template, preset, binding);
+        if (binding != null && records.containsKey(key)) return records.get(key).view();
         var board = new Board();
+        board.binding = binding;
         board.id = id;
         board.title = Assignment.text(title, 80);
         board.template = template;
@@ -120,6 +139,7 @@ public final class BoardService implements AutoCloseable {
         library.initialize(board);
         var room = new BoardRoom(library, store, dispatcher, new BoardStore.Entry(board, Map.of()));
         rooms.put(id, room);
+        if (binding != null) records.put(key, room);
         return room.view();
     }
 

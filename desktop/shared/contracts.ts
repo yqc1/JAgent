@@ -24,6 +24,7 @@ export type Invoke = <K extends keyof Methods>(
 ) => Promise<Methods[K][1]>
 export type Appearance = 'dark' | 'light'
 export interface Bridge {
+  identity(action: import('./identity').IdentityAction): Promise<import('./identity').IdentityState>
   pickLocal(kind: import('./local').LocalKind | 'example'): Promise<import('./local').Picks | null>
   openLocal(request: import('./local').LocalRequest | null): Promise<Runtime>
   showLocal(): Promise<void>

@@ -40,7 +40,7 @@ async function confirmRework(feedback: string) {
 
 - The graph is only as complete as the declared dependencies. Files from undeclared sources, changes in external APIs and implicit communication must be handled by your adapter. The impact list is a reachability set. Independent work can finish in either order.
 - The atomic operation is the board state transition. External effects do not roll back. An opt-in worker that bypasses its tools can still perform arbitrary Java I/O. Never mark it repeatable without verifying this yourself.
-- A board has one writer. Crash recovery pauses in-flight work. The receipt cache keeps the most recent 1,024 commands. Business commits still need host-level authorization, transactional revision checks and idempotency keys.
+- A board has one writer. Crash recovery pauses in-flight workers. An unexpired pre-dispatch decision backed by a directory store can resume without a worker or a model call. The receipt cache keeps the most recent 1,024 commands. Business commits still need host-level authorization, transactional revision checks and idempotency keys.
 - Approval here concerns an artifact. A later business write has its own separate review. In the Vue example, acceptance fills a draft only when the current row and its expected value still match.
 
 ## 局部重做
@@ -48,3 +48,13 @@ async function confirmRework(feedback: string) {
 在成都差旅示例中，两名成员并行核对出差申请和培训通知，财务汇总员读取两份结构化交付并向负责人询问归属。若选择退回费用复核，只重做费用和汇总两项。行程核对的运行编号与文件编号都不会改变。点击「查看交接记录」可以定位来源。
 
 局部重做默认关闭。业务宿主在 `BoardLibrary.allowsRework` 中确认可重复性。服务端按声明的依赖关系预览影响范围，在工作区锁内校验版本、工具风险、当前交付和技能版本，一次性保存后才开始调度。旧审批不得用于新交付。样例凭证固定，已确认的项目在证据版本不变时可以复用。接入真实单据要单独检查原始数据、授权与幂等。
+
+## Versioned inputs and recovery
+
+[StockReview](../jagent-server/src/main/java/dev/jagent/server/samples/StockReview.java) and [EvidenceReview](../jagent-server/src/main/java/dev/jagent/server/samples/EvidenceReview.java) are built with [ReviewFlow](../jagent-team/src/main/java/dev/jagent/team/review/ReviewFlow.java). Each supplies one to five read-only checks, a revision lookup and a typed proposal. The host provides short, read-only revision and closure checks. Reads of source content happen in workers.
+
+- `view.reworkable` lists candidates for preview. A branch may still fail validation if a descendant, skill, delivery or input has changed.
+- When several sources have changed, the host widens the preview to cover all affected inputs. A pending checkpoint with no execution yet has `file: null` and `version: 0`.
+- The previous delivery and the host's original field value are different baselines. Use `previous` to explain the recommendation change, and `before` to guard draft patches. Recheck authorization, source revisions and the host record in the same transaction as any actual business write.
+- A model-backed role can opt in with `allowRework: true`. A declared delegate, a write-capable assignment or a host denial blocks a rerun. Repeating a model call may cost money and can produce a different result.
+- [OwnerGate](../jagent-team/src/main/java/dev/jagent/team/board/OwnerGate.java) can persist a decision request before dispatch. The Java host rechecks the revision at reply and dispatch. The default owner wait limit is 72 hours. In-process owner waits pause the execution budget, while peer waits keep using it. See [the recovery test](../sdk/vue/tests/restart.mjs).

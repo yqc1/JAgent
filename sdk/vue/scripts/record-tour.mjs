@@ -27,11 +27,23 @@ const trace = JSON.parse(
 // Strip opaque IDs, timestamps, logs, historical prompts and unrelated payloads.
 function snapshot(view) {
   const b = view.board
-  if (b.id !== 'trip' || b.preset !== 'evidence-review' || b.tasks.length !== 3)
+  if (
+    !(
+      (b.id === 'trip' && b.preset === 'evidence-review') ||
+      (b.id === 'stock' && b.preset === 'stock-review')
+    ) ||
+    b.tasks.length !== 3
+  )
     throw Error('Unexpected tour data')
   const files = b.files.map((f) => ({ ...f, text: '', at: 0, id: f.by.id + '-v' + f.version }))
   const resolveFile = (id) => (id ? files[b.files.findIndex((f) => f.id === id)].id : null)
-  const tasks = b.tasks.map((t) => ({ ...t, run: null, output: resolveFile(t.output) }))
+  const tasks = b.tasks.map((t) => ({
+    ...t,
+    run: null,
+    output: resolveFile(t.output),
+    decision: null,
+    pendingQuestion: t.pendingQuestion ? { ...t.pendingQuestion, expiresAt: 0, choices: [] } : null,
+  }))
   const messages = b.messages
     .filter((m) => ['message', 'question', 'reply', 'return', 'pass'].includes(m.kind))
     .map((m) => ({ ...m, at: 0, file: resolveFile(m.file) }))
@@ -77,10 +89,39 @@ for (const choice of [0, 1]) {
   }
   result.branches.push(branch)
 }
+const stock = trace.stock
+if (
+  stock.proof.executions !== 5 ||
+  stock.proof.after !== '94' ||
+  !stock.stale.projections.review.staleTasks.includes('T-02')
+)
+  throw Error('Stock trace incomplete')
+const stableStock = (d) => ({ ...d, file: d.task + '-v' + d.version })
+result.stock = {
+  report: snapshot(stock.report),
+  stale: snapshot(stock.stale),
+  impact: {
+    ...stock.impact,
+    rerun: stock.impact.rerun.map(stableStock),
+    retained: stock.impact.retained.map(stableStock),
+  },
+  rerun: snapshot(stock.rerun),
+  approved: snapshot(stock.approved),
+}
 writeFileSync(join(root, 'tour/recording.gen.json'), JSON.stringify(result))
 mkdirSync(join(root, 'tour/public'), { recursive: true })
 copyFileSync(join(root, 'node_modules/vue/LICENSE'), join(root, 'tour/public/vue-license.txt'))
 copyFileSync(join(root, 'LICENSE'), join(root, 'tour/public/license.txt'))
-console.log('Verified 8 Java traces · 2 decisions × (direct acceptance + 3 rerun paths)')
+console.log('Verified 9 Java traces · 8 travel reviews and a supplier delay affecting 2 of 3 tasks')
 
-copyFileSync(join(repo, 'docs/images/team-replay.png'), join(root, 'tour/public/preview.png'))
+for (const name of [
+  'desktop-workbench',
+  'desktop-permissions',
+  'desktop-changes',
+  'desktop-impact',
+  'desktop-evidence',
+  'desktop-delay',
+]) {
+  copyFileSync(join(repo, 'docs/images/' + name + '.png'), join(root, 'tour/public/' + name + '.png'))
+}
+copyFileSync(join(repo, 'desktop/assets/brand-64.png'), join(root, 'tour/public/brand.png'))

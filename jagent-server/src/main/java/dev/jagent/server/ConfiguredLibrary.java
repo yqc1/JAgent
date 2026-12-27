@@ -1,6 +1,7 @@
 package dev.jagent.server;
 
 import dev.jagent.core.*;
+import dev.jagent.team.board.Board;
 import dev.jagent.team.board.BoardLibrary;
 import dev.jagent.tools.Skills;
 import java.util.*;
@@ -9,6 +10,7 @@ import java.util.*;
 final class ConfiguredLibrary implements BoardLibrary {
     private final Map<String, Agent> agents = new LinkedHashMap<>();
     private final Library library;
+    private final Set<String> repeatable = new HashSet<>();
     private final Map<String, Model> models;
 
     ConfiguredLibrary(Map<String, Worker> workers, AppConfig config, Map<String, Model> models) {
@@ -21,6 +23,8 @@ final class ConfiguredLibrary implements BoardLibrary {
             if (!(entry.getValue() instanceof Agent agent)) continue;
             String id = entry.getKey();
             var role = config == null || config.agents() == null ? null : config.agents().get(id);
+            if (role != null && Boolean.TRUE.equals(role.allowRework())
+                    && (role.delegates() == null || role.delegates().isEmpty())) repeatable.add(id);
             var granted = new ArrayList<String>();
             var defaults = new ArrayList<String>();
             var skillIds = new ArrayList<String>();
@@ -63,6 +67,10 @@ final class ConfiguredLibrary implements BoardLibrary {
     }
 
     public Library catalog() { return library; }
+
+    @Override public boolean allowsRework(Board b, Board.Task task) {
+        return repeatable.contains(task.spec.agent());
+    }
 
     List<String> planners() {
         return library.roles().stream().flatMap(role -> role.models().stream()).filter(models::containsKey).distinct().toList();

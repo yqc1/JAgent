@@ -1,14 +1,31 @@
-# JAgent
+# JAgent Desktop
 
-JAgent is an independent Java 21 runtime for tool-using agents and teams. Compose workers into a dependency graph or give a supervisor explicit delegation tools. The same backend powers embedded Java applications, the command line, a loopback HTTP/SSE service and an Electron desktop workbench. A Java-only Swing client remains available.
+[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Desktop-0.6.0-windows-x64.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
 
-## Business workflows in 0.2
+Extract the whole ZIP, then open `JAgent/JAgent.exe`. Java and Electron are included. The preview is unsigned. No sign-in or provider is required to try the offline workspace. The interface is in Chinese.
+
+| Label | Action |
+| --- | --- |
+| 协作演练 → 供应商延期 | Start an offline exercise with a 70-unit restock proposal. |
+| 模拟供应商延期 → 预览局部重做 | Change the delivery date and inspect the tasks that need another run. |
+| 只重做 2 项 | Refresh the shipment check and the order. Keep the original inventory count. |
+| 验收本次交付 | Accept the 94-unit proposal locally. This places no order. |
+| 切换演练 → 差旅归属 | Compare two documents. Exit before answering and restart to resume the same decision. |
+| 再次演练 | Start a new round after approval. Keep the previous files and messages. |
+| 一句话组队 | Describe a goal, preview roles and limits, and decide when to dispatch. |
+| 偏好设置 | Change appearance, connect a GitHub identity or switch back to the offline workspace. |
+
+## Architecture
+
+JAgent includes an independent Java 21 runtime for tool-using agents and teams. Compose workers into a dependency graph or give a supervisor explicit delegation tools. The same backend powers embedded Java applications, the command line, a loopback HTTP/SSE service and an Electron desktop workbench. A Java-only Swing client remains available.
+
+## Business workflows
 
 Annotate a Java method with `@AgentAction` and its inputs with `@Field`. The same declaration can expose a tool and a form in the desktop and Vue clients. The [purchase example](../jagent-server/src/main/java/dev/jagent/server/PurchaseRequests.java) demonstrates decimal arithmetic, approval previews and idempotent writes.
 
 Pass a record reference to the [Vue workbench](../sdk/vue/README.md) to keep questions scoped to the selected item. A user can preview a small team, edit each task's instructions, tools, skills and limits, then create the tasks or start execution. Local planning uses host rules. Remote planning requires a configured model and an explicit selection. The server checks capabilities, dependencies and versions before accepting the batch. See the [walkthrough](business-workflows.md) and [verification report](verification.md).
 
-## First run
+## Run from source
 
 Install a JDK 21 distribution. From the source tree run the following commands.
 

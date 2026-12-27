@@ -207,7 +207,8 @@ function formatArgs(text: string) {
       <details v-if="!compact" class="jg-details">
         <summary>调用明细</summary>
         <div class="jg-note">{{ runId }}</div>
-        <div>
+        <div v-if="view.run.usage.measured === false">外部服务未提供用量统计</div>
+        <div v-else>
           模型 {{ view.run.usage.modelCalls }} 次 · 工具 {{ view.run.usage.toolCalls }} 次 · 输入
           {{ view.run.usage.inputTokens }} / 输出 {{ view.run.usage.outputTokens }} tokens
         </div>

@@ -82,6 +82,7 @@ final class BoardCommands {
             t.id = TeamPlan.number(board.tasks.size() + 1);
             board.tasks.add(t);
         }
+        t.decision = null;
         t.spec = spec;
         t.resolved = rules.resolve(board, spec);
         t.skillVersions = rules.versions(spec);
@@ -108,6 +109,7 @@ final class BoardCommands {
                 if (!task.spec.deps().contains(source) || !visited.add(task.id)) continue;
                 pending.add(task.id);
                 if (task.is("blocked", "queued", "stopped")) continue;
+                task.decision = null;
                 task.output = task.run = null;
                 task.status = "paused";
                 task.summary = "上游指派已变化，确认后重新运行";
@@ -157,6 +159,7 @@ final class BoardCommands {
                 }
                 t.run = null;
                 t.output = null;
+                if (type.equals("stop")) t.decision = null;
                 t.status = type.equals("pause") ? "paused" : "stopped";
                 yield t.is("paused") ? "已暂停，恢复时从本次任务开头执行" : "已停止";
             }
@@ -166,7 +169,7 @@ final class BoardCommands {
         b.event("me", t.id + " " + text, type);
     }
 
-    private static void review(Board board, JsonNode in) {
+    private void review(Board board, JsonNode in) {
         var task = board.task(required(in, "task"));
         editable(task);
         if (!task.is("review") || !Objects.equals(task.output, required(in, "file"))) {
@@ -174,6 +177,7 @@ final class BoardCommands {
         }
         var verdict = required(in, "verdict");
         if ("pass".equals(verdict)) {
+            library.validateApproval(board, task);
             task.status = "done";
             task.summary = "复核通过 · " + board.file(task.output).title();
             board.deliver("me", task.id, "pass", "已通过复核", null, task.output);

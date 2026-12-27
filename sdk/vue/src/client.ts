@@ -47,7 +47,7 @@ function failure(status: number) {
     status,
   )
 }
-function prefix(input: string) {
+export function prefix(input: string) {
   const base = input.trim().replace(/\/+$/, '')
   if (!base || !/^(?:\/(?!\/)|https?:\/\/)/i.test(base) || /[?#\\\s]/.test(base))
     throw new JAgentError('请使用以 / 开头的网关路径或完整的 HTTP 地址')

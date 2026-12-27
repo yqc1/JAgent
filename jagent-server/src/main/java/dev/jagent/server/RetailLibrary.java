@@ -2,6 +2,8 @@ package dev.jagent.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.jagent.core.*;
+import dev.jagent.server.samples.StockReview;
+import dev.jagent.server.samples.EvidenceReview;
 import dev.jagent.team.board.*;
 import java.util.*;
 
@@ -128,7 +130,36 @@ final class RetailLibrary implements BoardLibrary {
         else BoardLibrary.super.initialize(b);
     }
 
+    @Override public boolean allowsRework(Board b, Board.Task task) {
+        // Slash commands can open an owner question or send a message outside the affected branch.
+        return !task.managed && !task.spec.goal().stripLeading().startsWith("/");
+    }
+
     @Override public void command(Board b, String type, JsonNode input) {
+        if ("host.practice".equals(type)) {
+            if (!Set.of(StockReview.PRESET, EvidenceReview.PRESET).contains(b.preset)
+                    || !input.isEmpty() || b.tasks.size() != 3
+                    || b.tasks.stream().anyMatch(t -> !t.is("done") || !"workflow".equals(t.spec.model())))
+                throw new IllegalStateException("仅可再次练习已完成的离线演练");
+            // Retain every message and file. Rotate all three addresses to isolate the new round.
+            b.data.remove("arrival");
+            for (var t : b.tasks) {
+                t.decision = null;
+                t.run = t.output = null;
+                t.feedback = "";
+                t.attempts = 0;
+                t.status = "blocked";
+                t.summary = "新一轮演练";
+                b.history.add(new Board.Revision(t.id, ++t.revision, t.spec, t.resolved, t.skillVersions,
+                        System.currentTimeMillis()));
+            }
+            b.event("me", "再次演练，保留之前的交付记录", "practice");
+            return;
+        }
+        if ("host.delay".equals(type)) {
+            StockReview.delay(b, input);
+            return;
+        }
         if (b.template.equals("retail")) new Replenishment(library, RetailStock.forBoard(b)).change(b, type, input);
         else BoardLibrary.super.command(b, type, input);
     }

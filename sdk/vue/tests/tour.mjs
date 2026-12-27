@@ -15,6 +15,8 @@ if (!base) {
     '.js': 'text/javascript',
     '.css': 'text/css',
     '.webp': 'image/webp',
+    '.png': 'image/png',
+    '.webm': 'video/webm',
     '.txt': 'text/plain',
   }
   server = createServer((req, res) => {
@@ -107,6 +109,57 @@ try {
   }
   try {
     await page.goto(base + '?lang=en')
+    const desktop = page.locator('[data-download=desktop]')
+    await desktop.waitFor()
+    assert.match(
+      await desktop.getAttribute('href'),
+      /yqc1\/JAgent\/releases\/download\/v0\.6\.0\/JAgent-Desktop-0\.6\.0-windows-x64\.zip$/,
+    )
+    const loaded = async () =>
+      page.waitForFunction(() => {
+        const img = document.querySelector('.d-product img')
+        return img?.complete && img.naturalWidth > 1000
+      })
+    await loaded()
+    await image('desk-home')
+    await fit()
+    const bundled = process.env.JAGENT_TEST_BUNDLED_FILM === '1'
+    if (bundled) {
+      await click('Watch demo')
+      await page.waitForFunction(() => {
+        const v = document.querySelector('video')
+        return v?.readyState >= 2 && v.videoWidth > 1000 && v.duration > 30 && v.duration < 32
+      })
+      await click('Close')
+    }
+    await click('Permissions')
+    await loaded()
+    await click('Enlarge desktop screenshot')
+    await page.locator('dialog[open] img').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('dialog[open]').waitFor({ state: 'hidden' })
+    await click('Decisions')
+    await loaded()
+    await click('Rework')
+    await loaded()
+    assert.match(await page.locator('.d-under p').innerText(), /70 to 94/)
+    await click('中文')
+    await click('协作全景')
+    await loaded()
+    await image('desk-home-zh')
+    await page.locator('.d-steps button').nth(1).click()
+    await page.locator('.d-proof img[src*="impact"]').waitFor()
+    await image('desk-walkthrough')
+    await page.evaluate(() => scrollTo(0, 0))
+    for (const width of [1280, 1100, 961, 912, 768, 420, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 })
+      await fit()
+      if (width === 390) await image('desk-phone-zh')
+    }
+    await click('English')
+    await fit()
+    await page.setViewportSize({ width: 1440, height: 940 })
+    await page.getByRole('link', { name: 'Travel replay' }).click()
     await by('Resolve').waitFor()
     assert(await by('Resolve').isDisabled())
     await fit()
@@ -126,9 +179,33 @@ try {
     await click('Use in draft')
     await page.getByText('Review accepted', { exact: true }).waitFor()
     await image('approved')
+    await click('Undo draft')
+    await by('Use in draft').waitFor()
+    await click('Supplier delay')
+    await page.getByText('A source has changed').waitFor()
+    assert.equal(await by('Use in draft').count(), 0)
+    await image('stock-stale')
+    await click('Rework')
+    await click('Rerun 2 tasks')
+    await page.getByText('The result changed').waitFor()
+    assert.match(await page.locator('[data-field="quantity"]').innerText(), /70 units[\s\S]*94 units/)
+    await image('stock')
+    await click('Use in draft')
+    await page.locator('.case').getByText('94 units', { exact: true }).waitFor()
+    await click('Undo draft')
+    await page.locator('.case').getByText('70 units', { exact: true }).waitFor()
     await click('Restart')
-    await by('Resolve').waitFor()
+    await page.getByText('A source has changed').waitFor()
     await click('中文')
+    await page.getByText('凭证有更新，请重新核对').waitFor()
+    await click('退回一项')
+    await click('只重做 2 项')
+    await page.getByText('复核结论有变化').waitFor()
+    await image('stock-zh')
+    await page.setViewportSize({ width: 320, height: 720 })
+    await fit()
+    await page.setViewportSize({ width: 1440, height: 940 })
+    await click('差旅归属')
     await by('答复并继续').waitFor()
     await image('chinese')
     await page.getByRole('button', { name: /云帆培训/ }).click()
@@ -151,7 +228,7 @@ try {
     }
     assert.deepEqual(unexpected, [])
     console.log(
-      'PASS · English and Chinese · both evidence choices · single branch rerun · 320–1440px · local-only replay',
+      'PASS · desktop landing, download, screenshots, English and Chinese · both evidence choices · supplier delay · guarded draft undo · 320–1440px · local-only replay',
     )
   } catch (e) {
     console.error(

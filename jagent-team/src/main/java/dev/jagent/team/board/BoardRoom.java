@@ -37,6 +37,9 @@ final class BoardRoom {
             if (changed && board.version == 0) {
                 t.resolved = rules.resolve(board, t.spec);
                 t.skillVersions = rules.versions(t.spec);
+            } else if (t.is("waiting") && t.pendingQuestion != null && t.pendingQuestion.durable()) {
+                // No live worker or thread stack is needed for a pre-dispatch owner decision.
+                continue;
             } else if (t.is("active", "waiting", "blocked") && t.accepted) {
                 t.status = "paused";
                 t.run = null;
@@ -51,24 +54,52 @@ final class BoardRoom {
         }
     }
 
+    /** Expiration is checked by readers, commands and event subscriptions, even after a restart. */
+    private void expireDecisions() {
+        if (closed) return;
+        long now = System.currentTimeMillis();
+        Board next = null;
+        for (var t : board.tasks) {
+            var q = t.pendingQuestion;
+            if (q == null || !q.durable() || !q.expired(now)) continue;
+            if (next == null) next = board.copy();
+            fail(next, next.task(t.id), "等待负责人答复已超时，请重新发起确认");
+        }
+        if (next != null) save(next, receipts);
+    }
+
     synchronized Info info() {
+        expireDecisions();
         return new Info(board.id, board.title, board.template, board.version, board.updated, board.tasks.size(),
-                board.tasks.stream().filter(t -> t.is("waiting", "review", "failed", "queued")).count());
+                board.tasks.stream().filter(t -> t.is("waiting", "review", "failed", "queued")).count(),
+                board.preset, board.binding);
     }
 
     synchronized View view() {
+        expireDecisions();
         var snapshot = board.copy();
-        return new View(snapshot, library.variables(snapshot), Map.copyOf(library.projections(snapshot)));
+        return new View(snapshot, library.variables(snapshot), Map.copyOf(library.projections(snapshot)),
+                ReworkPlan.candidates(snapshot, library));
     }
 
     synchronized long awaitVersion(long after, long timeoutMillis) throws InterruptedException {
-        if (!closed && board.version == after && timeoutMillis > 0) wait(timeoutMillis);
+        expireDecisions();
+        if (!closed && board.version == after && timeoutMillis > 0) {
+            long now = System.currentTimeMillis();
+            for (var task : board.tasks) {
+                var q = task.pendingQuestion;
+                if (q != null && q.durable()) timeoutMillis = Math.min(timeoutMillis, Math.max(1, q.expiresAt() - now));
+            }
+            wait(timeoutMillis);
+            expireDecisions();
+        }
         if (closed) throw new InterruptedException();
         return board.version;
     }
 
     synchronized View execute(Command command) {
         if (closed) throw new IllegalStateException("工作区已关闭");
+        expireDecisions();
         var hash = fingerprint(command);
         var previous = receipts.get(command.commandId());
         if (previous != null) {
@@ -88,12 +119,31 @@ final class BoardRoom {
     }
 
     private void commitPost(Board next, Board.Post post, Map<String,String> updated) {
-        var answer = post != null && "reply".equals(post.kind()) ? questions.get(post.quote()) : null;
-        if (answer != null) {
-            var t = next.task(post.to());
-            if (answer.isDone() || !t.is("waiting")) throw new IllegalStateException("提问已失效");
-            t.status = "active";
-            t.summary = "已收到回复，继续执行";
+        CompletableFuture<String> answer = null;
+        if (post != null && "reply".equals(post.kind())) {
+            var source = next.message(post.quote());
+            if (source.kind().equals("question") && source.from().revision() > 0) {
+                var t = next.task(post.to());
+                var q = t.pendingQuestion;
+                if (!t.is("waiting") || q == null || !post.quote().equals(q.id()) || q.expired(System.currentTimeMillis()))
+                    throw new IllegalStateException("本次提问已失效，请查看最新待办");
+                if (q.durable()) {
+                    var gate = library.ownerGate(next, t);
+                    var decision = new Board.OwnerDecision(q.id(), q.revision(), q.choices(), post.text());
+                    if (!q.choices().contains(post.text())) throw new IllegalArgumentException("请选择有效的答复");
+                    if (gate == null || !gate.accepts(next, decision))
+                        throw new IllegalStateException("决策依据已更新，请先重新核对");
+                    t.decision = decision;
+                    t.status = "blocked";
+                } else {
+                    answer = questions.get(q.id());
+                    var current = running.get(t.id);
+                    if (answer == null || answer.isDone() || current == null || current.handle().done()
+                            || !current.handle().id().equals(t.run)) throw new IllegalStateException("提问已失效");
+                    t.status = "active";
+                }
+                t.summary = "已收到回复，继续执行";
+            }
         }
         save(next, updated);
         if (answer != null) answer.complete(post.text());
@@ -109,6 +159,7 @@ final class BoardRoom {
     }
 
     private synchronized void save(Board next, Map<String, String> updated) {
+        for (var task : next.tasks) if (!task.is("waiting")) task.pendingQuestion = null;
         library.afterChange(next);
         for (var t : next.tasks) {
             t.waitingFor = t.spec.deps().stream().filter(d -> !next.task(d).is("done")).toList();
@@ -132,7 +183,8 @@ final class BoardRoom {
         questions.forEach((key, future) -> {
             if (future.isDone()) return;
             var question = board.message(key);
-            if (!board.task(question.from().id()).is("waiting")) {
+            var source = board.task(question.from().id());
+            if (!source.is("waiting") || source.pendingQuestion == null || !source.pendingQuestion.id().equals(key)) {
                 future.cancel(false);
             } else if (!question.to().equals("me")) {
                 var target = board.task(question.to());
@@ -159,6 +211,23 @@ final class BoardRoom {
     private void start(String id) {
         var next = board.copy();
         var t = next.task(id);
+        OwnerGate gate;
+        try {
+            gate = library.ownerGate(next, t);
+            if (gate != null && !gate.accepts(next, t.decision)) {
+                rules.work(next, t); // Check retained dependencies and capabilities before asking.
+                gate.park(next, t);
+            }
+            if (gate == null) t.decision = null;
+        } catch (RuntimeException invalid) {
+            fail(next, t, Objects.toString(invalid.getMessage(), "复核依据不可用"));
+            save(next, receipts);
+            return;
+        }
+        if (t.is("waiting")) {
+            save(next, receipts);
+            return;
+        }
         var mailbox = new BoundMailbox(id);
         t.attempts++;
         t.run = null;
@@ -204,7 +273,14 @@ final class BoardRoom {
             var artifact = next.publish(t, name, result.text());
             boolean review = !"none".equals(t.spec.reviewer());
             t.status = review ? "review" : "done";
-            t.summary = review ? "交付待复核" : firstLine(result.text());
+            t.summary = "交付待复核";
+            if (!review) {
+                try {
+                    t.summary = firstLine(library.deliverySummary(next, t, result.text()));
+                } catch (RuntimeException unavailable) {
+                    t.summary = "已交付";
+                }
+            }
             t.feedback = "";
             next.deliver(id, review ? t.spec.reviewer() : "atlas", review ? "review" : "delivery",
                     t.summary, null, artifact.id());
@@ -265,7 +341,7 @@ final class BoardRoom {
         public List<Board.Post> receive() {
             synchronized (BoardRoom.this) {
                 check();
-                return board.inbox(id);
+                return board.liveInbox(id);
             }
         }
 
@@ -290,6 +366,9 @@ final class BoardRoom {
         private String ask(String recipient, String question) throws Exception {
             var answer = new CompletableFuture<String>();
             String key;
+            var wait = "me".equals(recipient) ? library.ownerWaitTimeout() : null;
+            if ("me".equals(recipient)) OwnerGate.expiry(wait, 0);
+            RunHandle handle;
             synchronized (BoardRoom.this) {
                 check();
                 var next = board.copy();
@@ -313,12 +392,15 @@ final class BoardRoom {
                 task.summary = firstLine(question);
                 next.deliver(id, recipient, "question", question, null, null);
                 next.event(task.spec.agent(), id + " 等待回复", "question");
+                handle = running.get(id).handle();
                 key = next.messages.getLast().id();
+                long until = wait == null ? 0L : OwnerGate.expiry(wait, System.currentTimeMillis());
+                task.pendingQuestion = new Board.PendingQuestion(key, until, null, List.of());
                 save(next, receipts);
                 questions.put(key, answer);
             }
             try {
-                return answer.get();
+                return wait == null ? answer.get() : handle.awaitOwner(answer, wait);
             } finally {
                 synchronized (BoardRoom.this) { questions.remove(key); }
             }

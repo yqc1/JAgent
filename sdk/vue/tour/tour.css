@@ -491,3 +491,100 @@
     gap: 9px;
   }
 }
+
+.tour-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 20px;
+  padding: 4px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--dim) 8%, var(--paper));
+  max-width: 100%;
+}
+.tour-switch button {
+  border: 0;
+  appearance: none;
+  border-radius: 10px;
+  font: inherit;
+  color: var(--dim);
+  padding: 8px 13px;
+  background: transparent;
+  font-weight: 550;
+  font-size: 14px;
+}
+.tour-switch button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--paper);
+  box-shadow: 0 1px 4px #29407720;
+  font-weight: 660;
+}
+.tour-code-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin-top: 19px;
+  color: var(--blue);
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .tour-switch button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .tour-code-links {
+    gap: 8px 15px;
+    font-size: 12px;
+  }
+  .tour .price strong {
+    font-size: 19px;
+  }
+  .tour-switch {
+    margin-top: 12px;
+  }
+}
+
+/* Reserve space for evidence and draft states so the case selector stays in place. */
+@media (min-width: 791px) {
+  .tour-main {
+    grid-template-rows: minmax(680px, auto);
+    padding-block: clamp(20px, 4.2vh, 48px);
+  }
+  .tour-main article {
+    align-self: start;
+    padding-top: 60px;
+  }
+  .tour-demo {
+    margin-top: 0;
+    min-height: 554px;
+  }
+}
+@media (min-width: 791px) and (max-height: 820px) {
+  .tour-nav {
+    height: 62px;
+  }
+  .tour-main {
+    padding-block: 20px;
+  }
+  .tour-demo {
+    padding-block: 15px;
+  }
+  .tour-demo header {
+    margin-bottom: 11px;
+  }
+  .tour-demo .jg-kit.jg-team-review {
+    gap: 11px;
+  }
+}
+@media (max-width: 790px) {
+  .tour .tour-switch {
+    order: 0;
+    margin: -12px 0 0;
+    width: fit-content;
+  }
+  .tour-code-links {
+    order: 5;
+    margin: 0;
+  }
+}
