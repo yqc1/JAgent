@@ -1,3 +1,4 @@
+import { providerProblem } from '../shared/provider-errors'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -48,7 +49,13 @@ function definition(item: ModelEntry, env?: string, local?: string) {
 }
 
 async function readIds(response: Response) {
-  if (!response.ok) throw Error('读取模型失败 · HTTP ' + response.status + '，请检查服务地址和凭据')
+  if (!response.ok) {
+    const hint =
+      response.status === 404
+        ? '请确认服务地址。服务商未提供模型列表时可直接填写模型 ID。'
+        : providerProblem(response.status).hint
+    throw Error('读取模型失败 · HTTP ' + response.status + '，' + hint)
+  }
   const reader = response.body?.getReader()
   if (!reader) throw Error('模型列表为空')
   const decoder = new TextDecoder()

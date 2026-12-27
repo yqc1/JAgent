@@ -1,3 +1,4 @@
+import { runProblem } from '../shared/provider-errors'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { collaborationSample } from './plan-roles'
 import type { Approval, RunEvent, RunInfo, RunView, Session } from '../shared/contracts'
@@ -322,6 +323,7 @@ export function RunPane({
     )
   if (!view) return <small>正在连接执行记录…</small>
   const { run, result } = view
+  const problem = result?.status === 'FAILED' ? runProblem(result.error) : undefined
   const summary = result?.usage ?? run.usage
   return (
     <div className="stack gap12 run-pane">
@@ -353,8 +355,12 @@ export function RunPane({
               <pre className="wrap result-copy">{result.text || '任务已完成。'}</pre>
             )
           ) : (
-            <Notice title={labels[result.status] ?? result.status} tone="red" icon="triangle">
-              {result.error || '执行未完成'}
+            <Notice
+              title={problem?.detail ?? labels[result.status] ?? result.status}
+              tone="red"
+              icon="triangle"
+            >
+              {problem?.hint || result.error || '执行未完成'}
             </Notice>
           )}
         </div>

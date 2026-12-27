@@ -6,6 +6,7 @@
 - Try a meeting note or customer handoff, or turn a chat draft into a team plan. Review the agent, model, prompt, tools and skills for each task. Reassignment drops capabilities unavailable to the new agent.
 - See incomplete prerequisites before accepting a task and when resuming a saved plan. Closing the preview keeps your draft. Local planning and saving a plan do not call a model.
 - Reuse one successful manual connection test for an identical save within two minutes. Returning users can explicitly check a saved model catalog without another chat completion. The key field stays disabled until a compatible endpoint is valid.
+- Model HTTP failures include a localized next step and the status code. A regression test rejects the final request, retries the failed task and verifies both upstream deliveries keep their versions and run IDs.
 - The Windows portable package includes the unmodified GitHub CLI v2.108.0 binary and license. Java and Vue SDK artifacts remain at 0.6.0.
 
 ## Desktop 0.7.0

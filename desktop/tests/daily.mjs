@@ -19,6 +19,7 @@ const draft =
   '# 行动清单 · 海风\n- [ ] 2027-01-04 小夏 整理演示清单\n- [ ] 2027-01-06 阿澈 复核发票附件\n待确认内测日期'
 const requests = []
 const errors = []
+let rejectFirstSummary = true
 const server = createServer(async (req, res) => {
   let raw = ''
   for await (const bytes of req) raw += bytes.toString()
@@ -63,6 +64,12 @@ const server = createServer(async (req, res) => {
         message = call('team_reply', { to: 'T-01', quote: question.id, text: '小夏 · 2027-01-04' })
       } else message = answer('小夏 2027-01-04 整理演示清单，阿澈 2027-01-06 复核发票附件。')
     } else if (user.startsWith('根据两个前置交付')) {
+      if (rejectFirstSummary) {
+        rejectFirstSummary = false
+        res.writeHead(400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: { message: 'TEST-REJECT-MARKER' } }))
+        return
+      }
       assert.deepEqual(available, ['ask_owner'])
       assert.match(user, /阿澈/)
       if (!count && !user.includes('内部复核稿'))
@@ -257,7 +264,7 @@ try {
   assert.equal(again.namespace, access.namespace)
   assert(read(changed).includes('演示方式为线上。'))
   assert.equal((await get('sessions')).length, 5)
-  const team = await coordinate(ui)
+  const team = await coordinate(ui, true)
   assert.equal(team.events.length, 7)
   await reassignWriter(ui, team.id)
   assert.deepEqual(errors, [])

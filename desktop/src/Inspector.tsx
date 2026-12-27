@@ -1,3 +1,4 @@
+import { runProblem } from '../shared/provider-errors'
 import { useState } from 'react'
 import type { Action, Task } from '../shared/contracts'
 import { useDesk } from './controller'
@@ -205,6 +206,7 @@ function Summary({ task: t }: { task: Task }) {
       : t.status === 'blocked'
         ? t.waitingFor
         : []
+  const problem = t.status === 'failed' ? runProblem(t.summary) : undefined
   const waitsOnAccept = t.status === 'queued' && waitingOn.length > 0
   const waitsOnResume = t.status === 'paused' && waitingOn.length > 0
   const actions: Partial<Record<Action, string>> = t.managed
@@ -244,18 +246,30 @@ function Summary({ task: t }: { task: Task }) {
                 ? '已暂停，前置任务尚未完成'
                 : waitsOnAccept
                   ? `还需完成 ${waitingOn.length} 项前置任务`
-                  : t.summary || '等待执行'
+                  : problem?.detail || t.summary || '等待执行'
             }
             icon={t.status === 'failed' ? 'triangle' : 'info'}
             tone={t.status === 'failed' ? 'red' : 'purple'}
           >
-            {waitsOnResume
-              ? `请先核对已完成的操作。恢复后等待 ${waitingOn.join('、')}，全部完成后才执行。${t.feedback || ''}`
-              : waitsOnAccept
-                ? `接收后先等待 ${waitingOn.join('、')}，前置任务全部完成后自动执行。`
-                : t.status === 'review'
-                  ? `复核请求已发给 ${addr(t.spec.reviewer)}。由工作区负责人核准。`
-                  : t.feedback || t.waitingFor.join(' · ')}
+            {problem ? (
+              <>
+                {problem.hint} 重试前请核对已完成的操作。
+                {t.feedback && (
+                  <>
+                    <br />
+                    {t.feedback}
+                  </>
+                )}
+              </>
+            ) : waitsOnResume ? (
+              `请先核对已完成的操作。恢复后等待 ${waitingOn.join('、')}，全部完成后才执行。${t.feedback || ''}`
+            ) : waitsOnAccept ? (
+              `接收后先等待 ${waitingOn.join('、')}，前置任务全部完成后自动执行。`
+            ) : t.status === 'review' ? (
+              `复核请求已发给 ${addr(t.spec.reviewer)}。由工作区负责人核准。`
+            ) : (
+              t.feedback || t.waitingFor.join(' · ')
+            )}
           </Notice>
           {approval && (
             <Button icon="shield" className="primary" onClick={() => openRun(approval.run.id)}>

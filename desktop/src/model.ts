@@ -1,3 +1,4 @@
+import { runProblem } from '../shared/provider-errors.ts'
 import { isPendingQuestion } from '../../sdk/shared/questions.ts'
 import type { Assignment, Board, Capability, Library, Post, PostKind, Role, Task } from '../shared/contracts'
 
@@ -48,6 +49,7 @@ export function unfinishedDeps(board: Board, task: Task) {
 }
 
 export function dispatchNote(board: Board, task: Task) {
+  if (task.status === 'failed') return runProblem(task.summary)?.title ?? task.summary
   if (task.status !== 'queued' && task.status !== 'paused') return task.summary
   const count = unfinishedDeps(board, task).length
   if (count) return `等 ${count} 项前置`

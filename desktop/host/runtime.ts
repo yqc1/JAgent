@@ -1,3 +1,4 @@
+import { providerProblem } from '../shared/provider-errors'
 import { app } from 'electron'
 import { createHash, randomBytes } from 'node:crypto'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -141,18 +142,10 @@ export function probeModel(config: string, model: string, keys: Record<string, s
             output: usage.outputTokens,
           })
         } else {
+          const issue = failure ? providerProblem(Number(failure)) : undefined
           const hint =
-            failure === '401' || failure === '403'
-              ? '请核对 API 密钥和访问权限'
-              : failure === '404'
-                ? '请核对服务地址和模型 ID'
-                : failure === '402'
-                  ? '请核对服务余额'
-                  : failure === '429'
-                    ? '服务限流，请稍后重试'
-                    : error?.killed
-                      ? '连接超时'
-                      : '请检查服务地址、模型 ID 与流式响应设置'
+            issue?.hint ??
+            (error?.killed ? '连接超时，请检查网络后重试。' : '请检查服务地址、模型 ID 与流式响应设置。')
           reject(Error('连接测试失败' + (failure ? ' · HTTP ' + failure : '') + '，' + hint))
         }
       },

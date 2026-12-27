@@ -24,7 +24,7 @@ export async function runTools(page, id) {
   )
 }
 
-export async function coordinate(ui) {
+export async function coordinate(ui, expectRejection = false) {
   const { page, click, field, mast, dialog, get, snap } = ui
   const previous = new Set((await get('boards')).boards.map((b) => b.id))
   await page
@@ -45,7 +45,15 @@ export async function coordinate(ui) {
       const t = task(b, i)
       if (t?.status === status) return b
       if (t && ['failed', 'stopped', 'review', 'done'].includes(t.status))
-        throw Error('Unexpected task state ' + t.id + ' ' + t.status + ' while expecting ' + status)
+        throw Error(
+          'Unexpected task state ' +
+            t.id +
+            ' ' +
+            t.status +
+            ' while expecting ' +
+            status +
+            (/^Model HTTP [45]\d{2}$/.test(t.summary) ? ' (' + t.summary + ')' : ''),
+        )
       await delay(160)
     }
     throw Error('Timed out at task ' + i + ' waiting for ' + status)
@@ -143,7 +151,30 @@ export async function coordinate(ui) {
   await inspect(1)
   await click('复核交付')
   await click('通过复核', dialog)
+  let prior
+  if (expectRejection) {
+    const failure = await wait(3, 'failed')
+    assert.deepEqual(
+      failure.tasks.map((t) => t.status),
+      ['done', 'done', 'failed'],
+    )
+    prior = failure.tasks
+    await inspect(3)
+    const details = page.locator('.inspector')
+    await details.getByText('请求参数不兼容 · HTTP 400', { exact: true }).waitFor()
+    await details.getByText(/请核对模型 ID、输入长度和工具设置/).waitFor()
+    assert(!(await page.locator('body').innerText()).includes('TEST-REJECT-MARKER'))
+    await click('重新执行')
+  }
   const owner = await wait(3, 'waiting')
+  if (prior) {
+    const retained = (tasks) => tasks.slice(0, 2).map((t) => [t.output, t.run, t.revision])
+    assert.deepEqual(retained(owner.tasks), retained(prior))
+    assert.notEqual(owner.tasks[2].run, prior[2].run)
+    console.log(
+      'PASS · rejected model request explains the next step, retry retains both upstream deliveries',
+    )
+  }
   const clarification = owner.messages.find(
     (m) => m.kind === 'question' && m.from.id === 'T-03' && m.to === 'me',
   )
