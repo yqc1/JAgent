@@ -400,7 +400,12 @@ export interface RunEvent {
 export interface Session {
   id: string
   revision: number
-  messages: { role: string; text: string }[]
+  messages: {
+    role: string
+    text: string
+    calls?: { id: string; name: string }[]
+    callId?: string | null
+  }[]
 }
 export interface SessionSummary {
   id: string
@@ -442,7 +447,14 @@ export interface ApiMethods {
   runs: [undefined, RunInfo[]]
   run: [{ id: string }, RunView]
   start: [
-    { worker: string; task: string; session?: string; model?: string; record?: RecordReference },
+    {
+      worker: string
+      task: string
+      session?: string
+      model?: string
+      record?: RecordReference
+      autoTeam?: boolean
+    },
     { id: string },
   ]
   approve: [{ id: string; approval: string; allow: boolean }, { accepted: boolean }]

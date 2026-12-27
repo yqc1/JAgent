@@ -1,6 +1,12 @@
 # Verification and release boundaries
 
-The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) runs Java tests on Windows and Linux, then exercises the Vue SDK, the recorded tour, the desktop build and the runnable playground on Linux. A hidden Windows Electron smoke test runs the two built-in exercises. The full desktop end-to-end suite is an additional local check.
+The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) runs Java tests on Windows and Linux, then exercises the Vue SDK, the recorded tour, the desktop build and the runnable playground on Linux. Hidden Windows Electron tests cover sign-in, a direct chat, parallel analysis, dependent work, saved reports and the two built-in exercises. The full desktop end-to-end suite is an additional local check.
+
+## Main-agent collaboration
+
+After building Java and the desktop, run `npm --prefix desktop run test:auto-team` for an isolated loopback provider. The test checks the actual Java scheduler, concurrent requests, prerequisite results, restoration without replay, opt-out across restarts and per-turn model selection. [AutoTeamTest](../jagent-team/src/test/java/dev/jagent/team/AutoTeamTest.java) also checks cancellation, budget limits and failed dependencies.
+
+For a paid check, use a dedicated test profile with one DeepSeek Flash model, set `JAGENT_DS_PROFILE` to its directory and `JAGENT_ALLOW_DEEPSEEK_TEST=1`, then run `npm --prefix desktop run test:auto-team:deepseek`. This sends two synthetic goals. Task counts and token usage can vary. The check only logs counts and tool outcome categories.
 
 ## Reproduce the release checks
 

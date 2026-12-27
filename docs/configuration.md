@@ -55,6 +55,7 @@
 
 - agents 的键就是角色 ID。角色字段有 model、allowedModels、instructions、maxSteps、tools、delegates、skills、mcpServers。未显式声明的文件、命令、MCP 工具不会自动授予。
 - `model` 指定默认模型别名。`allowedModels` 额外授权可在会话与动态指派中选择的别名。省略时只使用角色默认值。模型切换不会同时改变工具、技能和角色指令。固定团队的每个步骤使用对应 Agent 的默认配置。
+- `autoTeam` 允许此角色在收到 `POST /v1/runs` 的布尔参数 `"autoTeam": true` 时，按需拆成 2–4 项临时分析。默认关闭。子任务沿用本轮选择的模型，没有自己的工具权限。请为内置工具保留 `delegate_tasks` 名称。会话中的临时协作和看板分工彼此独立。[Java 与接口示例](auto-team.md)
 - delegates 列出允许委派的角色。主模型可调用 delegate_加角色名。下游有自己的系统提示词和工具清单。
 - teams 包含 parallelism、failureMode 和 nodes。每个节点指定 id、agent 及可选 after。after 里的名字是节点 ID。配置支持静态团队和动态角色委派，Java API 还支持团队嵌套。
 - limits 为整个任务设定 modelCalls、toolCalls、depth、parallelModels、tokens、toolResultChars、seconds。细节见[架构说明](architecture.md)。
@@ -95,7 +96,7 @@ skills 顶层字段指向可信目录，每个直接子目录内放一个 SKILL.
 
 ## Spring Boot
 
-在根目录执行 `./mvnw install`，添加 `dev.jagent:jagent-spring-boot-starter:0.6.0`。本次验证使用 Spring Boot 3.5 系列。
+在根目录执行 `./mvnw install`，添加 `dev.jagent:jagent-spring-boot-starter:0.9.0`。本次验证使用 Spring Boot 3.5 系列。
 
 ```yaml
 jagent:

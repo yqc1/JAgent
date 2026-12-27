@@ -93,7 +93,10 @@ try {
   const by = (name, el = page) => el.getByRole('button', { name, exact: true })
   const click = (name, el) => by(name, el).click()
   const image = async (name) => {
-    await page.screenshot({ path: join(output, name + '.png'), animations: 'disabled' })
+    await page.screenshot({
+      path: join(output, name + '.png'),
+      animations: 'disabled',
+    })
   }
   const fit = async () => {
     const overflow = await page.evaluate(() => [
@@ -113,7 +116,7 @@ try {
     await desktop.waitFor()
     assert.match(
       await desktop.getAttribute('href'),
-      /yqc1\/JAgent\/releases\/download\/v0\.8\.1\/JAgent-Desktop-0\.8\.1-windows-x64-portable\.zip$/,
+      /yqc1\/JAgent\/releases\/download\/v0\.9\.0\/JAgent-Desktop-0\.9\.0-windows-x64-portable\.zip$/,
     )
     const loaded = async () =>
       page.waitForFunction(() => {
@@ -145,6 +148,8 @@ try {
     assert.match(await page.locator('.d-under p').innerText(), /70 to 94/)
     await click('中文')
     await click('协作全景')
+    await click('自动协作')
+    await page.locator('img[src$="desktop-auto-team.png"]').first().waitFor()
     await loaded()
     await image('desk-home-zh')
     await page.locator('.d-steps button').nth(1).click()
@@ -224,7 +229,11 @@ try {
     ]) {
       await page.setViewportSize({ width, height })
       await fit()
-      if (width === 390) await page.screenshot({ path: join(output, 'phone.png'), fullPage: true })
+      if (width === 390)
+        await page.screenshot({
+          path: join(output, 'phone.png'),
+          fullPage: true,
+        })
     }
     assert.deepEqual(unexpected, [])
     console.log(

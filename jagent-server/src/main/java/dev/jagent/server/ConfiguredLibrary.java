@@ -11,6 +11,7 @@ final class ConfiguredLibrary implements BoardLibrary {
     private final Map<String, Agent> agents = new LinkedHashMap<>();
     private final Library library;
     private final Set<String> repeatable = new HashSet<>();
+    private final Set<String> autoTeams = new HashSet<>();
     private final Map<String, Model> models;
 
     ConfiguredLibrary(Map<String, Worker> workers, AppConfig config, Map<String, Model> models) {
@@ -23,6 +24,7 @@ final class ConfiguredLibrary implements BoardLibrary {
             if (!(entry.getValue() instanceof Agent agent)) continue;
             String id = entry.getKey();
             var role = config == null || config.agents() == null ? null : config.agents().get(id);
+            if (role != null && Boolean.TRUE.equals(role.autoTeam())) autoTeams.add(id);
             if (role != null && Boolean.TRUE.equals(role.allowRework())
                     && (role.delegates() == null || role.delegates().isEmpty())) repeatable.add(id);
             var granted = new ArrayList<String>();
@@ -90,6 +92,8 @@ final class ConfiguredLibrary implements BoardLibrary {
                 Titles <= 40 characters. Focus <= 180 characters. Do not request permissions or external writes.
                 """.formatted(size)).build();
     }
+
+    boolean permitsAutoTeam(String worker) { return autoTeams.contains(worker); }
 
     String defaultModel(String worker) {
         return agents.containsKey(worker) ? library.role(worker).models().getFirst() : null;

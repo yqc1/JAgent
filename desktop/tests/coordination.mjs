@@ -27,10 +27,7 @@ export async function runTools(page, id) {
 export async function coordinate(ui, expectRejection = false) {
   const { page, click, field, mast, dialog, get, snap } = ui
   const previous = new Set((await get('boards')).boards.map((b) => b.id))
-  await page
-    .locator('aside.rail')
-    .getByRole('button', { name: /^新建任务/ })
-    .click()
+  await page.locator('aside.rail').getByRole('button', { name: '新建工作区任务', exact: true }).click()
   await field('任务名称').fill('海风小组 · 交付排期')
   await click('创建协作任务', dialog)
   await dialog.waitFor({ state: 'hidden' })

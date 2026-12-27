@@ -81,8 +81,8 @@ export function makeStarter(dir, archive) {
 export function includeRuntime(dir) {
   const lib = join(dir, 'lib')
   mkdirSync(lib, { recursive: true })
-  copyFileSync(join(repo, 'jagent-server/target/jagent-server-0.6.0-all.jar'), join(lib, 'server.jar'))
-  copyFileSync(join(repo, 'jagent-examples/target/jagent-examples-0.6.0.jar'), join(lib, 'examples.jar'))
+  copyFileSync(join(repo, 'jagent-server/target/jagent-server-0.9.0-all.jar'), join(lib, 'server.jar'))
+  copyFileSync(join(repo, 'jagent-examples/target/jagent-examples-0.9.0.jar'), join(lib, 'examples.jar'))
   copyFileSync(
     join(repo, 'jagent-examples/src/main/java/dev/jagent/examples/TravelDesk.java'),
     join(dir, 'TravelDesk.java'),

@@ -90,7 +90,7 @@ class ConfigTest {
                 {"models":{
                   "fast":{"model":"model-fast","endpoint":"http://127.0.0.1:%1$d/primary"},
                   "deep":{"model":"model-deep","endpoint":"http://127.0.0.1:%1$d/secondary"}},
-                 "agents":{"assistant":{"model":"fast","allowedModels":["deep","fast"]},
+                 "agents":{"assistant":{"model":"fast","allowedModels":["deep","fast"],"autoTeam":true},
                            "limited":{"model":"fast"}},
                  "teams":{"review":{"nodes":[{"id":"first","agent":"limited"}]}}}
                 """.formatted(http.getAddress().getPort()));
@@ -108,7 +108,12 @@ class ConfigTest {
                 assertThrows(IllegalArgumentException.class, () -> backend.submit("limited", "test", null, "deep"));
                 assertThrows(IllegalArgumentException.class, () -> backend.submit("review", "test", null, "deep"));
                 assertThrows(IllegalArgumentException.class, () -> backend.submit("assistant", "test", null, "unknown"));
-                assertEquals(2, requests.size());
+                assertThrows(IllegalArgumentException.class, () -> backend.submit("limited", "test", null, null, null, true));
+                assertThrows(IllegalArgumentException.class, () -> backend.submit("review", "test", null, null, null, true));
+                assertThrows(IllegalArgumentException.class, () -> backend.submit("assistant", "test", null, "unknown", null, true));
+                assertEquals("/secondary/model-deep", backend.submit("assistant", "test", "auto", "deep", null, true).await().requireText());
+                assertFalse(catalog.role("assistant").tools().contains("delegate_tasks"));
+                assertEquals(3, requests.size());
             }
         } finally {
             http.stop(0);

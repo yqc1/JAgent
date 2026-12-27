@@ -1,12 +1,12 @@
 # JAgent Desktop
 
-**在桌面上组建自己的 Agent 团队。** 说出目标，逐人分配工具与技能，在一张图里追踪交接。原始依据变化时，只重做受影响的任务。
+**只要跟主 Agent 说你的目标。** 简单问题直接答，复杂需求按需拆分。各项工作可以并行，也可以等前一步交付后再继续。最后你会在原会话收到一份汇总。
 
-**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.8.1/JAgent-Desktop-0.8.1-windows-x64-portable.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
+**[下载 Windows x64 桌面端](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Desktop-0.9.0-windows-x64-portable.zip)** · [观看 30 秒实录](https://yqc1.github.io/JAgent/?lang=zh&watch=1) · [桌面手册](docs/desktop.md) · [English](README.md)
 
-[![JAgent 桌面工作台，包含协作图、任务通信和待确认的在途数量](docs/images/desktop-workbench.png)](https://yqc1.github.io/JAgent/?lang=zh)
+[![主 Agent 并行核算费用和风险，两项完成后再交叉核对](docs/images/desktop-auto-team.png)](https://yqc1.github.io/JAgent/?lang=zh)
 
-用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java、Electron 和 GitHub CLI，无需安装开发环境。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.8.1/JAgent-Desktop-0.8.1-windows-x64-portable.zip.sha256)。
+用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java、Electron 和 GitHub CLI，无需安装开发环境。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Desktop-0.9.0-windows-x64-portable.zip.sha256)。
 
 ## 首次进入工作台
 
@@ -14,7 +14,9 @@
 2. [连接模型](docs/images/desktop-provider.png)。选择 DeepSeek、OpenAI、Anthropic 或兼容服务，填写**你自己的 API Key**。输入模型 ID 或点「读取模型列表」。
 3. 点「验证并进入工作台」。首次验证会发送一次简短请求，可能产生少量费用。密钥按 GitHub 账号加密保存在本机。[登录与数据说明](docs/github.md)
 4. 在[会话首页](docs/images/desktop-start.png)直接给**主 Agent** 发消息。用 `Ctrl + Enter` 发送，输入区下方可以切换已配置的模型。
-5. 需要协作时点「用草稿组队」，也可以点「体验多智能体协作 → 生成分工」试用内置示例。预览中可调整成员、模型、提示词和工具。选「仅创建任务」会保存分工，不调用模型。
+5. 默认开启「自动协作」。例如发一句「团队有 30 人，月付每人 100 元，年付每人 960 元。请核算总成本，评估人数变动风险，交叉核对后给出建议」。也可以点「试试自动协作」载入示例，编辑后发送。
+
+主 Agent 根据任务决定是否拆分。一次可拆成 2–4 项分析，沿用当前模型，可能产生额外费用。点「自动协作」切换为「独立处理」可以关闭拆分。[展开查看分项结果](docs/images/desktop-auto-result.png)不会重新调用模型。需要指定人员、权限或复核流程时，再到「协作 → 一句话组队」建看板。[使用说明](docs/desktop.md#自动协作)
 
 想先了解交互？[在浏览器体验补货回放](https://yqc1.github.io/JAgent/?case=stock&lang=zh)，无需登录或填写密钥。
 
@@ -43,10 +45,10 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 接入独立 Spring Boot 和 Vue 3 应用 | [下载示例工程](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Spring-Vue-0.6.0.zip) · [源码与启动步骤](examples/spring-vue/) |
-| 添加 Java 依赖 | [项目 Maven 源](docs/spring.md) · [依赖与源码压缩包](https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-maven-0.6.0.zip) |
+| 接入独立 Spring Boot 和 Vue 3 应用 | [下载示例工程](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Spring-Vue-0.9.0.zip) · [源码与启动步骤](examples/spring-vue/) |
+| 添加 Java 依赖 | [项目 Maven 源](docs/spring.md) · [依赖与源码压缩包](https://github.com/yqc1/JAgent/releases/download/v0.9.0/jagent-maven-0.9.0.zip) |
 | 在业务页面放入悬浮助手 | [Vue SDK](sdk/vue/README.md) · [差旅回放](https://yqc1.github.io/JAgent/?case=travel&lang=zh) · [补货回放](https://yqc1.github.io/JAgent/?case=stock&lang=zh) |
-| 用单个 JAR 验证真实后端 | [下载 Java 试玩包](https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-playground.jar) · [运行与保存进度](docs/playground.md) |
+| 用单个 JAR 验证真实后端 | [下载 Java 试玩包](https://github.com/yqc1/JAgent/releases/download/v0.9.0/jagent-playground.jar) · [运行与保存进度](docs/playground.md) |
 | 声明业务操作和复核流程 | [业务面板](docs/business-workflows.md) · [补货示例](jagent-server/src/main/java/dev/jagent/server/samples/StockReview.java) |
 
 <details>
@@ -69,7 +71,7 @@
 - 打开侧栏[模型与服务](desktop/README.md#在界面中配置模型)，添加 DeepSeek、OpenAI、Anthropic、兼容 API 或本机 GGUF，测试连接并按 Agent 绑定模型。可在会话与单次指派中另选模型。「偏好设置 → 后端连接」显示 Java 与本地推理状态。[查看桌面实测记录](docs/verification.md)。
 - 用个人模型打开「会话 → 本地任务 → 载入练习示例」，从会议纪要生成行动清单，用 MCP 核对报销金额，或让三名 Agent 协作交接。参见[本地文件、技能、MCP 和改派示例](docs/local-tasks.md)。云模型可能收到所读资料并产生费用。
 - 在离线工作区的「协作」中点 T-03，选择是否计入 24 件在途货品，在「业务面板」查看 14 天补货量与提交前检查。通过 Ctrl+N 选择「补货示例」并切换仓库商品，核对不同的采购单、库存和草稿。示例数据只在本地处理。
-- 用 Ctrl+N 创建空白协作，点「指派 Agent」设置角色、工具、技能、提示词、依赖和复核人。确认后点击「接收并执行」。参见[任务间问答示例](docs/desktop.md#在本机复现任务间问答)。
+- 需要长期跟踪任务时，点侧栏工作空间右侧的「＋」创建空白协作，再点「指派 Agent」设置角色、工具、技能、提示词、依赖和复核人。确认后点击「接收并执行」。参见[任务间问答示例](docs/desktop.md#在本机复现任务间问答)。
 - 在「会话」中载入示例代码，运行审查团队，查看并行分支与最终汇总。
 - 开发者可在完成源码构建和桌面依赖安装后，在 `desktop` 目录执行 `npm run example:expense`，体验[独立 Java 业务系统](jagent-examples/src/main/java/dev/jagent/examples/ExpenseWorkspace.java)提供的 Agent 与费用复核面板。
 
@@ -94,7 +96,7 @@ chmod +x mvnw jagent
 
 启动脚本首次执行时可自动构建缺失的后端 JAR。源码有修改时请重新构建。只需要后端可以执行 `./mvnw -pl jagent-server -am verify`。
 
-离线演示使用确定性规则。需要完全基于 Java 的轻量客户端时，完整构建后也可通过 `java -jar jagent-desktop/target/jagent-desktop-0.6.0-all.jar` 启动 [Swing 版](docs/images/studio.png)。
+离线演示使用确定性规则。需要完全基于 Java 的轻量客户端时，完整构建后也可通过 `java -jar jagent-desktop/target/jagent-desktop-0.9.0-all.jar` 启动 [Swing 版](docs/images/studio.png)。
 
 ## 在已有 Vue 3 应用中使用
 
@@ -104,7 +106,7 @@ chmod +x mvnw jagent
 
 ![Vue 3 业务系统中的报销复核页](docs/images/vue-expense.png)
 
-运行 `npm pack` 生成本地包。在业务应用中执行 `npm install ./jagent-vue-0.6.0.tgz` 后调用组件。示例中 `/api/jagent` 由业务网关转发到 Java 服务 `/v1`，网关负责登录与数据权限。
+运行 `npm pack` 生成本地包。在业务应用中执行 `npm install ./jagent-vue-0.9.0.tgz` 后调用组件。示例中 `/api/jagent` 由业务网关转发到 Java 服务 `/v1`，网关负责登录与数据权限。
 
 ```vue
 <script setup lang="ts">
@@ -135,7 +137,7 @@ import '@jagent/vue/style.css'
 
 ## Java 接入
 
-在根目录执行 `./mvnw install`，或按[项目 Maven 源说明](docs/spring.md)添加仓库地址。基础依赖为 `dev.jagent:jagent-core:0.6.0`。需要内置模型和协作模块时再加入同版本的 `jagent-models` 与 `jagent-team`。
+在根目录执行 `./mvnw install`，或按[项目 Maven 源说明](docs/spring.md)添加仓库地址。基础依赖为 `dev.jagent:jagent-core:0.9.0`。需要内置模型和协作模块时再加入同版本的 `jagent-models` 与 `jagent-team`。
 
 ```java
 import dev.jagent.core.*;

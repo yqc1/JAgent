@@ -20,7 +20,13 @@ const trace = JSON.parse(
   execFileSync(
     'java',
     ['-Dstdout.encoding=UTF-8', '-cp', classpath, 'dev.jagent.examples.ReviewTour', '--json'],
-    { windowsHide: true, timeout: 45000, encoding: 'utf8', maxBuffer: 4000000, env },
+    {
+      windowsHide: true,
+      timeout: 45000,
+      encoding: 'utf8',
+      maxBuffer: 4000000,
+      env,
+    },
   ),
 )
 // Independent runs finish in either order. Use task-local artifact labels consistently.
@@ -35,7 +41,12 @@ function snapshot(view) {
     b.tasks.length !== 3
   )
     throw Error('Unexpected tour data')
-  const files = b.files.map((f) => ({ ...f, text: '', at: 0, id: f.by.id + '-v' + f.version }))
+  const files = b.files.map((f) => ({
+    ...f,
+    text: '',
+    at: 0,
+    id: f.by.id + '-v' + f.version,
+  }))
   const resolveFile = (id) => (id ? files[b.files.findIndex((f) => f.id === id)].id : null)
   const tasks = b.tasks.map((t) => ({
     ...t,
@@ -70,7 +81,11 @@ function snapshot(view) {
 const result = { waiting: snapshot(trace['0-direct'].waiting), branches: [] }
 for (const choice of [0, 1]) {
   const base = trace[choice + '-direct']
-  const branch = { report: snapshot(base.report), approved: snapshot(base.approved), rework: {} }
+  const branch = {
+    report: snapshot(base.report),
+    approved: snapshot(base.approved),
+    rework: {},
+  }
   for (const id of ['T-01', 'T-02', 'T-03']) {
     const selected = trace[choice + '-' + id]
     const impact = selected.impact
@@ -115,6 +130,7 @@ copyFileSync(join(root, 'LICENSE'), join(root, 'tour/public/license.txt'))
 console.log('Verified 9 Java traces · 8 travel reviews and a supplier delay affecting 2 of 3 tasks')
 
 for (const name of [
+  'desktop-auto-team',
   'desktop-workbench',
   'desktop-permissions',
   'desktop-changes',

@@ -66,7 +66,21 @@ export function Dialogs() {
 }
 
 function NewTask() {
-  const { demo, presets, setModal, enter, report, openChat, workers, assignment, board, review } = useDesk()
+  const {
+    demo,
+    presets,
+    setModal,
+    enter,
+    report,
+    openChat,
+    workers,
+    assignment,
+    board,
+    review,
+    runtime,
+    page,
+    library,
+  } = useDesk()
   const [name, setName] = useState('')
   const [template, setTemplate] = useState<'blank' | 'retail'>('blank')
   const choices = presets.retail ?? []
@@ -143,6 +157,20 @@ function NewTask() {
           </Field>
         )}
         <div className="divider" />
+        {runtime.personal && page === 'chat' && !!library.roles.length && !review && (
+          <Hit
+            className="desk-item"
+            icon="flow"
+            aria-label="手动分工"
+            onClick={() => setModal({ kind: 'teamPlan' })}
+          >
+            <span className="stack tight grow">
+              <b>手动分工</b>
+              <small>带入会话草稿，在当前看板上调整分工和权限</small>
+            </span>
+            <Icon name="right" />
+          </Hit>
+        )}
         {!review && (
           <Hit className="desk-item" onClick={() => assignment()} icon="userplus">
             <span className="stack tight grow">
@@ -156,7 +184,7 @@ function NewTask() {
           <Hit className="desk-item" icon="msg" onClick={() => openChat()}>
             <span className="stack tight grow">
               <b>新建会话</b>
-              <small>直接运行单个 Agent 或团队</small>
+              <small>{runtime.personal ? '直接向主 Agent 描述目标' : '直接运行单个 Agent 或团队'}</small>
             </span>
             <Icon name="right" />
           </Hit>
@@ -478,7 +506,9 @@ function Settings() {
         <div className="stack">
           <b>键盘操作</b>
           <KV label="搜索">{runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} K</KV>
-          <KV label="新建任务">{runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} N</KV>
+          <KV label={runtime.personal ? '新会话' : '新建任务'}>
+            {runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} N
+          </KV>
           <KV label="关闭浮层">Esc</KV>
         </div>
       </div>

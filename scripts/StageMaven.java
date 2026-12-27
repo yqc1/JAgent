@@ -1,4 +1,7 @@
 import java.io.*;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -63,6 +66,40 @@ public class StageMaven {
         artifact(base+"-sources.jar",zip(sources));
     }
 
+    // Pages replaces the entire feed on each deployment. Keep published coordinates byte-for-byte
+    // stable. Local repository ZIPs and standalone starters still contain only the current version.
+    private static void restorePublishedFeed(Path root) throws Exception {
+        String name = "jagent-maven-0.6.0.zip";
+        String expected = "4ac28466d32ae3d2fc349ac232fea6a44c8bc7569d26ffe576b590d829748886";
+        Path local = Path.of("dist", name);
+        byte[] bytes;
+        if (Files.isRegularFile(local)) {
+            bytes = Files.readAllBytes(local);
+        } else {
+            var uri = URI.create("https://github.com/yqc1/JAgent/releases/download/v0.6.0/" + name);
+            try (var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
+                    .connectTimeout(Duration.ofSeconds(15)).build()) {
+                var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build();
+                var result = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                if (result.statusCode() != 200) throw new IOException("Failed to obtain " + name);
+                bytes = result.body();
+            }
+        }
+        if (!expected.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))))
+            throw new IOException("Unexpected checksum for " + name);
+        try (var archive = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+            for (ZipEntry entry; (entry = archive.getNextEntry()) != null; ) {
+                String file = entry.getName();
+                if (!file.matches("dev/jagent/jagent-[a-z-]+/0[.]6[.]0/[a-z0-9.-]+"))
+                    throw new IOException("Unexpected Maven entry");
+                var dest = root.resolve(file);
+                Files.createDirectories(dest.getParent());
+                Files.copy(archive, dest, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        System.out.println("Restored verified Maven release " + name);
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length > 1) throw new IllegalArgumentException("StageMaven.java [directory]");
         String version = Files.readString(Path.of("pom.xml")).split("<version>")[1].split("</version>")[0].strip();
@@ -70,6 +107,8 @@ public class StageMaven {
         var feed = new StageMaven();
         for (String module : MODULES) feed.stage(version,module);
         var root = Path.of(args.length == 1 ? args[0] : "dist/maven");
+        if (root.toAbsolutePath().normalize().equals(Path.of("sdk/vue/tour-dist/maven").toAbsolutePath()))
+            restorePublishedFeed(root);
         for (var item : feed.entries.entrySet()) {
             var dest = root.resolve(item.getKey());
             Files.createDirectories(dest.getParent());

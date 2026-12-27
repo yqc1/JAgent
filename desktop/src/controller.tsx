@@ -161,7 +161,15 @@ export function useWorkbench(props: Props, initial: Initial) {
         tools: catalog.library.tools.filter((t) => tools.has(t.id)),
         skills: catalog.library.skills.filter((s) => skills.has(s.id)),
       }
-  const [page, setPage] = useState<Page>(runtime.personal && !board.tasks.length ? 'chat' : 'team')
+  const [page, setPage] = useState<Page>(() => {
+    if (!runtime.personal) return 'team'
+    const last = localStorage.getItem('personal-page:' + runtime.namespace)
+    return board.tasks.length && last === 'team' ? 'team' : 'chat'
+  })
+  useEffect(() => {
+    if (runtime.personal && (page === 'chat' || page === 'team'))
+      localStorage.setItem('personal-page:' + runtime.namespace, page)
+  }, [runtime.personal, runtime.namespace, page])
   const [panel, setPanel] = useState(
     review ? '' : board.template === 'retail' ? 'plan' : (panels[0]?.id ?? ''),
   )
@@ -188,6 +196,11 @@ export function useWorkbench(props: Props, initial: Initial) {
   const lastIndex = useRef({ updated: 0, signature: '' })
   const refreshGeneration = useRef(0)
   const [session, setSession] = useState<string>()
+  const autoKey = 'autoTeam:' + runtime.namespace
+  const [autoTeam, setAutoTeam] = useState(() => localStorage.getItem(autoKey) !== 'off')
+  useEffect(() => {
+    if (runtime.personal) localStorage.setItem(autoKey, autoTeam ? 'on' : 'off')
+  }, [autoKey, autoTeam, runtime.personal])
   const [chatKey, setChatKey] = useState(() => newSessionId())
   const [chatDrafts, setChatDrafts] = useState(
     () => props.notes.get(runtime.namespace) ?? new Map<string, ChatNote>(),
@@ -531,6 +544,8 @@ export function useWorkbench(props: Props, initial: Initial) {
     sessions,
     session,
     setSession,
+    autoTeam,
+    setAutoTeam,
     chatKey,
     chatDrafts,
     editDraft,

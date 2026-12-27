@@ -105,7 +105,10 @@ public final class LocalApi implements AutoCloseable {
             var session = body.hasNonNull("session") ? required(body, "session") : null;
             var model = body.has("model") ? required(body, "model") : null;
             var reference = recordReference(body);
-            var handle = backend.submit(worker, required(body, "task"), session, model, reference);
+            if (body.has("autoTeam") && !body.get("autoTeam").isBoolean())
+                throw new IllegalArgumentException("Use boolean autoTeam");
+            var handle = backend.submit(worker, required(body, "task"), session, model, reference,
+                    body.path("autoTeam").booleanValue());
             x.getResponseHeaders().set("Location", "/v1/runs/" + handle.id());
             reply(x, 202, Map.of("id", handle.id()));
             return;

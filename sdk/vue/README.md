@@ -4,10 +4,10 @@
 
 ## 快速接入悬浮小机器人
 
-在已有 Vue 3.5 项目中安装本地包。0.6.0 版本包含样式的 TypeScript 声明，无需额外配置 Vite 全局类型。Java 0.6.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
+在已有 Vue 3.5 项目中安装本地包。0.9.0 版本包含样式的 TypeScript 声明，无需额外配置 Vite 全局类型。Java 0.9.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
 
 ```sh
-npm install ./jagent-vue-0.6.0.tgz
+npm install ./jagent-vue-0.9.0.tgz
 ```
 
 在布局组件中放一个实例，路由变化时更新关联单据。以下示例使用体验包的 `finance` 角色。换成你的 Java 服务注册的角色即可。省略 `worker` 时可从服务端角色列表选择。
@@ -154,9 +154,9 @@ function disconnect() {
 
 ## 接入一张业务单据
 
-### 0.6.0 团队复核
+### 团队复核
 
-[下载独立 Spring + Vue 示例](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Spring-Vue-0.6.0.zip) · [补货交期](https://yqc1.github.io/JAgent/?case=stock&lang=zh) · [差旅归属](https://yqc1.github.io/JAgent/?case=travel&lang=zh)
+[下载独立 Spring + Vue 示例](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Spring-Vue-0.9.0.zip) · [补货交期](https://yqc1.github.io/JAgent/?case=stock&lang=zh) · [差旅归属](https://yqc1.github.io/JAgent/?case=travel&lang=zh)
 
 工作区按服务端绑定的记录复用。刷新后使用服务端返回的 `board.id`。来源版本变化时 `staleTasks` 列出需要更新的任务。`changes` 内的 `previous` 用于显示与上一版的差异，`before` 用于核对草稿原值。调用 `JAgentPanel` 的 `patchDraft(recordId, changes)` 时，所有目标字段必须仍与原值一致。第三个参数为 true 表示撤销，只有当前值仍与填入值一致时才会恢复。两种操作都不会提交业务表单。
 
@@ -168,7 +168,7 @@ function disconnect() {
 
 ### 自定义单据
 
-本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.6.0.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.6.0.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
+本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.9.0.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.9.0.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
 
 ```vue
 <script setup lang="ts">

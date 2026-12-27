@@ -1,6 +1,6 @@
 # JAgent Desktop
 
-[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.8.1/JAgent-Desktop-0.8.1-windows-x64-portable.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
+[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Desktop-0.9.0-windows-x64-portable.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
 
 Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the whole ZIP into a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. Java, Electron and GitHub CLI are included. The preview is unsigned. The interface is in Chinese.
 
@@ -10,8 +10,9 @@ Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the whole 
 2. [Pick a provider](images/desktop-provider.png), enter your own API key, then select or enter a model. Check the destination before entering a key for a compatible service. **验证并进入工作台** sends a short model request that may incur charges. Verification failure keeps the workspace locked.
 3. On return, automatic verification checks the model catalog. If the key expired or the provider has no catalog, replace the key or verify manually. Change models under **模型与服务**. You can sign out via **偏好设置 → 退出登录**. This keeps GitHub CLI signed in.
 4. [Personal chat](images/desktop-start.png) sends messages directly to the main agent (`assistant`). Use Ctrl+Enter to send. Pick a model from the composer without changing the recipient. The customer support team is an optional example. Custom Java workspaces can still expose their own agents and teams.
-5. To plan [a first team](images/desktop-dependencies.png), click **体验多智能体协作 → 生成分工**. Expand each task to review its agent, model, prompt, tools and skills. **仅创建任务** saves the local plan without starting a run. **创建并执行** starts ready tasks and can incur charges. Dependent tasks wait for their inputs. Check paused work before resuming it after a restart.
-6. To try the exercises below, choose **偏好设置 → 返回离线示例**. To return to your models, use **返回启动配置** on a standard launch.
+5. **自动协作** is on by default in personal chat. Try **试试自动协作** to fill an example. Send it when ready. The main agent can use 2–4 tool-free analyses on the selected model. Expand the [progress card](images/desktop-auto-team.png) for dependencies and [saved results](images/desktop-auto-result.png). Extra calls can cost more. Select **独立处理** to keep the main agent working alone. The workspace remembers this setting.
+6. For [a persistent team](images/desktop-dependencies.png), go to **协作 → 一句话组队**. To reuse a chat draft, click the **＋** next to 工作空间, then **手动分工 → 生成分工**. Expand each task to review its agent, model, prompt, tools and skills. **仅创建任务** saves the local plan without starting a run. **创建并执行** starts ready tasks and can incur charges. Dependent tasks wait for their inputs. Check paused work before resuming it after a restart.
+7. To try the exercises below, choose **偏好设置 → 返回离线示例**. To return to your models, use **返回启动配置** on a standard launch.
 
 Keys are encrypted on this device and bound to the GitHub account and endpoint. Desktop 0.7 profiles carry over. For older, unbound profiles, enter your key again. The [browser replay](https://yqc1.github.io/JAgent/?case=stock&lang=en) remains available without a key.
 

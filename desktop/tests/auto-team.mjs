@@ -1,0 +1,208 @@
+// Run the real Java scheduler with a deterministic loopback provider. No live account.
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { setTimeout as delay } from 'node:timers/promises'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { temporaryDirectory } from '../scripts/temp.mjs'
+import { accessWindow } from './access-window.mjs'
+import { fixtureApp } from './fixture-app.mjs'
+
+const root = temporaryDirectory('autoteam')
+const tasks = [
+  { title: '核算两种方案的总成本', task: '比较 30 人年付与月付的支出', after: [] },
+  { title: '评估席位变动的风险', task: '分析团队人数变动时的灵活性', after: [] },
+  { title: '交叉核对预算和风险', task: '复核两份结论是否一致', after: [1, 2] },
+]
+const goal =
+  '比较两种订阅方案。团队有 30 人，月付每人 100 元，年付每人 960 元。请核算总成本，评估人数变动的风险，再交叉核对并给出建议。'
+const replies = [
+  '月付全年 36,000 元，年付全年 28,800 元，相差 7,200 元。',
+  '按月付费便于减少席位，需核对年付退款条款。',
+  '平均使用 24 个席位时，月付和 30 个全年席位的年付成本相同。',
+]
+const final =
+  '**建议先确认未来一年的平均席位数。**\n\n如果平均超过 24 人，选择年付。按 30 人计算，全年可节省 7,200 元。若人数波动较大，先确认退款条款再决定。'
+const calls = []
+const errors = []
+const release = Promise.withResolvers()
+let slow = 0
+const server = createServer(async (req, res) => {
+  let raw = ''
+  for await (const bytes of req) raw += bytes
+  const body = JSON.parse(raw)
+  calls.push(body)
+  const latest = body.messages.at(-1)
+  const answer = (content) => ({ role: 'assistant', content })
+  let message
+  try {
+    assert.equal(req.url, '/v1/chat/completions')
+    assert(!req.headers.authorization)
+    const names = body.tools?.map((t) => t.function.name) ?? []
+    if (latest.content === '早上好') {
+      assert.deepEqual(names, ['delegate_tasks'])
+      message = answer('早上好！')
+    } else if (latest.content === '独立回答') {
+      assert.deepEqual(names, [])
+      message = answer('独立处理完成')
+    } else if (latest.content === goal) {
+      assert.deepEqual(names, ['delegate_tasks'])
+      message = {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          {
+            id: 'auto-1',
+            type: 'function',
+            function: { name: 'delegate_tasks', arguments: JSON.stringify({ tasks }) },
+          },
+        ],
+      }
+    } else if (latest.role === 'tool') {
+      assert.equal(latest.tool_call_id, 'auto-1')
+      const reports = JSON.parse(latest.content)
+      assert.deepEqual(
+        reports.tasks.map((t) => t.text),
+        replies,
+      )
+      message = answer(final)
+    } else {
+      assert.deepEqual(names, [])
+      assert.equal(body.messages.filter((m) => m.role !== 'system').length, 1)
+      const i = tasks.findIndex((t) => latest.content.startsWith(t.task))
+      assert(i >= 0)
+      if (i < 2) {
+        slow++
+        await release.promise
+      } else {
+        assert(latest.content.includes(replies[0]) && latest.content.includes(replies[1]))
+      }
+      message = answer(replies[i])
+    }
+  } catch (e) {
+    errors.push(e.message)
+    message = answer('fixture failure')
+  }
+  res.writeHead(200, { 'Content-Type': 'application/json' })
+  res.end(
+    JSON.stringify({
+      choices: [{ index: 0, message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }],
+      usage: { prompt_tokens: 9, completion_tokens: 4 },
+    }),
+  )
+})
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+const common = {
+  provider: 'compatible',
+  endpoint: 'http://127.0.0.1:' + server.address().port + '/v1/chat/completions',
+  auth: 'none',
+  stream: false,
+}
+const entries = [
+  { ...common, id: 'm_base', model: 'standard', name: '默认模型' },
+  { ...common, id: 'm_alt', model: 'analysis', name: '方案分析' },
+]
+writeFileSync(
+  join(root.path, 'models.json'),
+  JSON.stringify({
+    book: { entries, bindings: {}, defaultId: 'm_base', revision: 1, autoStart: true },
+    secrets: {},
+  }),
+)
+let ui
+try {
+  ui = await accessWindow(root.path, fixtureApp)
+  const { page, button, field, click, app, resize, snap } = ui
+  await field('会话输入').waitFor()
+  assert(!(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())))
+  await resize(1334, 852)
+  await page.locator('.ja').evaluate((el) => (el.dataset.mode = 'light'))
+  const automation = button('自动协作')
+  const chat = field('会话输入')
+  const runs = () => page.evaluate(() => window.jagent.call('runs'))
+  assert.equal(await automation.getAttribute('aria-pressed'), 'true')
+  assert.equal(await button('指派 Agent').count(), 0)
+  assert.equal(await button('一句话组队').count(), 0)
+  assert.equal(await button('手动分工').count(), 0)
+  await chat.fill('早上好')
+  await chat.press('Control+Enter')
+  await page.locator('.agent-chat').getByText('早上好！', { exact: true }).waitFor()
+  assert.equal(calls.length, 1)
+  assert.equal(await page.locator('.auto-progress').count(), 0)
+  await click('新会话')
+  await field('会话模型').selectOption('m_alt')
+  await chat.fill(goal)
+  await click('运行')
+  const card = page.locator('.auto-progress')
+  await card.locator('li[data-state="running"]').nth(1).waitFor()
+  const deadline = Date.now() + 5000
+  while (slow < 2 && Date.now() < deadline) await delay(20)
+  assert.equal(slow, 2)
+  assert.equal(await card.locator('li[data-state="waiting"]').count(), 1)
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  assert(await automation.isDisabled())
+  await snap('auto-live')
+  await resize(860, 600)
+  await page.waitForFunction(() => {
+    const progress = document.querySelector('.auto-progress')?.getBoundingClientRect()
+    const reader = document.querySelector('.chat-reader')?.getBoundingClientRect()
+    return progress && reader && progress.top >= reader.top - 1 && progress.bottom <= reader.bottom + 1
+  })
+  assert(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await snap('auto-small')
+  release.resolve()
+  await page.locator('.agent-chat').getByText('建议先确认未来一年的平均席位数。', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+  assert.equal(calls.length, 6)
+  assert(calls.slice(1).every((c) => c.model === 'analysis'))
+  const latest = (await runs())[0]
+  assert.equal(latest.worker, 'assistant')
+  assert.equal(latest.usage.modelCalls, 5)
+  assert.equal(latest.usage.toolCalls, 1)
+  assert.equal(await card.locator('li[data-state="done"]').count(), 3)
+  await resize(1334, 852)
+  await card.locator(':scope > summary').click()
+  await card.locator('li summary').first().click()
+  await card.getByText(replies[0], { exact: true }).waitFor()
+  await snap('auto-result')
+  await click('自动协作')
+  assert.equal(await automation.getAttribute('aria-pressed'), 'false')
+  await chat.fill('独立回答')
+  await click('运行')
+  await page.locator('.agent-chat').getByText('独立处理完成', { exact: true }).waitFor()
+  assert.equal(calls.length, 7)
+  assert.equal(await card.count(), 1)
+  assert.deepEqual(errors, [])
+  assert.equal((await runs()).length, 3)
+  await chat.fill('继续核算分月预算')
+  await chat.press('Control+n')
+  const previous = page.locator('aside .thread').filter({ hasText: '比较两种订阅' }).first()
+  await previous.locator('.draft-mark').waitFor()
+  await previous.click()
+  assert.equal(await chat.inputValue(), '继续核算分月预算')
+  await chat.fill('')
+  await click('新会话')
+  await chat.fill('保留我的草稿')
+  await chat.press('Control+n')
+  await page.locator('.draft-thread').filter({ hasText: '保留我的草稿' }).waitFor()
+  assert.equal(await chat.inputValue(), '')
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  console.log(
+    'PASS · automatic chat, 1-call greeting, real concurrent work, dependent step, model pinning, synthesis and manual opt-out',
+  )
+  await ui.close()
+  ui = await accessWindow(root.path, fixtureApp)
+  await ui.field('会话输入').waitFor()
+  assert.equal(await ui.button('自动协作').getAttribute('aria-pressed'), 'false')
+  await ui.page.locator('aside .thread').filter({ hasText: '比较两种订阅' }).first().click()
+  await ui.page.locator('.auto-progress').waitFor()
+  assert.equal(await ui.page.locator('.auto-progress li[data-state="done"]').count(), 3)
+  assert.equal(calls.length, 7)
+  console.log('PASS · restored reports without replaying any tasks')
+} finally {
+  release.resolve()
+  await ui?.close()
+  server.closeAllConnections()
+  server.close()
+  root.close()
+}

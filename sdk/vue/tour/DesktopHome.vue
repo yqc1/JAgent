@@ -14,6 +14,14 @@ const lang = computed(() => (zh.value ? 'zh' : 'en'))
 const manual = computed(() => repo + '/blob/main/' + t('docs/desktop.md', 'docs/en.md'))
 const choices = computed(() => [
   {
+    title: t('自动协作', 'Auto team'),
+    image: 'auto-team',
+    summary: t(
+      '只说目标。主 Agent 让两项分析并行，等结果齐了再交叉核对，最后在会话里汇总。',
+      'Describe the goal once. The main agent runs two analyses in parallel, cross-checks their results and replies in the same chat.',
+    ),
+  },
+  {
     title: t('协作全景', 'Workspace'),
     image: 'workbench',
     summary: t(
@@ -120,7 +128,9 @@ watchEffect(() => {
         <a class="d-extra" href="#practice">{{ t('离线演练', 'Walkthrough') }}</a>
         <a class="d-extra" :href="manual">{{ t('使用手册', 'Guide') }}</a>
         <a class="d-extra" href="#integrations">{{ t('开发者', 'Developers') }}</a>
-        <button type="button" @click="changeLanguage">{{ t('English', '中文') }}</button>
+        <button type="button" @click="changeLanguage">
+          {{ t('English', '中文') }}
+        </button>
         <a :href="repo" class="d-git">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
@@ -131,13 +141,13 @@ watchEffect(() => {
             ><span></span> {{ t('开源桌面工作台', 'Open source desktop app') }}<i></i> v{{ version }}
             <span aria-hidden="true">↗</span>
           </a>
-          <h1 v-if="zh">一句话组队，<br /><em>在桌面上协作。</em></h1>
-          <h1 v-else>Your agent team,<br /><em>on your desktop.</em></h1>
+          <h1 v-if="zh">说出目标，<br /><em>让主 Agent 分工。</em></h1>
+          <h1 v-else>One chat.<br /><em>A team when needed.</em></h1>
           <p>
             {{
               t(
-                '把一个目标拆成多项任务，给每位 Agent 分配工具和技能。实时查看它们如何交接，遇到分歧时由你决定。',
-                'Turn a goal into a plan. Give each agent the tools it needs, follow their handoffs and step in when a decision matters.',
+                '简单问题直接答，复杂任务按需拆分。你可以随时看进度，在原会话里收到一份汇总。',
+                'Ask the main agent. It can answer directly or split a complex request, show the work as it happens and bring the results back to your conversation.',
               )
             }}
           </p>
@@ -237,8 +247,12 @@ watchEffect(() => {
       </section>
       <section class="d-width d-start">
         <div>
-          <div class="d-kicker">{{ t('从示例到你的工作区', 'YOUR WORKSPACE') }}</div>
-          <h2>{{ t('带上自己的模型和工具', 'Use your own models and tools') }}</h2>
+          <div class="d-kicker">
+            {{ t('从示例到你的工作区', 'YOUR WORKSPACE') }}
+          </div>
+          <h2>
+            {{ t('带上自己的模型和工具', 'Use your own models and tools') }}
+          </h2>
           <p>
             {{
               t(
@@ -250,8 +264,12 @@ watchEffect(() => {
           <a :href="manual">{{ t('桌面使用手册', 'Desktop guide') }} ↗</a>
         </div>
         <div id="integrations">
-          <div class="d-kicker">{{ t('给开发者', 'FOR DEVELOPERS') }}</div>
-          <h2>{{ t('接入现有业务系统', 'Integrate with your app') }}</h2>
+          <div class="d-kicker">
+            {{ t('给开发者', 'FOR DEVELOPERS') }}
+          </div>
+          <h2>
+            {{ t('接入现有业务系统', 'Integrate with your app') }}
+          </h2>
           <p>
             {{
               t(

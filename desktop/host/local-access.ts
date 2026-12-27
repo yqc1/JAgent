@@ -216,6 +216,7 @@ export function localManifest(access: LocalAccess, model: string, allowedModels:
       assistant: {
         ...common,
         instructions: '你是 JAgent 的主 Agent。' + rules,
+        autoTeam: true,
         tools: edit,
         mcpServers: summary.servers,
       },

@@ -31,7 +31,13 @@ public record AppConfig(String workspace, String sessionDirectory, String skills
     }
     public record Role(String model, String instructions, List<String> tools, List<String> delegates,
                        Boolean skills, Integer maxSteps, List<String> allowedModels, List<String> mcpServers,
-                       Boolean allowRework) {
+                       Boolean allowRework, Boolean autoTeam) {
+        public Role(String model, String instructions, List<String> tools, List<String> delegates,
+                    Boolean skills, Integer maxSteps, List<String> allowedModels, List<String> mcpServers,
+                    Boolean allowRework) {
+            this(model, instructions, tools, delegates, skills, maxSteps, allowedModels, mcpServers, allowRework, false);
+        }
+
         public Role(String model, String instructions, List<String> tools, List<String> delegates,
                     Boolean skills, Integer maxSteps, List<String> allowedModels, List<String> mcpServers) {
             this(model, instructions, tools, delegates, skills, maxSteps, allowedModels, mcpServers, false);

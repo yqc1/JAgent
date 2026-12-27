@@ -2,7 +2,7 @@ import { choicesFor } from '../../sdk/shared/plan.ts'
 import type { Library, TeamPlan, TeamStep } from '../shared/contracts'
 
 export const collaborationSample =
-  '客户反馈包裹内少了一件配件。请分别提取客户诉求、核对还需要哪些信息，再拟一份回复供我确认。'
+  '客户反馈收到的套装少了一件配件，明天就要出差，希望今天补发或退款。订单显示已签收，仓库还没回复。请分别梳理诉求和时间线、独立核对补发与退款需要的证据及风险，再交叉检查两份结论，拟一份不超过 120 字的客户回复供我确认。'
 
 // Changing people must never add tools or skills. Keep edits and dependency edges,
 // but bind the new member's configured model rather than the old member's model.

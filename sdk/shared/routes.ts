@@ -80,6 +80,7 @@ export function route(method: keyof ApiMethods, args?: unknown): Route {
         { fields: data.fields, session: data.session },
       ]
     case 'start':
+      if (data.autoTeam !== undefined && typeof data.autoTeam !== 'boolean') throw Error('自动协作选项无效')
       return [
         '/runs',
         {
@@ -87,6 +88,7 @@ export function route(method: keyof ApiMethods, args?: unknown): Route {
           ...reference(data.record),
           task: data.task,
           session: data.session,
+          ...(data.autoTeam === true ? { autoTeam: true } : {}),
           ...(data.model === undefined ? {} : { model: identifier(data.model) }),
         },
       ]

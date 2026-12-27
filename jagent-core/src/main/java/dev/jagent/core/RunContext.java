@@ -26,6 +26,9 @@ public final class RunContext {
     public Duration remaining() { return run.remaining(); }
     public List<Message> history() { return history; }
     public Limits limits() { return run.options.limits(); }
+    /** Current consumption across this run. Reservations are still enforced by the run handle. */
+    public RunResult.Usage usage() { return run.usage(); }
+    public int remainingDepth() { return limits().depth() - depth; }
 
     public void check() {
         if (remaining().isZero()) run.stop(RunResult.Status.TIMED_OUT, "Run deadline exceeded");
@@ -36,6 +39,21 @@ public final class RunContext {
         check();
         if (depth >= limits().depth()) run.limit("Delegation depth exceeded");
         return new RunContext(run, path + "/" + Names.check(name), depth + 1, List.of()).invoke(worker, task);
+    }
+
+    /** Public task labels and dependencies for progress views. No prompts, arguments or outputs. */
+    public record PlannedTask(String id, String title, List<String> after) {
+        public PlannedTask {
+            Names.check(id);
+            if (title == null || title.isBlank() || title.length() > 80) throw new IllegalArgumentException("Invalid task title");
+            after = List.copyOf(after);
+            after.forEach(Names::check);
+        }
+    }
+
+    public void announceTeam(String name, List<PlannedTask> steps) {
+        check();
+        run.events.publish(path + "/" + Names.check(name), TEAM_PLANNED, Map.of("steps", List.copyOf(steps)));
     }
 
     public void skipped(String name, String reason) {

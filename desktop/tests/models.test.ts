@@ -76,6 +76,9 @@ test('personal model book validates role references, uniqueness and generation s
 })
 test('chat transport forwards only the authorized model identifier, never configuration or secrets', () => {
   const task = { worker: 'assistant', task: 'test', model: 'm_one', session: 's1' }
+  assert.deepEqual(route('start', { ...task, autoTeam: true }), ['/runs', { ...task, autoTeam: true }])
+  assert.deepEqual(route('start', { ...task, autoTeam: false }), ['/runs', task])
+  assert.throws(() => route('start', { ...task, autoTeam: 'yes' }))
   assert.deepEqual(
     route('start', { ...task, key: 'ignored', endpoint: 'https://example.com', provider: 'compatible' }),
     ['/runs', task],

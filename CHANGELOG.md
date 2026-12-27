@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- Personal and local chats start with the main agent. A single model turn can answer directly or request 2–4 tool-free analyses with explicit dependencies. The main agent receives their reports and synthesizes the response.
+- The desktop shows live progress, cancellation and expandable saved reports. Ctrl+N opens a conversation in personal workspaces. Boards remain available for explicit roles, approvals and handoffs.
+- The Java `AutoTeam` worker shares the current model, cancellation and run limits. API integrations must enable `autoTeam` both on the role and on the request. Existing callers keep their original behavior.
+- The Vue 3 client contracts support the optional request flag. The Spring Boot starter, repository archive and Vue package use the same version.
+
 ## Desktop 0.8.1
 
 - Personal chat and local tasks go directly to the main agent (`assistant`). Restored drafts cannot route a new message to a sample team or a specialist. Configured workspaces still offer their own agents and teams.

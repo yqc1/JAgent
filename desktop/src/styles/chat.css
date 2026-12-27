@@ -189,3 +189,170 @@
     max-height: 42px;
   }
 }
+
+.ja .auto-mode {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: var(--r2);
+  color: var(--muted);
+  background: var(--field);
+  gap: 5px;
+  flex: none;
+}
+.ja .auto-mode[aria-pressed='true'] {
+  color: var(--purple);
+  background: var(--tint);
+}
+.ja .auto-mode:enabled:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--action) 40%, transparent);
+}
+.ja .welcome-actions .auto-advice {
+  align-self: center;
+  margin-right: 8px;
+}
+.ja .auto-progress {
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  color: var(--body);
+  background: color-mix(in srgb, var(--surface) 80%, var(--bg));
+  overflow: hidden;
+}
+.ja .auto-progress summary {
+  list-style: none;
+}
+.ja .auto-progress > summary,
+.ja .auto-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  padding: 13px 16px;
+}
+.ja .auto-progress > summary > svg:first-child {
+  color: var(--purple);
+}
+.ja .auto-progress > summary b {
+  font-size: 14px;
+  color: var(--text);
+}
+.ja .auto-progress > summary span {
+  color: var(--muted);
+  flex: 1;
+}
+.ja .auto-progress summary:focus-visible {
+  outline-offset: -3px;
+}
+.ja .auto-progress summary:hover {
+  background: var(--field);
+}
+.ja .auto-progress[open] > summary > svg:last-child,
+.ja .auto-progress details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.ja .auto-progress ol {
+  margin: 0;
+  padding: 4px 8px 8px;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.ja .auto-progress li + li {
+  border-top: 1px solid var(--line);
+}
+.ja .auto-progress li {
+  --state: var(--muted);
+}
+.ja .auto-progress li[data-state='done'] {
+  --state: var(--green);
+}
+.ja .auto-progress li[data-state='running'] {
+  --state: var(--action);
+}
+.ja .auto-progress li[data-state='failed'] {
+  --state: var(--red);
+}
+.ja .auto-progress li[data-state='skipped'] {
+  --state: var(--amber);
+}
+.ja .auto-progress .auto-line {
+  min-height: 42px;
+  padding: 10px 9px;
+  border-radius: var(--r2);
+}
+.ja .auto-line .auto-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  background: color-mix(in srgb, var(--state) 11%, transparent);
+  border-radius: 50%;
+  color: var(--state);
+}
+.ja .auto-line .auto-title {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.ja .auto-line small {
+  color: var(--state);
+}
+.ja .auto-line .auto-after {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.ja .auto-progress pre {
+  font: 13px/1.7 var(--sans);
+  color: var(--body);
+  max-height: 30vh;
+  overflow: auto;
+  margin: 0 10px 12px 42px;
+}
+@container chat-input (width < 680px) {
+  .ja .chat-shortcut {
+    display: none;
+  }
+  .ja .prompt-tools .chat-model {
+    max-width: 30%;
+  }
+}
+
+.ja .auto-number {
+  color: var(--muted);
+  margin-right: 3px;
+}
+.ja .chat-step:has(.auto-progress[open]) {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.ja .chat-step .auto-progress {
+  background: var(--surface);
+  box-shadow: 0 3px 14px #15133305;
+}
+.ja .auto-progress li[data-state='running'] .auto-dot {
+  background: var(--tint);
+}
+@media (max-height: 720px) {
+  .ja .chat-step .auto-line {
+    min-height: 36px;
+    padding-block: 6px;
+  }
+  .ja .chat-step .auto-progress > summary {
+    padding-block: 10px;
+  }
+  .ja .conversation:not(.chat-home) .chat-dock .prompt-box {
+    padding-block: 11px 9px;
+    gap: 5px;
+  }
+  .ja .conversation:not(.chat-home) .chat-dock .prompt-box .jinput {
+    min-height: 34px;
+  }
+  .ja .conversation:not(.chat-home) .chat-dock {
+    padding-block: 8px 12px;
+  }
+  .ja .chat-reader .chat-limit {
+    gap: 12px;
+  }
+}

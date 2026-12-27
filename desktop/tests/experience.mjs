@@ -56,7 +56,7 @@ try {
   assert(await app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().some((w) => w.isVisible())))
   assert((await get('runtime')).personal)
   const aside = page.locator('aside.rail')
-  await page.waitForFunction(() => document.querySelectorAll('aside .navtree .thread').length >= 7)
+  await aside.locator('.navtree .thread').filter({ hasText: '核对差旅报销' }).waitFor()
   const snap = async (name) => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.invalidate())
     // First read wakes a hidden Chromium compositor. Discard its previous frame.

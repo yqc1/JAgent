@@ -62,10 +62,20 @@ export async function accessWindow(root, entry = desktop, extra = {}) {
     const data = await app.evaluate(async ({ BrowserWindow }) => {
       const wc = BrowserWindow.getAllWindows()[0].webContents
       const options = { stayHidden: true, stayAwake: true }
-      await wc.capturePage(undefined, options)
-      wc.invalidate()
-      await new Promise((resolve) => setTimeout(resolve, 320))
-      return (await wc.capturePage(undefined, options)).toPNG().toString('base64')
+      // Hidden Chromium windows occasionally lose their surface during a resize.
+      // Retry the capture only, never the user action or a model request.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await wc.capturePage(undefined, options)
+          wc.invalidate()
+          await new Promise((resolve) => setTimeout(resolve, 320))
+          return (await wc.capturePage(undefined, options)).toPNG().toString('base64')
+        } catch (error) {
+          if (attempt >= 2 || !String(error).includes('UnknownVizError')) throw error
+          wc.invalidate()
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        }
+      }
     })
     writeFileSync(join(dir, name + '.png'), Buffer.from(data, 'base64'))
   }

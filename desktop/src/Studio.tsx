@@ -88,6 +88,7 @@ function Sidebar() {
   } = useDesk()
   const [folded, setFolded] = useState<string[]>([])
   const [onlyPending, setOnlyPending] = useState(false)
+  const visibleBoards = boards.filter((b) => !runtime.personal || b.id !== 'welcome' || b.tasks > 0)
   const count = pending.length + approvals.length + Number(board.data.approval === 'pending')
   const close = () => (compact ? setNavOpen(false) : setRail(false))
   function group(id: string, title: string, content: ReactNode) {
@@ -127,11 +128,13 @@ function Sidebar() {
       </div>
       <nav className="navblock">
         {nav(
-          '新建任务',
+          runtime.personal ? '新会话' : '新建任务',
           'new',
-          () => setModal({ kind: 'new' }),
-          false,
-          <span className="keytail">{shortcut} N</span>,
+          () => (runtime.personal ? openChat() : setModal({ kind: 'new' })),
+          runtime.personal && page === 'chat' && !session && !chatDrafts.has(chatKey),
+          <span className="keytail" aria-hidden="true">
+            {shortcut} N
+          </span>,
         )}
         {nav(
           '搜索',
@@ -162,44 +165,50 @@ function Sidebar() {
         <div className="split menuhead">
           <span>工作空间</span>
           <div className="r gap4">
-            <IB
-              icon="filter"
-              label="仅看待处理协作"
-              className={cx('small', onlyPending && 'purple')}
-              aria-pressed={onlyPending}
-              onClick={() => setOnlyPending(!onlyPending)}
-              size={15}
-            />
+            {visibleBoards.length > 0 && (
+              <IB
+                icon="filter"
+                label="仅看待处理协作"
+                className={cx('small', onlyPending && 'purple')}
+                aria-pressed={onlyPending}
+                onClick={() => setOnlyPending(!onlyPending)}
+                size={15}
+              />
+            )}
             <IB
               icon="folderPlus"
               label="新建工作区任务"
               className="small"
-              onClick={() => setModal({ kind: 'new' })}
+              onClick={() => {
+                if (compact) close()
+                setModal({ kind: 'new' })
+              }}
               size={15}
             />
           </div>
         </div>
-        {group(
-          'boards',
-          workspaceName,
-          boards
-            .filter((b) => !onlyPending || !!b.pending)
-            .map((b) => (
-              <Hit
-                key={b.id}
-                className={cx(
-                  'side-entry thread',
-                  b.id === board.id && ['team', 'messages'].includes(page) && 'current',
-                )}
-                onClick={() => switchBoard(b.id)}
-                title={b.title}
-              >
-                {!!b.pending && <i className="dot purple" />}
-                <span className="clip">{b.title}</span>
-                <span className="end keytail">{b.tasks} 项</span>
-              </Hit>
-            )),
-        )}
+        {visibleBoards.length > 0 &&
+          group(
+            'boards',
+            runtime.personal ? '协作看板' : workspaceName,
+            visibleBoards
+              .filter((b) => !onlyPending || !!b.pending)
+              .map((b) => (
+                <Hit
+                  key={b.id}
+                  className={cx(
+                    'side-entry thread',
+                    b.id === board.id && ['team', 'messages'].includes(page) && 'current',
+                  )}
+                  onClick={() => switchBoard(b.id)}
+                  title={b.title}
+                >
+                  {!!b.pending && <i className="dot purple" />}
+                  <span className="clip">{b.title}</span>
+                  <span className="end keytail">{b.tasks} 项</span>
+                </Hit>
+              )),
+          )}
         {(panels.length > 0 || board.template === 'retail') &&
           group(
             'panels',
@@ -229,7 +238,7 @@ function Sidebar() {
           'history',
           '会话与运行',
           <>
-            {!!workers.length && (
+            {!runtime.personal && !!workers.length && (
               <Hit
                 className={cx(
                   'side-entry thread',
@@ -319,7 +328,13 @@ function Sidebar() {
           >
             <Face id="me" size={28} />
             <span className="clip">
-              {disconnected ? '服务断开' : identity?.account ? '@' + identity.account.login : runtime.name}
+              {disconnected
+                ? '服务断开'
+                : identity?.account
+                  ? '@' + identity.account.login
+                  : runtime.personal
+                    ? '个人账号'
+                    : runtime.name}
             </span>
           </Hit>
           <div className="r gap4">
@@ -372,6 +387,7 @@ function Topbar() {
     session,
     sessionTitle,
   } = useDesk()
+  const personalChat = runtime.personal && page === 'chat'
   const sections: Partial<Record<Page, string>> = {
     messages: '通信中心',
     inbox: '待我处理',
@@ -398,7 +414,9 @@ function Topbar() {
           />
         )}
         <Hit className="crumb" onClick={() => setModal({ kind: 'search' })} icon="folder">
-          <span className="space-name clip">{workspaceName}</span>
+          <span className="space-name clip">
+            {runtime.personal && !runtime.localTasks ? '个人工作区' : workspaceName}
+          </span>
           <Icon name="right" size={13} />
         </Hit>
         <b className="clip">{sections[page] ?? board.title}</b>
@@ -408,7 +426,7 @@ function Topbar() {
         <Options label="任务视图" items={options} value={page === 'messages' ? 'team' : page} change={go} />
       </div>
       <div className="mast-end r gap10">
-        {(!runtime.personal || board.tasks.length > 0) && (
+        {!personalChat && (!runtime.personal || board.tasks.length > 0) && (
           <Hit className="show-team" aria-label="查看团队" onClick={() => setModal({ kind: 'roster' })}>
             <span className="pile">
               <Face id="atlas" size={22} />
@@ -436,22 +454,24 @@ function Topbar() {
             </Button>
           </>
         ) : (
-          <>
-            {!!library.roles.length && (
-              <Button
-                icon="spark"
-                className="tonal team-plan-btn"
-                aria-label="一句话组队"
-                title="一句话组队"
-                onClick={() => setModal({ kind: 'teamPlan' })}
-              >
-                <span>一句话组队</span>
+          !personalChat && (
+            <>
+              {!!library.roles.length && (
+                <Button
+                  icon="spark"
+                  className="tonal team-plan-btn"
+                  aria-label="一句话组队"
+                  title="一句话组队"
+                  onClick={() => setModal({ kind: 'teamPlan' })}
+                >
+                  <span>一句话组队</span>
+                </Button>
+              )}
+              <Button icon="userplus" className="primary assign-btn" onClick={() => assignment()}>
+                指派 Agent
               </Button>
-            )}
-            <Button icon="userplus" className="primary assign-btn" onClick={() => assignment()}>
-              指派 Agent
-            </Button>
-          </>
+            </>
+          )
         )}
         {page === 'team' && focus && (
           <IB
@@ -498,7 +518,8 @@ function Body() {
 }
 function Workspace({ data, ...props }: Props & { data: Data }) {
   const desk = useWorkbench(props, data)
-  const { rail, compact, navOpen, draw, modal, setModal, notice, disconnected, connect } = desk
+  const { rail, compact, navOpen, draw, modal, setModal, notice, disconnected, connect, runtime, openChat } =
+    desk
   useEffect(() => {
     function shortcuts(e: KeyboardEvent) {
       if (modal || navOpen || draw || e.isComposing) return
@@ -509,13 +530,14 @@ function Workspace({ data, ...props }: Props & { data: Data }) {
         }
         if (e.key.toLowerCase() === 'n') {
           e.preventDefault()
-          setModal({ kind: 'new' })
+          if (runtime.personal) openChat()
+          else setModal({ kind: 'new' })
         }
       }
     }
     window.addEventListener('keydown', shortcuts)
     return () => window.removeEventListener('keydown', shortcuts)
-  }, [modal, navOpen, draw, setModal])
+  }, [modal, navOpen, draw, setModal, runtime.personal, openChat])
   return (
     <Context.Provider value={desk}>
       <div className="shell">

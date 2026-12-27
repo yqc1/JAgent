@@ -71,7 +71,9 @@ function javaPath() {
   if (process.platform === 'win32') {
     if (process.env.LOCALAPPDATA)
       homes.push(
-        join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.6.0', 'JAgent', 'resources', 'runtime'),
+        ...['0.9.0', '0.8.1', '0.8.0', '0.6.0'].map((v) =>
+          join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', v, 'JAgent', 'resources', 'runtime'),
+        ),
         join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.5.1', 'JAgent', 'resources', 'runtime'),
         join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.5.0', 'JAgent', 'resources', 'runtime'),
         join(process.env.LOCALAPPDATA, 'JAgent', 'Desktop', '0.2.0', 'JAgent', 'resources', 'runtime'),
@@ -93,8 +95,8 @@ async function startJava() {
   const classes = existsSync(join(root, 'lib', 'examples.jar'))
     ? [join(root, 'lib', 'examples.jar'), join(root, 'lib', 'server.jar')]
     : [
-        resolve(repo, 'jagent-examples/target/jagent-examples-0.6.0.jar'),
-        resolve(repo, 'jagent-server/target/jagent-server-0.6.0-all.jar'),
+        resolve(repo, 'jagent-examples/target/jagent-examples-0.9.0.jar'),
+        resolve(repo, 'jagent-server/target/jagent-server-0.9.0-all.jar'),
       ]
   if (!classes.every((file) => existsSync(file)))
     throw Error('请先在仓库根目录执行 mvn package，生成 Java 示例和服务。')
@@ -163,7 +165,13 @@ function proxy(req, res, backend, path) {
     headers['Last-Event-ID'] = last
   }
   const upstream = request(
-    { host: local, port: backend.port, path: '/v1' + path, method: req.method, headers },
+    {
+      host: local,
+      port: backend.port,
+      path: '/v1' + path,
+      method: req.method,
+      headers,
+    },
     (response) => {
       res.writeHead(response.statusCode ?? 502, {
         'Content-Type': response.headers['content-type'] ?? 'application/json',

@@ -1,5 +1,7 @@
 import { runProblem } from '../shared/provider-errors'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AutoProgress } from './AutoProgress'
+import { liveSteps, transcript } from './auto-team'
 import { chatTargets } from './chat-targets'
 import { assignments } from '../shared/models'
 import { collaborationSample } from './plan-roles'
@@ -22,6 +24,7 @@ const labels: Record<string, string> = {
 }
 const events: Record<string, string> = {
   RUN_STARTED: '开始执行',
+  TEAM_PLANNED: '主 Agent 分派子任务',
   WORKER_STARTED: '角色开始',
   WORKER_FINISHED: '角色交付',
   WORKER_FAILED: '角色失败',
@@ -327,6 +330,8 @@ export function RunPane({
   const { run, result } = view
   const problem = result?.status === 'FAILED' ? runProblem(result.error) : undefined
   const summary = result?.usage ?? run.usage
+  const tasks = liveSteps(timeline, !!result)
+  const focused = compact && tasks.length > 0 && !result
   return (
     <div className="stack gap12 run-pane">
       <div className="split">
@@ -341,12 +346,13 @@ export function RunPane({
           </Button>
         )}
       </div>
-      {run.model && run.model !== 'offline' && run.model !== 'registered' && (
+      {!focused && run.model && run.model !== 'offline' && run.model !== 'registered' && (
         <small className="wrap">本次模型 · {modelName(run.model)}</small>
       )}
       {run.approvals.map((a) => (
         <ApprovalCard key={a.id} request={a} disabled={pending} act={(allow) => action(a.id, allow)} />
       ))}
+      <AutoProgress tasks={tasks} live={!result} interrupted={!!result && result.status !== 'SUCCEEDED'} />
       {gap && <small className="amber">早期事件超出缓存窗口，最终结果以服务端记录为准。</small>}
       {result ? (
         <div>
@@ -367,31 +373,37 @@ export function RunPane({
           )}
         </div>
       ) : (
-        Object.entries(deltas).map(([path, value]) => (
-          <div className="stack" key={path}>
-            <small>{path}</small>
-            <pre className="wrap result-copy">{value}</pre>
-          </div>
-        ))
-      )}
-      <small>
-        模型 {summary.modelCalls} 次 · 工具 {summary.toolCalls} 次 · 输入 {summary.inputTokens} / 输出{' '}
-        {summary.outputTokens} tokens
-        {result ? ' · ' + (result.elapsedMillis / 1000).toFixed(2) + ' 秒' : ''}
-      </small>
-      <details className="transcript" open={!compact && !result}>
-        <summary>执行过程 · {timeline.length} 个事件</summary>
-        <div className="stack tight run-log box-scroll">
-          {timeline.map((event) => (
-            <div key={event.sequence} className="r event-row">
-              <time>{time(event.timestamp, true)}</time>
-              <b className="clip">{events[event.type] ?? event.type}</b>
-              <small className="clip grow">{event.path}</small>
-              <span className="clip">{String(event.data.tool ?? event.data.status ?? '')}</span>
+        Object.entries(deltas)
+          .filter(([path]) => !tasks.length || !/\/auto\/t[1-4]$/.test(path))
+          .map(([path, value]) => (
+            <div className="stack" key={path}>
+              {!compact && <small>{path}</small>}
+              <pre className="wrap result-copy">{value}</pre>
             </div>
-          ))}
-        </div>
-      </details>
+          ))
+      )}
+      {!focused && (
+        <>
+          <small>
+            模型 {summary.modelCalls} 次 · 工具 {summary.toolCalls} 次 · 输入 {summary.inputTokens} / 输出{' '}
+            {summary.outputTokens} tokens
+            {result ? ' · ' + (result.elapsedMillis / 1000).toFixed(2) + ' 秒' : ''}
+          </small>
+          <details className="transcript" open={!compact && !result}>
+            <summary>执行过程 · {timeline.length} 个事件</summary>
+            <div className="stack tight run-log box-scroll">
+              {timeline.map((event) => (
+                <div key={event.sequence} className="r event-row">
+                  <time>{time(event.timestamp, true)}</time>
+                  <b className="clip">{events[event.type] ?? event.type}</b>
+                  <small className="clip grow">{event.path}</small>
+                  <span className="clip">{String(event.data.tool ?? event.data.status ?? '')}</span>
+                </div>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
       {!!result?.outputs.length && (
         <details className="transcript">
           <summary>角色输出 · {result.outputs.length}</summary>
@@ -423,22 +435,29 @@ const writingSample =
   '把下面的会议记录整理成待办表，列出负责人、截止日期和待确认事项。\n\n周一例会：小陈周三提交报价，小林周四核对库存。客户的到货日期还没确认。'
 
 function FirstActions({ draft, write }: { draft: string; write: (text: string) => void }) {
-  const { setModal, library } = useDesk()
+  const { setModal, autoTeam } = useDesk()
   const typed = !!draft.trim()
   return (
     <div className="welcome-actions" aria-label="会话快捷操作">
-      <button type="button" onClick={() => write(typed ? draft : writingSample)}>
-        <Icon name="msg" size={19} />
-        <b>{typed ? '继续编辑' : '试写会议待办'}</b>
-      </button>
-      {!!library.roles.length && (
-        <button
-          type="button"
-          onClick={() => setModal({ kind: 'teamPlan', goal: typed ? draft.trim() : collaborationSample })}
-        >
-          <Icon name="spark" size={19} />
-          <b>{typed ? '用草稿组队' : '体验多智能体协作'}</b>
-        </button>
+      {typed ? (
+        <small className="auto-advice">
+          {autoTeam
+            ? '按需拆成 2–4 项，沿用当前模型，可能增加费用。'
+            : '主 Agent 独立处理，本工作区已关闭自动协作。'}
+        </small>
+      ) : (
+        <>
+          <button type="button" onClick={() => write(writingSample)}>
+            <Icon name="msg" size={16} />
+            <b>试写会议待办</b>
+          </button>
+          {autoTeam && (
+            <button type="button" onClick={() => write(collaborationSample)}>
+              <Icon name="flow" size={16} />
+              <b>试试自动协作</b>
+            </button>
+          )}
+        </>
       )}
       <button type="button" aria-label="本地任务" onClick={() => setModal({ kind: 'local' })}>
         <Icon name="folder" size={19} />
@@ -460,6 +479,8 @@ export function Chat() {
     report,
     session,
     setSession,
+    autoTeam,
+    setAutoTeam,
     chatKey,
     setModal,
     chatDrafts,
@@ -503,9 +524,27 @@ export function Chat() {
   useEffect(() => {
     if (session) void loadSession()
   }, [session, loadSession])
-  const messages = captured?.messages.filter((m) => m.role !== 'TOOL' && m.text.trim()) ?? []
+  const messages = useMemo(() => transcript(captured?.messages ?? []), [captured])
   useEffect(() => {
-    if (reader.current && offset === 0) reader.current.scrollTop = reader.current.scrollHeight
+    const node = reader.current
+    if (!node || offset !== 0) return
+    node.scrollTop = node.scrollHeight
+    if (!tracked || !node.firstElementChild) return
+    // Keep a live plan in view as rows arrive, but allow the user to read earlier messages.
+    let follow = true
+    const moved = () => {
+      follow = node.scrollHeight - node.scrollTop - node.clientHeight < 32
+    }
+    const resize = new ResizeObserver(() => {
+      if (follow) node.scrollTop = node.scrollHeight
+    })
+    resize.observe(node)
+    resize.observe(node.firstElementChild)
+    node.addEventListener('scroll', moved)
+    return () => {
+      node.removeEventListener('scroll', moved)
+      resize.disconnect()
+    }
   }, [tracked, captured, offset])
   async function submit() {
     if (!draft.trim() || active || submitting || !worker) return
@@ -515,6 +554,7 @@ export function Chat() {
         task: draft,
         worker,
         session: sessionId,
+        ...(runtime.personal && worker === 'assistant' && autoTeam ? { autoTeam: true } : {}),
         ...(role && role.models.length > 1 && selectedModel ? { model: selectedModel } : {}),
       })
       setSubmitted(draft)
@@ -595,7 +635,7 @@ export function Chat() {
               {!runtime.personal && <small>{sessionId}</small>}
             </div>
             <div className="r">
-              {latest && (
+              {latest && !tracked && (
                 <Button className="textbtn" icon="waveform" onClick={() => openRun(latest.id)}>
                   执行过程
                 </Button>
@@ -661,7 +701,9 @@ export function Chat() {
             </Button>
           )}
           {messages.slice(-(60 + offset)).map((m, i) =>
-            m.role === 'USER' ? (
+            m.team ? (
+              <AutoProgress key={i} tasks={m.team} />
+            ) : m.role === 'USER' ? (
               <pre className="user-bubble wrap" key={i}>
                 {m.text}
               </pre>
@@ -677,7 +719,7 @@ export function Chat() {
           )}
           {!!submitted && <pre className="user-bubble wrap">{submitted}</pre>}
           {tracked && (
-            <div className="chat-step">
+            <div className="chat-step" data-live={!!active}>
               <RunPane id={tracked} key={tracked} onFinish={finished} compact />
               {recover && submitted && !draft && (
                 <Button
@@ -718,7 +760,9 @@ export function Chat() {
                   : local
                     ? '描述需要处理的文件或任务…'
                     : runtime.personal
-                      ? '给主 Agent 发消息…'
+                      ? autoTeam
+                        ? '告诉我你的目标，我会按需拆分任务…'
+                        : '给主 Agent 发消息…'
                       : '输入目标或继续当前任务…'
               }
               onChange={(e) => setDraft(e.target.value)}
@@ -748,6 +792,24 @@ export function Chat() {
                     if (draft) setDraft(draft, next, '')
                   }}
                 />
+              )}
+              {runtime.personal && (
+                <Hit
+                  className="auto-mode"
+                  icon="flow"
+                  size={15}
+                  aria-label="自动协作"
+                  aria-pressed={autoTeam}
+                  disabled={!!active || submitting}
+                  title={
+                    autoTeam
+                      ? '主 Agent 可按需调用 2–4 个子任务，额外调用可能计费。点击关闭'
+                      : '当前由主 Agent 独立处理。点击启用自动协作'
+                  }
+                  onClick={() => setAutoTeam(!autoTeam)}
+                >
+                  {autoTeam ? '自动协作' : '独立处理'}
+                </Hit>
               )}
               {role && role.models.length > 1 ? (
                 <Select

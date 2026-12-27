@@ -2,6 +2,7 @@ package dev.jagent.server;
 
 import dev.jagent.core.*;
 import dev.jagent.business.*;
+import dev.jagent.team.AutoTeam;
 import dev.jagent.team.Team;
 import dev.jagent.team.board.*;
 
@@ -179,8 +180,16 @@ public final class Backend implements AutoCloseable {
     }
 
     public RunHandle submit(String worker, String task, String session, String model, OperationPanel.Reference reference) {
+        return submit(worker, task, session, model, reference, false);
+    }
+
+    /** Automatic delegation needs both a trusted role grant and an explicit per-turn request. */
+    public RunHandle submit(String worker, String task, String session, String model,
+                            OperationPanel.Reference reference, boolean autoTeam) {
         var target = workers.get(Names.check(worker));
         if (target == null) throw new IllegalArgumentException("Unknown worker");
+        if (autoTeam && (reference != null || !(library instanceof ConfiguredLibrary bindings)
+                || !bindings.permitsAutoTeam(worker))) throw new IllegalArgumentException("当前角色未启用自动协作");
         if (reference != null) {
             if (model != null) throw new IllegalArgumentException("Record assistant uses the registered host model");
             if (session != null) throw new IllegalArgumentException("Record questions require an isolated run");
@@ -195,6 +204,7 @@ public final class Backend implements AutoCloseable {
         } else if (model != null) {
             throw new IllegalArgumentException("当前工作区不支持切换模型");
         }
+        if (autoTeam) target = new AutoTeam((Agent) target);
         return start(worker, target, task, session, options, model);
     }
 

@@ -11,7 +11,7 @@ if (!profile || !existsSync(join(profile, 'models.json')) || process.env.JAGENT_
 process.env.JAGENT_TEST_SILENT = '1'
 const ui = await modelWindow(profile, 'planning-live', true)
 try {
-  const { app, page, dialog, click, field, get, mast } = ui
+  const { app, page, dialog, click, field, get } = ui
   assert(
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((w) => !w.isVisible())),
   )
@@ -22,7 +22,8 @@ try {
   const snapshot = async () => (await get('boards')).boards.map((b) => [b.id, b.version, b.tasks])
   const before = await snapshot()
   const runs = new Set((await get('runs')).map((r) => r.id))
-  await click('一句话组队', mast)
+  await click('新建工作区任务')
+  await click('手动分工', dialog)
   assert.equal(await field('规划方式').inputValue(), '')
   await field('协作目标').fill(
     '为虚构的蓝鲸书店制订客服交接方案。严格分两步，先核对咨询记录要点，再汇总为交接清单。每步写一句话。',

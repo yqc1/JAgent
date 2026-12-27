@@ -4,7 +4,7 @@ One component can supply a typed tool and a form that use the same business meth
 
 ## 1. Add the project repository
 
-[Download a standalone Spring + Vue project](https://github.com/yqc1/JAgent/releases/download/v0.6.0/JAgent-Spring-Vue-0.6.0.zip) or follow the [source example](../examples/spring-vue). The ZIP contains the JAgent dependencies, Maven wrapper and Vue package. The build downloads third-party dependencies.
+[Download a standalone Spring + Vue project](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Spring-Vue-0.9.0.zip) or follow the [source example](../examples/spring-vue). The ZIP contains the JAgent dependencies, Maven wrapper and Vue package. The build downloads third-party dependencies.
 
 For existing applications, use the fixed-version project feed. The feed is hosted on GitHub Pages, separately from Maven Central. Restrict it to `dev.jagent` in your build infrastructure where possible.
 
@@ -19,7 +19,9 @@ For existing applications, use the fixed-version project feed. The feed is hoste
 </repositories>
 ```
 
-Alternatively, download the [repository ZIP](https://github.com/yqc1/JAgent/releases/download/v0.6.0/jagent-maven-0.6.0.zip) or build locally.
+The Pages feed retains the 0.6.0 coordinates. To stage this public feed offline, place the original `jagent-maven-0.6.0.zip` in `dist/` before running `java scripts/StageMaven.java sdk/vue/tour-dist/maven`. The script checks the archive digest and otherwise downloads that version from this project's release. The default `java scripts/StageMaven.java` command only stages the current checkout and needs no download.
+
+Alternatively, download the [repository ZIP](https://github.com/yqc1/JAgent/releases/download/v0.9.0/jagent-maven-0.9.0.zip) or build locally.
 
 From the root of a checkout of this version, install the starter and the modules it needs in your local Maven repository. The package is not published to Maven Central.
 
@@ -33,7 +35,7 @@ Add this dependency to an existing Spring Boot application.
 <dependency>
   <groupId>dev.jagent</groupId>
   <artifactId>jagent-spring-boot-starter</artifactId>
-  <version>0.6.0</version>
+  <version>0.9.0</version>
 </dependency>
 ```
 
