@@ -89,7 +89,13 @@ export function ProviderSetup({ account, connected }: Props) {
     fail('')
     if ('endpoint' in input || 'apiKey' in input) options([])
     if ('endpoint' in input) reveal(false)
-    edit({ ...item, ...input, ...('endpoint' in input ? { apiKey: undefined, hasKey: false } : {}) })
+    const inferred = item.model && item.name === item.model.slice(0, 54)
+    edit({
+      ...item,
+      ...input,
+      ...(inferred && 'model' in input ? { name: '' } : {}),
+      ...('endpoint' in input ? { apiKey: undefined, hasKey: false } : {}),
+    })
   }
   function select(provider: KeyProvider) {
     if (!book || item?.provider === provider) return
@@ -112,7 +118,7 @@ export function ProviderSetup({ account, connected }: Props) {
       if (item.id === saved?.id && item.hasKey && !item.apiKey?.trim() && ids.includes(saved.model))
         cannotList(false)
       options(ids)
-      if (!ids.includes(item.model)) edit({ ...item, model: ids[0] })
+      if (!ids.includes(item.model)) update({ model: ids[0] })
     } catch (e) {
       report(e)
     } finally {
@@ -294,6 +300,7 @@ export function ProviderSetup({ account, connected }: Props) {
               {choices.length ? (
                 <Select
                   id="access-model"
+                  describe={() => ({ icon: 'cube' })}
                   label="模型 ID"
                   value={item.model}
                   items={choices.map((id) => [id, id])}

@@ -19,6 +19,37 @@ function reference(value: unknown) {
   return { record: { panelId: identifier(ref.panelId), recordId } }
 }
 
+function employees(input: unknown, enabled: unknown) {
+  if (input === undefined) return {}
+  if (enabled !== true || !Array.isArray(input) || input.length < 1 || input.length > 4)
+    throw Error('自动协作每次可用 1 至 4 位员工')
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  return {
+    employees: Array.from(input, (row) => {
+      if (
+        !row ||
+        typeof row.id !== 'string' ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(row.id) ||
+        typeof row.name !== 'string' ||
+        /[\p{Cc}\p{Cf}]/u.test(row.name) ||
+        !row.name.trim() ||
+        row.name.length > 40 ||
+        typeof row.brief !== 'string' ||
+        !row.brief.trim() ||
+        row.brief.length > 2400 ||
+        Object.keys(row).length !== 3
+      )
+        throw Error('请核对员工编号、名称和职责')
+      const name = row.name.trim()
+      if (ids.has(row.id) || names.has(name)) throw Error('员工编号和名称不能重复')
+      ids.add(row.id)
+      names.add(name)
+      return { id: row.id, name, brief: row.brief }
+    }),
+  }
+}
+
 export type Route = [string, unknown?]
 export function route(method: keyof ApiMethods, args?: unknown): Route {
   const data = (args ?? {}) as Record<string, unknown>
@@ -88,6 +119,7 @@ export function route(method: keyof ApiMethods, args?: unknown): Route {
           ...reference(data.record),
           task: data.task,
           session: data.session,
+          ...employees(data.employees, data.autoTeam),
           ...(data.autoTeam === true ? { autoTeam: true } : {}),
           ...(data.model === undefined ? {} : { model: identifier(data.model) }),
         },

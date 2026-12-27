@@ -32,7 +32,14 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
   function patch(part: Partial<ModelEntry>) {
     if ('endpoint' in part || 'auth' in part || 'apiKey' in part) setIds([])
     clear()
-    change({ ...item, ...part, ...('endpoint' in part ? { apiKey: undefined, hasKey: false } : {}) })
+    // Only inferred labels follow renames. Preserve a user's own model alias.
+    const inferred = !!item.model && item.name === item.model.slice(0, 54)
+    change({
+      ...item,
+      ...part,
+      ...(inferred && 'model' in part ? { name: '' } : {}),
+      ...('endpoint' in part ? { apiKey: undefined, hasKey: false } : {}),
+    })
   }
   function provider(value: Provider) {
     if (value === item.provider) return
@@ -41,7 +48,7 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
     const next = newEntry(value, item.id)
     if (requiresKey && value !== 'llama') next.auth = 'key'
     if (requiresKey && value === 'compatible') next.endpoint = ''
-    change({ ...next, name: item.name })
+    change({ ...next, name: item.name === item.model.slice(0, 54) ? '' : item.name })
   }
   async function request(kind: 'test' | 'list' | FileKind) {
     if (disabled) return
@@ -96,6 +103,7 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
           <Select
             label="服务商"
             id="model-provider"
+            describe={(id) => ({ icon: id === 'llama' ? 'monitor' : id === 'compatible' ? 'link' : 'cube' })}
             disabled={disabled}
             value={item.provider}
             items={(Object.keys(providers) as Provider[]).map(
@@ -171,6 +179,7 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
                 <Select<ModelEntry['auth']>
                   label="凭据方式"
                   id="model-credential"
+                  describe={(id) => ({ icon: { key: 'lock', env: 'terminal', none: 'bypass' }[id] })}
                   disabled={disabled}
                   value={item.auth}
                   items={[
@@ -249,6 +258,7 @@ export function ModelFields({ requiresKey, primary, item, disabled, busy, setBus
         {showOptions && (
           <Select
             label="可用模型"
+            describe={() => ({ icon: 'cube' })}
             disabled={disabled}
             value={ids.includes(item.model) ? item.model : ''}
             items={[['', '选择可用模型', true], ...ids.map((id) => [id, id] as [string, string])]}

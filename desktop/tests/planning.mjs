@@ -55,7 +55,7 @@ try {
   ])
     await resize(...size)
   const before = await snapshot()
-  await click('一句话组队', mast)
+  await click('任务分工', mast)
   await field('协作目标').fill('核对库存和在途采购，整理一份补货建议')
   await click('生成分工', dialog)
   await button('仅创建任务', dialog).waitFor()

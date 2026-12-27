@@ -6,7 +6,7 @@ if not defined JAGENT_JAVA_HOME if exist "%USERPROFILE%\.jdks\21\bin\javac.exe" 
 set "JAVA=java.exe"
 if defined JAVA_HOME set "JAVA=%JAVA_HOME%\bin\java.exe"
 "%JAVA%" -version >nul 2>&1 || goto :missing
-set "JAR=jagent-server\target\jagent-server-0.9.0-all.jar"
+set "JAR=jagent-server\target\jagent-server-0.10.0-all.jar"
 if exist "%~dp0jagent.jar" set "JAR=jagent.jar"
 if not exist "%JAR%" (
   call mvnw.cmd -q -pl jagent-server -am -DskipTests package

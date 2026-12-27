@@ -112,6 +112,15 @@ public final class RunContext {
         return invokeTool(call, tool, true);
     }
 
+    static final String HOST_CALL = "jagent_host_";
+
+    List<Message> callForTurn(Tool tool, com.fasterxml.jackson.databind.JsonNode arguments) throws Exception {
+        var call = new Message.Call(HOST_CALL + UUID.randomUUID(), tool.spec().name(), Json.write(arguments));
+        String result = invokeTool(call, tool, true);
+        return List.of(new Message(Message.Role.ASSISTANT, "", List.of(call), null, null),
+                Message.tool(call.id(), result));
+    }
+
     String tool(Message.Call call, Tool tool) throws Exception {
         return invokeTool(call, tool, false);
     }

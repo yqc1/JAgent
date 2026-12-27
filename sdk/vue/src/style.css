@@ -1,4 +1,5 @@
 @import '../../shared/prose.css';
+@import '../../shared/choice-menu.css';
 @import './widget.css';
 @import './water.css';
 @import './team-review.css';
@@ -491,6 +492,13 @@
   opacity: 0.9;
 }
 .jg-kit .jg-select {
+  --choice-bg: var(--jg-bg);
+  --choice-fg: var(--jg-fg);
+  --choice-sub: var(--jg-muted);
+  --choice-line: var(--jg-line);
+  --choice-hover: var(--jg-hover);
+  --choice-accent: var(--jg-accent);
+  --choice-tint: var(--jg-soft);
   cursor: pointer;
   padding-right: 20px;
 }
@@ -533,9 +541,38 @@
   border-radius: 8px;
   text-overflow: ellipsis;
 }
-.jg-kit .jg-select option {
-  background: var(--jg-bg);
-  color: var(--jg-fg);
+@supports not (appearance: base-select) {
+  .jg-kit .jg-select option {
+    background: var(--jg-bg);
+    color: var(--jg-fg);
+  }
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .jg-kit select.jg-select {
+    display: flex;
+    padding-inline-end: 12px;
+    gap: 9px;
+  }
+  .jg-kit .jg-select::picker-icon {
+    content: '';
+    width: 7px;
+    height: 7px;
+    flex: none;
+    margin-inline-start: auto;
+    align-self: center;
+    border-inline-end: 1.5px solid var(--jg-muted);
+    border-bottom: 1.5px solid var(--jg-muted);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 0.15s;
+  }
+  .jg-kit .jg-select:open::picker-icon {
+    border-color: var(--jg-accent);
+    transform: translateY(2px) rotate(225deg);
+  }
+  .jg-kit .jg-select:open {
+    border-color: var(--jg-accent);
+    box-shadow: 0 0 0 3px var(--jg-soft);
+  }
 }
 .jg-kit .jg-check {
   display: flex;

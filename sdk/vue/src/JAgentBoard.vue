@@ -305,7 +305,7 @@ defineExpose({ refresh: () => refresh(), planTeam })
         :disabled="busy"
         @click="planTeam()"
       >
-        <Icon name="spark" />一句话组队
+        <Icon name="spark" />任务分工
       </button>
       <button
         v-if="!fixed && id && !plannerOpen"

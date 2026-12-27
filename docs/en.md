@@ -1,6 +1,6 @@
 # JAgent Desktop
 
-[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Desktop-0.9.0-windows-x64-portable.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
+[Download Windows x64](https://github.com/yqc1/JAgent/releases/download/v0.10.0/JAgent-Desktop-0.10.0-windows-x64-portable.zip) · [View the walkthrough](https://yqc1.github.io/JAgent/?lang=en) · [GitHub identity](github.md#english)
 
 Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the whole ZIP into a user applications folder such as `%LOCALAPPDATA%\Programs`, then open `JAgent/JAgent.exe`. Java, Electron and GitHub CLI are included. The preview is unsigned. The interface is in Chinese.
 
@@ -10,8 +10,8 @@ Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the whole 
 2. [Pick a provider](images/desktop-provider.png), enter your own API key, then select or enter a model. Check the destination before entering a key for a compatible service. **验证并进入工作台** sends a short model request that may incur charges. Verification failure keeps the workspace locked.
 3. On return, automatic verification checks the model catalog. If the key expired or the provider has no catalog, replace the key or verify manually. Change models under **模型与服务**. You can sign out via **偏好设置 → 退出登录**. This keeps GitHub CLI signed in.
 4. [Personal chat](images/desktop-start.png) sends messages directly to the main agent (`assistant`). Use Ctrl+Enter to send. Pick a model from the composer without changing the recipient. The customer support team is an optional example. Custom Java workspaces can still expose their own agents and teams.
-5. **自动协作** is on by default in personal chat. Try **试试自动协作** to fill an example. Send it when ready. The main agent can use 2–4 tool-free analyses on the selected model. Expand the [progress card](images/desktop-auto-team.png) for dependencies and [saved results](images/desktop-auto-result.png). Extra calls can cost more. Select **独立处理** to keep the main agent working alone. The workspace remembers this setting.
-6. For [a persistent team](images/desktop-dependencies.png), go to **协作 → 一句话组队**. To reuse a chat draft, click the **＋** next to 工作空间, then **手动分工 → 生成分工**. Expand each task to review its agent, model, prompt, tools and skills. **仅创建任务** saves the local plan without starting a run. **创建并执行** starts ready tasks and can incur charges. Dependent tasks wait for their inputs. Check paused work before resuming it after a restart.
+5. Open **我的员工** to create a named assistant, or type `帮我建个周报助理` and approve the editable proposal. Local rules match names and keywords in personal chat. With **自动协作** on, check the participants and estimated calls before sending. **本次主 Agent 独立处理** skips them once. **接手编辑** stops further work and lets you edit. [How handoffs work](auto-team.md) · [Browser assistants](employees.md#english)
+6. Use **任务分工** in a configured board to review each task's capabilities and dependencies. You may enable the customer example explicitly under **模型与服务 → Agent 绑定** and open **＋ → 手动分工**. **仅创建任务** saves a plan, while **创建并执行** dispatches ready tasks and may incur charges. Verify paused work before resuming it.
 7. To try the exercises below, choose **偏好设置 → 返回离线示例**. To return to your models, use **返回启动配置** on a standard launch.
 
 Keys are encrypted on this device and bound to the GitHub account and endpoint. Desktop 0.7 profiles carry over. For older, unbound profiles, enter your key again. The [browser replay](https://yqc1.github.io/JAgent/?case=stock&lang=en) remains available without a key.
@@ -26,7 +26,7 @@ Some Windows `tar.exe` versions skip Chinese filenames on systems using other la
 | 验收本次交付 | Accept the 94-unit proposal locally. This places no order. |
 | 切换演练 → 差旅归属 | Compare two documents. Exit before answering and restart to resume the same decision. |
 | 再次演练 | Start a new round after approval. Keep the previous files and messages. |
-| 一句话组队 | Describe a goal, preview roles and limits, and decide when to dispatch. |
+| 任务分工 | Describe a goal, preview roles and limits, and decide when to dispatch. |
 | 偏好设置 | Change appearance, sign out or switch to the offline workspace. |
 
 ## Architecture

@@ -286,6 +286,13 @@
   line-height: 1.5;
   min-height: 3em;
 }
+.d-home .d-try {
+  display: inline-block;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 550;
+  margin: 14px 0 4px;
+}
 .d-practice {
   padding: clamp(64px, 7vw, 118px) 0;
   background: linear-gradient(#11121b, #101018);

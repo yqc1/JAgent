@@ -1,3 +1,4 @@
+import { collaborationSample } from '../src/plan-roles.ts'
 // Gate integration with the real preload, Java provider and encrypted storage, plus local identity and HTTP fixtures.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -345,6 +346,21 @@ try {
     await snap('workspace')
     await page.locator('.ja').evaluate((el) => (el.dataset.mode = 'light'))
     await snap('chat-light')
+    const firstRoles = await page.evaluate(async () =>
+      (await window.jagent.call('boards')).library.roles.map((r) => r.id),
+    )
+    assert.deepEqual(firstRoles, ['assistant'])
+    await click('新建工作区任务')
+    assert.equal(await button('手动分工').count(), 0)
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await manage()
+    await click('Agent 绑定')
+    await field('启用客户咨询示例').check()
+    await click('保存并应用')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await field('会话输入').waitFor()
+    console.log('PASS · only the main agent on first use, legacy example after explicit opt-in')
     const normal = await field('会话输入').evaluate((el) => el.clientHeight)
     await field('会话输入').fill('多行草稿\n'.repeat(30))
     assert(
@@ -368,9 +384,9 @@ try {
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     assert.equal(await field('会话输入').inputValue(), sample)
     await field('会话输入').fill('')
-    await starts.getByText('试试自动协作', { exact: true }).click()
-    const example = await field('会话输入').inputValue()
-    assert(example.includes('客户') && example.includes('自动协作'))
+    assert.equal(await starts.getByText('试试自动协作', { exact: true }).count(), 0)
+    await starts.getByText('创建第一位员工', { exact: true }).waitFor()
+    await field('会话输入').fill(collaborationSample)
     assert.equal(await page.getByRole('dialog').count(), 0)
     assert.equal(posts().length, beforePlan)
     await click('新建工作区任务')

@@ -199,7 +199,9 @@ function Summary({ task: t }: { task: Task }) {
   const file = board.files.find((f) => f.id === t.output)
   const q = board.messages.findLast((m) => m.kind === 'question' && m.from.id === t.id && current(board, m))
   const approval = approvals.find((a) => a.run.id === t.run)
-  const [confirm, setConfirm] = useState<'stop' | 'reopen' | null>(null)
+  // A decision belongs to the rendered board revision, never to the next item with the same task ID.
+  const [pendingAction, setConfirm] = useState<{ type: 'stop' | 'reopen'; version: number } | null>(null)
+  const confirm = pendingAction?.version === board.version ? pendingAction.type : null
   const waitingOn =
     t.status === 'queued' || t.status === 'paused'
       ? unfinishedDeps(board, t)
@@ -220,7 +222,7 @@ function Summary({ task: t }: { task: Task }) {
       }
   const runAction = async (type: Action) => {
     if (type === 'stop') {
-      setConfirm('stop')
+      setConfirm({ type: 'stop', version: board.version })
       return
     }
     await command({ type, input: { task: t.id } })
@@ -318,7 +320,7 @@ function Summary({ task: t }: { task: Task }) {
             </Button>
           )}
           {incoming && board.data.approval !== 'approved' && (
-            <Button icon="refresh" onClick={() => setConfirm('reopen')}>
+            <Button icon="refresh" onClick={() => setConfirm({ type: 'reopen', version: board.version })}>
               重新确认在途
             </Button>
           )}
@@ -363,6 +365,7 @@ function Summary({ task: t }: { task: Task }) {
                       confirm === 'stop'
                         ? { type: 'stop', input: { task: t.id } }
                         : { type: 'reopen', input: {} },
+                      pendingAction?.version,
                     )
                     if (ok) setConfirm(null)
                   }}
@@ -444,7 +447,7 @@ export function Inspector() {
           ]}
         />
       </div>
-      <div className="infoBody box-scroll" key={t.id + tab + t.revision}>
+      <div className="infoBody box-scroll" key={JSON.stringify([board.id, t.id, t.run, t.revision, tab])}>
         {tab === 'config' ? (
           <Configuration task={t} />
         ) : tab === 'messages' ? (

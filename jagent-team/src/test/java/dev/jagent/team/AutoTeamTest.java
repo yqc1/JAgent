@@ -13,164 +13,205 @@ import static org.junit.jupiter.api.Assertions.*;
 @Timeout(12)
 class AutoTeamTest {
     private static final String PLAN = """
-            {"tasks":[{"title":"成本","task":"calculate costs","after":[]},
-                      {"title":"风险","task":"review risks","after":[]},
-                      {"title":"复核","task":"cross-check the cost","after":[1]}]}
+            {"tasks":[{"employee":1,"task":"calculate costs","after":[]},
+                      {"employee":2,"task":"review risks","after":[]},
+                      {"employee":3,"task":"cross-check the cost","after":[1]}]}
             """;
+    private static final List<AutoTeam.Employee> STAFF = List.of(employee("成本助理", "only-cost"),
+            employee("风险助理", "only-risk"), employee("复核助理", "only-check"));
+
+    private static AutoTeam.Employee employee(String name, String brief) {
+        return new AutoTeam.Employee(UUID.randomUUID().toString(), name, brief);
+    }
+
+    private static boolean planning(Model.Request request) {
+        return request.system().contains("Plan the approved employee");
+    }
+
+    private static boolean summarizing(Model.Request request) {
+        return request.system().contains("Review the employee reports");
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode reports(Model.Request request) {
+        var prompt = Json.parse(request.messages().getLast().text());
+        assertEquals(AutoTeam.TOOL, prompt.get("operation").asText());
+        var result = Json.parse(prompt.get("result").asText());
+        assertEquals("jagent.team.v1", result.get("kind").asText());
+        return result.get("tasks");
+    }
 
     private static Agent main(Model model) {
         return Agent.builder().name("assistant").model(model).instructions("Keep source references.").build();
     }
 
-    @Test void aDirectAnswerNeedsNoPlanningCallAndDoesNotModifyTheOriginalAgent() {
+    @Test void anEmptyRosterAlwaysGoesDirectlyToTheMainAgent() {
         var original = main((request, send) -> {
-            assertEquals(List.of(AutoTeam.TOOL), request.tools().stream().map(Tool.Spec::name).toList());
+            assertTrue(request.tools().isEmpty());
             assertTrue(request.system().contains("Keep source references."));
             return Model.Reply.text("Hi");
         });
-        var result = new AutoTeam(original).run("hello");
-        assertEquals("Hi", result.requireText());
-        assertEquals(1, result.usage().modelCalls());
-        assertEquals(0, result.usage().toolCalls());
-        assertEquals(1, result.outputs().size());
-        assertTrue(original.tools().isEmpty());
-    }
-
-    @Test void independentTasksRunInParallelAndOnlyDeclaredReportsFlowToChildren() throws Exception {
-        var barrier = new CyclicBarrier(2);
-        var store = new MemorySessions();
-        var settings = RunOptions.defaults().withSession(store, "dialog");
-        var main = main((request, send) -> {
-            var last = request.messages().getLast();
-            if (request.tools().isEmpty()) {
-                assertEquals(1, request.messages().size());
-                assertFalse(last.text().contains("private chat"));
-                if (last.text().startsWith("cross-check")) {
-                    assertTrue(last.text().contains("cost result"));
-                    assertFalse(last.text().contains("risk result"));
-                    return Model.Reply.text("checked");
-                }
-                barrier.await(4, TimeUnit.SECONDS);
-                return Model.Reply.text(last.text().startsWith("calculate") ? "cost result" : "risk result");
-            }
-            if (last.role() == Message.Role.USER) return Model.Reply.call("team1", AutoTeam.TOOL, PLAN);
-            var reports = Json.parse(last.text()).get("tasks");
-            assertEquals(3, reports.size());
-            assertEquals("checked", reports.get(2).path("text").asText());
-            assertEquals("risk result", reports.get(1).path("text").asText());
-            return Model.Reply.text("Combined answer");
-        });
-        var restricted = main.restrictedTo(List.of(), t -> t).tools(Tool.of(
-                new Tool.Spec("private_tool", "parent only", Json.parse("{}"), Tool.Risk.WRITE),
-                (args, ctx) -> { throw new AssertionError(); })).build();
-        var worker = new AutoTeam(restricted);
-        for (int turn = 1; turn <= 2; turn++) {
-            var handle = worker.start("private chat " + turn, settings);
-            var result = handle.await();
-            assertEquals("Combined answer", result.requireText());
-            assertEquals(5, result.usage().modelCalls());
-            assertEquals(1, result.usage().toolCalls());
-            var plan = handle.eventsAfter(0, Duration.ZERO).stream()
-                    .filter(e -> e.type() == RunEvent.Type.TEAM_PLANNED).findFirst().orElseThrow();
-            assertEquals("assistant/auto", plan.path());
-            assertFalse(Json.write(plan.data()).contains("calculate costs"));
-            assertTrue(result.outputs().stream().anyMatch(o -> o.path().equals("assistant/auto/t3")));
-            var session = store.get("dialog");
-            assertEquals(turn, session.revision());
-            assertEquals(turn * 4, session.messages().size());
-            assertEquals("Combined answer", session.messages().getLast().text());
-        }
-    }
-
-    @Test void independentWorkCanOmitDependencies() {
-        var worker = new AutoTeam(main((request, send) -> {
-            if (request.tools().isEmpty()) return Model.Reply.text("ok");
-            var last = request.messages().getLast();
-            if (last.role() == Message.Role.USER)
-                return Model.Reply.call("plan", AutoTeam.TOOL, PLAN.replace(",\"after\":[]", ""));
-            var rows = Json.parse(last.text()).get("tasks");
-            assertTrue(rows.get(0).path("after").isEmpty());
-            assertTrue(rows.get(1).path("after").isEmpty());
-            assertEquals("t1", rows.get(2).path("after").get(0).textValue());
-            return Model.Reply.text("verified");
-        }));
-        assertEquals("verified", worker.run("check").requireText());
-    }
-
-    @Test void insufficientBudgetKeepsTheDirectPathAndAccountsForEarlierToolCalls() {
-        var direct = new AutoTeam(main((request, send) -> {
-            assertTrue(request.tools().isEmpty());
-            return Model.Reply.text("direct");
-        }));
-        for (var limits : List.of(new Limits(3, 1, 2, 2, 2000, 2048, Duration.ofSeconds(5)),
-                new Limits(5, 0, 2, 2, 2000, 2048, Duration.ofSeconds(5)),
-                new Limits(5, 1, 1, 2, 2000, 2048, Duration.ofSeconds(5)))) {
-            assertEquals("direct", direct.start("test", RunOptions.defaults().withLimits(limits)).await().requireText());
-        }
-        var calls = new AtomicInteger();
-        var agent = main((request, send) -> switch (calls.getAndIncrement()) {
-            case 0 -> Model.Reply.call("read", "gather", "{}");
-            case 1 -> Model.Reply.call("plan", AutoTeam.TOOL, PLAN);
-            default -> {
-                assertTrue(request.messages().getLast().text().contains("Insufficient budget"));
-                yield Model.Reply.text("direct recovery");
-            }
-        }).restrictedTo(List.of(), t -> t)
-                .tools(Tool.of(new Tool.Spec("gather", "read", Json.parse("{}"), Tool.Risk.READ), (args, ctx) -> "ok"))
-                .build();
-        var budget = new Limits(5, 3, 2, 2, 2000, 2048, Duration.ofSeconds(5));
-        var result = new AutoTeam(agent).start("test", RunOptions.defaults().withLimits(budget)).await();
-        assertEquals("direct recovery", result.requireText());
-        assertEquals(3, result.usage().modelCalls());
-        assertEquals(1, result.outputs().size());
-    }
-
-    @Test void invalidGraphsAndExtraGrantsAreRejectedBeforeAnyAnalystStarts() {
-        for (String invalid : List.of(PLAN.replace("[1]", "[3]"), PLAN.replace("[1]", "[1,1]"),
-                PLAN.replace("[1]", "[4294967297]"), PLAN.replace("review risks", "calculate costs"),
-                PLAN.replace("\"成本\"", "\"成本\",\"model\":\"unauthorized\""),
-                "{\"tasks\":[]}", "{\"tasks\":[{\"title\":\"only\",\"task\":\"test\",\"after\":[]}]}")) {
-            var agent = new AutoTeam(main((request, send) -> {
-                var last = request.messages().getLast();
-                if (last.role() == Message.Role.USER) return Model.Reply.call("x", AutoTeam.TOOL, invalid);
-                assertTrue(last.text().startsWith("Tool failed:"));
-                return Model.Reply.text("Direct recovery");
-            }));
-            var result = agent.run("check");
-            assertEquals("Direct recovery", result.requireText());
-            assertEquals(2, result.usage().modelCalls());
+        for (var worker : List.of(new AutoTeam(original), new AutoTeam(original, List.of()))) {
+            var result = worker.run("delegate all of this");
+            assertEquals("Hi", result.requireText());
+            assertEquals(1, result.usage().modelCalls());
+            assertEquals(0, result.usage().toolCalls());
             assertEquals(1, result.outputs().size());
         }
     }
 
-    @Test void aFailedBranchSkipsOnlyItsDependentsAndTheSameTurnCannotDispatchTwice() {
-        var calls = new AtomicInteger();
-        var agent = new AutoTeam(main((request, send) -> {
+    @Test void parallelWorkThenHandoffSendsOnlyDutyAndDeclaredReportsAndStoresAnAuditableSession() throws Exception {
+        var barrier = new CyclicBarrier(2);
+        var store = new MemorySessions();
+        var settings = RunOptions.defaults().withSession(store, "dialog");
+        main((r, s) -> Model.Reply.text("previous reply")).start("private chat", settings).await().requireText();
+        var original = main((request, send) -> {
+            assertTrue(request.tools().isEmpty());
             var last = request.messages().getLast();
-            if (request.tools().isEmpty()) {
-                if (last.text().startsWith("calculate")) throw new IllegalStateException("model failure");
-                assertEquals("review risks", last.text());
-                return Model.Reply.text("risk report");
+            assertEquals(Message.Role.USER, last.role());
+            if (summarizing(request)) {
+                assertEquals("private chat", request.messages().getFirst().text());
+                var rows = reports(request);
+                assertEquals("成本助理", rows.get(0).get("title").asText());
+                assertEquals("amount", rows.get(0).get("text").asText());
+                assertEquals("caveat", rows.get(1).get("text").asText());
+                assertEquals("verified", rows.get(2).get("text").asText());
+                assertEquals("t1", rows.get(2).get("after").get(0).asText());
+                return Model.Reply.text("reviewed");
             }
-            return switch (calls.incrementAndGet()) {
-                case 1 -> Model.Reply.call("one", AutoTeam.TOOL, PLAN);
-                case 2 -> {
-                    var tasks = Json.parse(last.text()).get("tasks");
-                    assertEquals("failed", tasks.get(0).get("status").textValue());
-                    assertEquals("done", tasks.get(1).get("status").textValue());
-                    assertEquals("skipped", tasks.get(2).get("status").textValue());
-                    yield Model.Reply.call("two", AutoTeam.TOOL, PLAN);
-                }
-                default -> {
-                    assertTrue(last.text().contains("Already delegated"));
-                    yield Model.Reply.text("Incomplete");
-                }
-            };
-        }));
-        var result = agent.run("test");
-        assertEquals("Incomplete", result.requireText());
+            assertEquals(1, request.messages().size());
+            assertFalse(last.text().contains("private chat"));
+            if (planning(request)) {
+                assertEquals(3, Json.parse(last.text()).get("employees").size());
+                assertTrue(last.text().contains("current request"));
+                return Model.Reply.text(PLAN);
+            }
+            assertFalse(last.text().contains("current request"));
+            if (last.text().contains("only-check")) {
+                assertTrue(last.text().contains("amount"));
+                assertFalse(last.text().contains("caveat"));
+                return Model.Reply.text("verified");
+            }
+            assertTrue(last.text().contains("only-cost") != last.text().contains("only-risk"));
+            barrier.await(4, TimeUnit.SECONDS);
+            return Model.Reply.text(last.text().contains("only-cost") ? "amount" : "caveat");
+        });
+        var role = original.restrictedTo(List.of(), t -> t).tools(Tool.of(
+                new Tool.Spec("private_tool", "private", Json.parse("{\"type\":\"object\"}"), Tool.Risk.READ),
+                (args, ctx) -> { throw new AssertionError(); })).build();
+        var result = new AutoTeam(role, STAFF).start("current request", settings).await();
+        assertEquals("reviewed", result.requireText());
         assertEquals(5, result.usage().modelCalls());
-        assertEquals(2, result.usage().toolCalls());
+        assertEquals(1, result.usage().toolCalls());
+        var saved = store.get("dialog").messages();
+        assertEquals(6, saved.size());
+        assertEquals("current request", saved.get(2).text());
+        assertEquals(saved.get(3).calls().getFirst().id(), saved.get(4).callId());
+        assertFalse(Json.write(saved).contains("only-cost"));
+        assertFalse(Json.write(saved).contains("only-risk"));
+        assertEquals(1, role.tools().size());
+        var next = main((r, s) -> {
+            assertEquals(5, r.messages().size());
+            assertTrue(r.messages().stream().noneMatch(m -> m.role() == Message.Role.TOOL || !m.calls().isEmpty()));
+            assertEquals("reviewed", r.messages().get(3).text());
+            return Model.Reply.text("ok");
+        });
+        assertEquals("ok", next.start("next", settings).await().requireText());
+    }
+
+    @Test void aSingleEmployeeNeedsNoPlannerAndCannotOverrideToolPolicy() {
+        var employee = STAFF.getFirst();
+        var calls = new AtomicInteger();
+        var role = main((request, send) -> {
+            calls.incrementAndGet();
+            assertFalse(planning(request));
+            return Model.Reply.text(summarizing(request) ? "reviewed" : "draft");
+        });
+        var worker = new AutoTeam(role, List.of(employee));
+        assertEquals("reviewed", worker.run("summarize").requireText());
+        assertEquals(2, calls.get());
+        var denied = RunOptions.defaults().withPolicy((path, spec, args) -> {
+            assertEquals(employee.id(), args.at("/employees/0/id").asText());
+            assertFalse(Json.write(args).contains("only-cost"));
+            assertEquals(2, args.get("modelCalls").asInt());
+            return Policy.Decision.DENY;
+        });
+        assertNotEquals(RunResult.Status.SUCCEEDED, worker.start("decline", denied).await().status());
+        assertEquals(2, calls.get());
+        assertThrows(IllegalArgumentException.class, () -> new AutoTeam(role, List.of(employee, employee)));
+        assertThrows(IllegalArgumentException.class, () -> new AutoTeam.Employee("bad", "user", "task"));
+        assertThrows(IllegalArgumentException.class, () -> employee("x", ""));
+        assertThrows(IllegalArgumentException.class, () -> new AutoTeam(role, List.of(employee, employee(employee.name(), "x"))));
+    }
+
+    @Test void onlyEarlierTasksAndApprovedDistinctEmployeesAreAccepted() {
+        var reordered = EmployeePlan.parse("""
+                {"tasks":[{"employee":2,"task":"first"},{"employee":1,"task":"second","after":[1]}]}
+                """, 2);
+        assertEquals(2, reordered.getFirst().employee());
+        assertEquals(List.of("t1"), reordered.getLast().after());
+        for (String invalid : List.of(PLAN.replace("[1]", "[3]"), PLAN.replace("[1]", "[1,1]"),
+                PLAN.replace("[1]", "[1.1]"), PLAN.replace("[1]", "null"),
+                PLAN.replace("calculate costs", " "), PLAN.replace(":2,", ":1,"),
+                PLAN.replace(":2,", ":4,"), PLAN.replace(":2,", ":2,\"tools\":[],"),
+                PLAN.replace("\"tasks\":", "\"grant\":true,\"tasks\":"), "[]", "nothing")) {
+            var worker = new AutoTeam(main((request, send) -> {
+                assertTrue(planning(request));
+                return Model.Reply.text(invalid);
+            }), STAFF);
+            var result = worker.run("review");
+            assertEquals(RunResult.Status.FAILED, result.status(), invalid);
+            assertEquals(1, result.usage().modelCalls());
+        }
+    }
+
+    @Test void preflightProtectsTheWholeBudgetIncludingPlanningAndEscapedNames() {
+        for (var limits : List.of(new Limits(4, 1, 2, 2, 2000, 2048, Duration.ofSeconds(5)),
+                new Limits(5, 0, 2, 2, 2000, 2048, Duration.ofSeconds(5)),
+                new Limits(5, 1, 1, 2, 2000, 2048, Duration.ofSeconds(5)),
+                new Limits(5, 1, 2, 2, 2000, 128, Duration.ofSeconds(5)))) {
+            var worker = new AutoTeam(main((r, s) -> { throw new AssertionError(); }), STAFF);
+            var result = worker.start("review", RunOptions.defaults().withLimits(limits)).await();
+            assertEquals(RunResult.Status.FAILED, result.status());
+            assertEquals(0, result.usage().modelCalls());
+        }
+    }
+
+    @Test void smallReportBudgetTruncatesContentWithoutDroppingAnEmployee() {
+        var people = List.of(employee("A".repeat(30), "a"), employee("B".repeat(30), "b"),
+                employee("C".repeat(30), "c"), employee("D".repeat(30), "d"));
+        var worker = new AutoTeam(main((request, send) -> {
+            if (planning(request)) return Model.Reply.text(PLAN.strip().replace("}]}", "},{\"employee\":4,\"task\":\"d\"}]}"));
+            if (!summarizing(request)) return Model.Reply.text("B".repeat(100));
+            var rows = reports(request);
+            assertEquals(4, rows.size());
+            for (var row : rows) {
+                assertEquals("done", row.get("status").asText());
+                assertTrue(row.get("text").asText().endsWith("…"));
+            }
+            return Model.Reply.text("ok");
+        }), people);
+        var limits = new Limits(6, 1, 2, 2, 2000, 512, Duration.ofSeconds(5));
+        var result = worker.start("check", RunOptions.defaults().withLimits(limits)).await();
+        assertEquals("ok", result.requireText());
+    }
+
+    @Test void aFailedBranchSkipsOnlyItsDependentsAndStillReportsPartialWork() {
+        var worker = new AutoTeam(main((request, send) -> {
+            if (planning(request)) return Model.Reply.text(PLAN);
+            if (summarizing(request)) {
+                var rows = reports(request);
+                assertEquals("failed", rows.get(0).get("status").asText());
+                assertEquals("done", rows.get(1).get("status").asText());
+                assertEquals("skipped", rows.get(2).get("status").asText());
+                return Model.Reply.text("partial");
+            }
+            if (request.messages().getFirst().text().contains("only-cost")) throw new IllegalStateException("down");
+            return Model.Reply.text("ok");
+        }), STAFF);
+        var result = worker.run("check");
+        assertEquals("partial", result.requireText());
+        assertEquals(4, result.usage().modelCalls());
+        assertEquals(1, result.usage().toolCalls());
     }
 
     @Test void cancellationStopsTheWholeTeamAndDoesNotCommitAnUnfinishedAnswer() throws Exception {
@@ -178,11 +219,11 @@ class AutoTeamTest {
         var started = new CountDownLatch(2);
         var stopped = new CountDownLatch(2);
         var worker = new AutoTeam(main((request, send) -> {
-            if (!request.tools().isEmpty()) return Model.Reply.call("plan", AutoTeam.TOOL, PLAN);
+            if (planning(request)) return Model.Reply.text(PLAN);
             started.countDown();
             try { Thread.sleep(8000); return Model.Reply.text("late"); }
             finally { stopped.countDown(); }
-        }));
+        }), STAFF);
         var handle = worker.start("stop", RunOptions.defaults().withSession(store, "cancelled"));
         assertTrue(started.await(3, TimeUnit.SECONDS));
         assertTrue(handle.cancel());

@@ -131,6 +131,7 @@ console.log('Verified 9 Java traces · 8 travel reviews and a supplier delay aff
 
 for (const name of [
   'desktop-auto-team',
+  'desktop-web-review',
   'desktop-workbench',
   'desktop-permissions',
   'desktop-changes',

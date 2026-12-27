@@ -74,6 +74,7 @@ try {
     await field('温度').fill('0.35')
     await field('最大输出 tokens').fill('220')
     await click('Agent 绑定', dialog)
+    await field('启用客户咨询示例').check()
     await field('核对信息的模型').selectOption({ label: '复核专家' })
     await snap('roles')
     await click('保存并应用', dialog)

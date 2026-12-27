@@ -13,7 +13,7 @@
 
 `board.version` 是并发控制版本。`task.revision` 对应指派版本。`artifact.version` 对应来源任务的交付次数。SSE 传输最新版本通知，允许合并中间变化。事件摘要保留最近 2048 条，运行的详细事件使用 `/v1/runs/{id}/events`。每条命令带独立 commandId、读取时的 expectedVersion、type 和 input。服务记录最近 1024 个命令及其内容指纹。相同命令重试返回当前状态，重用编号并修改内容或版本过期都会收到 409。
 
-## 一句话组队
+## 任务分工
 
 `POST /v1/plans` 接受 1 至 2000 字目标。已有空间传 `boardId`。省略时按空白空间预览，确认后先创建空白空间。`record` 需要对应面板的授权记录。`model` 可选，必须来自 `GET /v1/boards` 的 `planners`。省略时使用业务规则或通用规划。模型规划只发送目标与角色简介，最多一次请求，规划器不能使用工具。服务端会校验返回的角色、依赖和汇总关系。工作流策略可以通过 `BoardLibrary.plan` 扩展。
 

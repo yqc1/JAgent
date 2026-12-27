@@ -112,7 +112,7 @@ await launch(async (p, size, snap) => {
   await p.keyboard.press('Control+n')
   await p.getByLabel('任务名称').fill('自由组队')
   await button(p, '创建协作任务').click()
-  await button(p, '一句话组队').waitFor()
+  await button(p, '任务分工').waitFor()
   await button(p.locator('.mast'), '指派 Agent').waitFor()
   console.log(
     'PASS · saved owner checkpoint, narrow inspector, two decisions isolated, return to regular work',

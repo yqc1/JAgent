@@ -38,16 +38,25 @@ export function nameFor(item: ModelEntry) {
 function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook) => void }) {
   const { runtime } = useDesk()
   const fallback = book.entries.find((e) => e.id === book.defaultId)
+  function describe(id: string) {
+    const entry = book.entries.find((m) => m.id === id)
+    if (!entry) return { icon: 'link' }
+    return {
+      icon: entry.provider === 'llama' ? 'monitor' : 'cube',
+      note: entry.model && nameFor(entry) !== entry.model ? entry.model : providers[entry.provider].title,
+    }
+  }
   const choices = book.entries.map((entry): [string, string] => [entry.id, nameFor(entry)])
   return (
     <div className="stack gap20">
       <div className="stack tight">
         <h2>Agent 模型绑定</h2>
-        <small>设置个人工作区的默认分工。单次指派和会话还可以临时选用其他模型。</small>
+        <small>日常对话默认使用主 Agent 的模型。会话中可以单独切换。</small>
       </div>
       <Field label="工作区默认模型" id="default-model">
         <Select
           id="default-model"
+          describe={describe}
           label="工作区默认模型"
           items={choices.map(
             ([id, label]) =>
@@ -63,26 +72,41 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
       </Field>
       <div className="divider" />
       <div className="stack gap10">
-        {roles.map((role, i) => (
-          <div className="model-binding" key={role}>
-            <Face id={['atlas', 'lumen', 'echo', 'nova'][i]} size={36} />
-            <div className="stack tight">
-              <b>{assignments[role]}</b>
-              <small>{i > 0 ? '内置协作角色' : '个人会话与本地任务'}</small>
+        {roles
+          .filter((role) => role === 'assistant' || book.customerExample)
+          .map((role, i) => (
+            <div className="model-binding" key={role}>
+              <Face id={['atlas', 'lumen', 'echo', 'nova'][i]} size={36} />
+              <div className="stack tight">
+                <b>{assignments[role]}</b>
+                <small>{i > 0 ? '仅用于客户咨询示例' : '个人会话与本地任务'}</small>
+              </div>
+              <Select
+                label={assignments[role] + '的模型'}
+                describe={describe}
+                value={book.bindings[role] ?? ''}
+                items={[['', '跟随默认 · ' + (fallback ? nameFor(fallback) : '')], ...choices]}
+                change={(value) => change({ ...book, bindings: { ...book.bindings, [role]: value } })}
+              />
             </div>
-            <Select
-              label={assignments[role] + '的模型'}
-              value={book.bindings[role] ?? ''}
-              items={[['', '跟随默认 · ' + (fallback ? nameFor(fallback) : '')], ...choices]}
-              change={(value) => change({ ...book, bindings: { ...book.bindings, [role]: value } })}
-            />
-          </div>
-        ))}
+          ))}
       </div>
-      <Notice icon="flow" title="内置协作示例 · 客户咨询">
-        日常对话只发给主
-        Agent。运行此示例时，事实梳理与核对信息并行执行，汇总撰写会收到两项产出。请仅选择能接收这些业务数据的服务。
-      </Notice>
+      <div className="stack gap6">
+        <Check
+          label="启用客户咨询示例"
+          checked={!!book.customerExample}
+          change={(customerExample) => change({ ...book, customerExample })}
+        >
+          启用客户咨询示例
+        </Check>
+        <small>保存后加载演示面板和三个示例角色。关闭后隐藏这些入口，旧任务记录仍保留。</small>
+      </div>
+      {book.customerExample && (
+        <Notice icon="flow" title="内置协作示例 · 客户咨询">
+          日常对话只发给主
+          Agent。运行此示例时，事实梳理与核对信息并行执行，汇总撰写会收到两项产出。请仅选择能接收这些业务数据的服务。
+        </Notice>
+      )}
     </div>
   )
 }

@@ -135,7 +135,11 @@ async function practiceWorkspace(write) {
   await click('载入练习示例', dialog)
   await dialog.getByText('MCP 服务 · travel', { exact: true }).waitFor()
   assert(!(await field('允许申请修改文件').isChecked()))
-  if (write) await field('允许申请修改文件').check({ force: true })
+  assert(!(await field('加入练习角色').isChecked()))
+  if (write) {
+    await field('允许申请修改文件').check({ force: true })
+    await field('加入练习角色').check({ force: true })
+  }
   if (write) await snap('setup')
   await click('进入工作区', dialog)
   await dialog.waitFor({ state: 'hidden' })
@@ -225,6 +229,7 @@ try {
   assert.deepEqual(assistant.skills, ['expense-check', 'meeting-actions'])
   assert.equal(library.tools.find((t) => t.id === 'travel_total').risk, 'EXTERNAL')
   assert(!assistant.defaultTools.includes('travel_total'))
+  assert.deepEqual(library.roles.map((r) => r.id).sort(), ['assistant', 'researcher', 'writer'])
   assert(!library.roles.find((r) => r.id === 'researcher').tools.includes('write_file'))
   assert(!library.roles.find((r) => r.id === 'writer').tools.includes('travel_total'))
   await snap('home')
@@ -259,6 +264,10 @@ try {
   assert.equal((await get('sessions')).length, 0)
   const ro = await practiceWorkspace(false)
   assert.notEqual(ro.namespace, access.namespace)
+  assert.deepEqual(
+    (await get('boards')).library.roles.map((r) => r.id),
+    ['assistant'],
+  )
   assert(!(await get('workers')).some((w) => w.tools.includes('write_file') || w.tools.includes('edit_file')))
   assert.equal((await get('sessions')).length, 0)
   await leave()

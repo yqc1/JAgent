@@ -186,6 +186,12 @@ public final class Backend implements AutoCloseable {
     /** Automatic delegation needs both a trusted role grant and an explicit per-turn request. */
     public RunHandle submit(String worker, String task, String session, String model,
                             OperationPanel.Reference reference, boolean autoTeam) {
+        return submit(worker, task, session, model, reference, autoTeam, List.of());
+    }
+
+    public RunHandle submit(String worker, String task, String session, String model,
+                            OperationPanel.Reference reference, boolean autoTeam, List<AutoTeam.Employee> employees) {
+        if (!employees.isEmpty() && !autoTeam) throw new IllegalArgumentException("Employee work requires autoTeam");
         var target = workers.get(Names.check(worker));
         if (target == null) throw new IllegalArgumentException("Unknown worker");
         if (autoTeam && (reference != null || !(library instanceof ConfiguredLibrary bindings)
@@ -204,7 +210,7 @@ public final class Backend implements AutoCloseable {
         } else if (model != null) {
             throw new IllegalArgumentException("当前工作区不支持切换模型");
         }
-        if (autoTeam) target = new AutoTeam((Agent) target);
+        if (!employees.isEmpty()) target = new AutoTeam((Agent) target, employees);
         return start(worker, target, task, session, options, model);
     }
 

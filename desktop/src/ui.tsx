@@ -137,9 +137,17 @@ export function Field({
     </div>
   )
 }
+export type ChoiceDetail = {
+  icon?: string
+  name?: string
+  note?: string
+  badge?: string
+}
+
 export function Select<T extends string>({
   label,
   caption,
+  describe,
   id,
   value,
   items,
@@ -149,6 +157,7 @@ export function Select<T extends string>({
 }: {
   label: string
   caption?: string
+  describe?: (key: T) => ChoiceDetail | undefined
   id?: string
   value: T
   items: ReadonlyArray<readonly [T, string, boolean?]>
@@ -157,10 +166,40 @@ export function Select<T extends string>({
   className?: string
 }) {
   const title = items.find(([key]) => key === value)?.[1]
+  const choices = items.map(([key, title, off]) => {
+    const detail = describe?.(key)
+    if (!detail)
+      return (
+        <option key={key} value={key} disabled={off}>
+          {title}
+        </option>
+      )
+    const { icon, name = title, note, badge } = detail
+    return (
+      <option
+        key={key}
+        value={key}
+        disabled={off}
+        aria-label={[name, note, badge].filter(Boolean).join(' · ')}
+      >
+        {icon && (
+          <span className="choice-symbol">
+            <Icon name={icon} size={17} />
+          </span>
+        )}
+        <span className="choice-copy" data-note={note}>
+          {name}
+        </span>
+        {badge && <span className="choice-badge" data-label={badge} />}
+      </option>
+    )
+  })
   return (
     <span className={cx('jselect', className)}>
       <select
         id={id}
+        className="ja-picker"
+        data-detailed={!!describe || undefined}
         aria-label={label}
         title={title}
         value={value}
@@ -171,11 +210,14 @@ export function Select<T extends string>({
         <button type="button" className="select-caption" tabIndex={-1}>
           {caption ?? title}
         </button>
-        {items.map(([key, title, off]) => (
-          <option key={key} value={key} disabled={off}>
-            {title}
-          </option>
-        ))}
+        {describe ? (
+          <optgroup label={label}>
+            <legend>{label}</legend>
+            {choices}
+          </optgroup>
+        ) : (
+          choices
+        )}
       </select>
       <Icon name="down" size={14} />
     </span>

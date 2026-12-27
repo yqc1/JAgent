@@ -21,7 +21,7 @@ function PlanRow({
   locked: boolean
   edit: (next: TeamStep) => void
 }) {
-  const { library, modelName, runtime } = useDesk()
+  const { library, modelName, modelDetails, runtime } = useDesk()
   const available = library.roles.filter((r) => r.models.length > 0)
   const canAssign = runtime.personal && available.length > 1
   const { spec, id } = step
@@ -54,6 +54,11 @@ function PlanRow({
               <Field label="执行 Agent" id={'team-agent-' + id}>
                 <Select
                   label="执行 Agent"
+                  describe={(key) => ({
+                    icon: 'person',
+                    name: available.find((r) => r.id === key)?.label,
+                    note: key,
+                  })}
                   id={'team-agent-' + id}
                   value={spec.agent}
                   disabled={locked}
@@ -92,6 +97,7 @@ function PlanRow({
                   <Select
                     id={'team-model-' + id}
                     label="执行模型"
+                    describe={modelDetails}
                     value={spec.model}
                     disabled={locked}
                     items={models.map((m) => [m, modelName(m)] as const)}
@@ -190,7 +196,13 @@ export function TeamPlanner({ record, initialGoal }: { record?: RecordReference;
   const [model, choose] = useState('')
   const seed =
     initialGoal ??
-    (page === 'chat' && runtime.personal && !record ? chatDrafts.get(chatKey)?.text?.trim() : '') ??
+    (page === 'chat' &&
+    runtime.personal &&
+    !record &&
+    !chatDrafts.get(chatKey)?.localOnly &&
+    !chatDrafts.get(chatKey)?.text.includes('@')
+      ? chatDrafts.get(chatKey)?.text?.trim()
+      : '') ??
     ''
   const [goal, write] = useState(record ? '核对当前单据并汇总处理建议' : seed.length <= 2000 ? seed : '')
   const [draft, preview] = useState<TeamPlan>()
@@ -245,7 +257,7 @@ export function TeamPlanner({ record, initialGoal }: { record?: RecordReference;
   }
   return (
     <Modal
-      title="一句话组队"
+      title={runtime.personal ? '示例分工' : '任务分工'}
       subtitle={record?.recordId}
       icon="spark"
       className="team-plan"

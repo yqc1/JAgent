@@ -317,7 +317,7 @@
   display: block;
   min-width: 0;
 }
-.ja .jselect svg {
+.ja .jselect > svg {
   position: absolute;
   top: 50%;
   right: 11px;
@@ -536,92 +536,86 @@
   transform: none;
 }
 
-/* Electron's customizable select keeps form values, native type-ahead and keyboard support. */
-@supports (appearance: base-select) {
-  .ja .jselect select,
-  .ja .jselect select::picker(select) {
-    appearance: base-select;
-  }
-  .ja .jselect select::picker-icon {
-    display: none;
-  }
-  .ja .jselect select {
-    align-items: center;
-  }
-  .ja .jselect select > .select-caption {
-    display: block;
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    pointer-events: none;
-    line-height: inherit;
-    text-align: start;
-    color: inherit;
-    padding: 0;
-    background: none;
-  }
-  .ja .jselect select::picker(select) {
-    box-sizing: border-box;
-    min-inline-size: max(anchor-size(width), min(168px, 90vw));
-    max-inline-size: min(392px, 92vw);
-    max-block-size: min(340px, 43vh);
-    margin-block: 5px;
-    padding: 5px;
-    border-radius: 13px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-    box-shadow:
-      0 12px 34px #0d0b2321,
-      0 2px 7px #1211270b;
-    font: 400 13px/1.5 var(--sans);
-    scrollbar-width: thin;
-    overscroll-behavior: contain;
-  }
-  .ja .jselect select option {
-    display: flex;
-    align-items: center;
-    min-height: 34px;
-    padding: 7px 10px;
-    gap: 14px;
-    border-radius: 8px;
-    color: var(--body);
-    cursor: pointer;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .ja .jselect select option::checkmark {
-    content: '';
-    order: 1;
-    margin-left: auto;
-    width: 11px;
-    height: 6px;
-    flex: none;
-    border-left: 1.8px solid currentColor;
-    border-bottom: 1.8px solid currentColor;
-    transform: translateY(-2px) rotate(-45deg);
-  }
-  .ja .jselect select option:checked {
-    background: var(--tint);
-    color: var(--purple);
-    font-weight: 600;
-  }
-  .ja .jselect select option:enabled:not(:checked):is(:hover, :focus-visible) {
-    background: var(--raised);
-    color: var(--text);
-  }
-  .ja .jselect select option:focus-visible {
-    outline: 1px solid var(--action);
-    outline-offset: -1px;
-  }
-  .ja .jselect select option:disabled {
-    color: var(--sub);
-    cursor: not-allowed;
-  }
-  .ja .jselect select:open + svg {
-    transform: translateY(-50%) rotate(180deg);
-    color: var(--action);
-  }
+.ja .jselect select {
+  --choice-bg: var(--surface);
+  --choice-fg: var(--text);
+  --choice-sub: var(--muted);
+  --choice-accent: var(--purple);
+  --choice-line: var(--line);
+  --choice-hover: var(--raised);
+  --choice-tint: var(--tint);
+  transition:
+    background var(--transition),
+    border-color var(--transition),
+    box-shadow var(--transition);
+}
+.ja .jselect > svg {
+  transition:
+    transform var(--transition),
+    color var(--transition);
+}
+.ja .jselect select:enabled:is(:hover, :open) {
+  border-color: color-mix(in srgb, var(--action) 42%, var(--strong));
+}
+.ja .jselect select:open + svg {
+  transform: translateY(-50%) rotate(180deg);
+  color: var(--action);
+}
+.ja .select-caption {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  padding: 0;
+  background: none;
+}
+.ja .choice-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  background: var(--field);
+  border-radius: 10px;
+}
+.ja option:checked .choice-symbol {
+  color: var(--purple);
+  background: color-mix(in srgb, var(--surface) 86%, var(--purple));
+}
+.ja .choice-copy {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  font-weight: 520;
+}
+.ja .choice-copy[data-note]::after {
+  content: attr(data-note);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.ja .choice-badge::after {
+  content: attr(data-label);
+}
+.ja .ja-picker legend {
+  padding: 2px 10px 6px;
+  font: 500 12px/1.5 var(--sans);
+  color: var(--muted);
+}
+.ja .choice-badge {
+  flex: none;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 6px;
 }

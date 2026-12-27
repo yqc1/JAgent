@@ -24,7 +24,8 @@ try {
     assert.ok(!readFileSync(join(packed, 'dist/index.js'), 'utf8').includes(word))
   }
   // Keep the small widget snippets copyable against the actual installed declarations.
-  const docs = readFileSync(join(packed, 'README.md'), 'utf8').split('## 接入一张业务单据')[0]
+  const readme = readFileSync(join(packed, 'README.md'), 'utf8')
+  const docs = readme.split('## 接入一张业务单据')[0]
   const examples = Array.from(docs.matchAll(/`{3}vue\r?\n([\s\S]*?)`{3}/g))
   assert.equal(examples.length, 2)
   for (const [index, block] of examples.entries())
@@ -35,6 +36,12 @@ try {
     join(host, 'example', 'mount-widget.ts'),
     mount[1] + '\nbot.update({badge:1})\nbot.unmount()\n',
   )
+  const employee = readme
+    .split('## 让已授权的员工处理一次任务')[1]
+    ?.split('## 注入已有网关')[0]
+    .match(/\x60{3}vue\r?\n([\s\S]*?)\x60{3}/)
+  assert.ok(employee)
+  writeFileSync(join(host, 'example', 'EmployeeExample.vue'), employee[1])
   // No vite/client or wildcard module declaration. Check the standalone public imports too.
   writeFileSync(
     join(host, 'example', 'StrictImport.ts'),

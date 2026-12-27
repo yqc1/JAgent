@@ -78,16 +78,16 @@ function dispatch(start: boolean) {
 }
 </script>
 <template>
-  <section class="jg-stack jg-team" aria-label="组队预览">
+  <section class="jg-stack jg-team" aria-label="分工预览">
     <div class="jg-row jg-wrap">
       <span class="jg-mark"><Icon name="spark" :size="18" /></span>
-      <h3 class="jg-subtitle jg-grow">一句话组队</h3>
+      <h3 class="jg-subtitle jg-grow">任务分工</h3>
       <span v-if="record" class="jg-pill">{{ record.recordId }}</span>
       <button
         type="button"
         class="jg-btn jg-icon-btn"
         :disabled="busy"
-        aria-label="关闭组队"
+        aria-label="关闭分工"
         @click="emit('close')"
       >
         <Icon name="close" />

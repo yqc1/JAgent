@@ -4,9 +4,9 @@ The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAge
 
 ## Main-agent collaboration
 
-After building Java and the desktop, run `npm --prefix desktop run test:auto-team` for an isolated loopback provider. The test checks the actual Java scheduler, concurrent requests, prerequisite results, restoration without replay, opt-out across restarts and per-turn model selection. [AutoTeamTest](../jagent-team/src/test/java/dev/jagent/team/AutoTeamTest.java) also checks cancellation, budget limits and failed dependencies.
+After building Java and the desktop, run `npm --prefix desktop run test:employees` and `npm --prefix desktop run test:auto-team`. These use hidden Electron windows, isolated temporary profiles, synthetic pages and a loopback model fixture. Check for explicit creation, the absence of unapproved roles, concurrent work, dependency handoff, cancel/edit across navigation, no model requests for the three web workflows, stale source rows, changed target records and single-use approvals. The browser walkthrough also tests changing the source between preview and confirmation.
 
-For a paid check, use a dedicated test profile with one DeepSeek Flash model, set `JAGENT_DS_PROFILE` to its directory and `JAGENT_ALLOW_DEEPSEEK_TEST=1`, then run `npm --prefix desktop run test:auto-team:deepseek`. This sends two synthetic goals. Optionally set `JAGENT_TEST_AUTO_SAMPLE=1` to also send the editable welcome example. Task counts and token usage can vary. The check only logs counts and tool outcome categories.
+An optional paid check requires a dedicated disposable test profile with an empty employee directory and one DeepSeek model. Set `JAGENT_DS_PROFILE` to the profile directory and `JAGENT_ALLOW_DEEPSEEK_TEST=1`, then run `npm --prefix desktop run test:auto-team:deepseek`. The test creates and removes three test profiles through the UI. Test conversations and usage remain. Keep all provider credentials outside this repository.
 
 ## Reproduce the release checks
 

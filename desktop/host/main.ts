@@ -21,6 +21,7 @@ import { keyed, checkProfile, type AccessState } from '../shared/access'
 import type { IdentityAction } from '../shared/identity'
 
 import { LocalDialogs } from './local-dialogs'
+import { WebWindows } from './web-windows'
 import type { LocalKind, LocalRequest } from '../shared/local'
 import type { ModelBook, ModelEntry, FileKind } from '../shared/models'
 import type { Appearance, ConnectionKind, Methods, Topic } from '../shared/contracts'
@@ -108,6 +109,8 @@ let switching = false
 let quitting = false
 const headless = verify || (!app.isPackaged && process.env.JAGENT_TEST === '1')
 
+const webpages = new WebWindows(headless)
+
 function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
   return (
     !!main &&
@@ -119,6 +122,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
 }
 
 function unsubscribeAll() {
+  webpages.reset()
   for (const controller of subscriptions.values()) controller.abort()
   subscriptions.clear()
 }
@@ -321,6 +325,12 @@ function installModels() {
 }
 
 function installApi() {
+  webpages.install((event) => {
+    if (!trusted(event) || !main || switching || quitting) throw Error('工作区不可用。')
+    workspace()
+    if (!service?.info.personal || service.info.localTasks) throw Error('请在个人工作区使用网页员工。')
+    return main
+  })
   installModels()
   ipcMain.handle('account:access', (event) => {
     if (!trusted(event) || quitting) throw Error('此页面无法使用账号服务')

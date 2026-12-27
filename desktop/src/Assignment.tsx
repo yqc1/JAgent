@@ -62,8 +62,20 @@ export function writeTemplates(key: string, items: Assignment[]) {
   localStorage.setItem('presets:' + key, JSON.stringify(items.slice(0, 25)))
 }
 export function AssignmentDialog({ modal }: { modal: Extract<Overlay, { kind: 'assign' }> }) {
-  const { board, library, runtime, variables, command, inspect, setModal, toast, addr, busy, modelName } =
-    useDesk()
+  const {
+    board,
+    library,
+    runtime,
+    variables,
+    command,
+    inspect,
+    setModal,
+    toast,
+    addr,
+    busy,
+    modelName,
+    modelDetails,
+  } = useDesk()
   const existing = modal.task ? taskBy(board, modal.task) : undefined
   const [base] = useState(() => existing?.revision)
   const [nextId] = useState(() => existing?.id ?? 'T-' + String(board.tasks.length + 1).padStart(2, '0'))
@@ -246,6 +258,7 @@ export function AssignmentDialog({ modal }: { modal: Extract<Overlay, { kind: 'a
         <Field label="模型" id="assign-model">
           <Select
             id="assign-model"
+            describe={modelDetails}
             label="模型"
             value={spec.model}
             items={role.models.map((id) => [id, modelName(id)])}
@@ -269,6 +282,9 @@ export function AssignmentDialog({ modal }: { modal: Extract<Overlay, { kind: 'a
           <Select
             label="交付格式"
             value={spec.format}
+            describe={(key) => ({
+              icon: { summary: 'list', markdown: 'file', json: 'code', table: 'table' }[key],
+            })}
             items={toOptions(formatNames)}
             change={(format) => patch({ format })}
           />

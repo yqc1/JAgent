@@ -39,28 +39,27 @@ const server = createServer(async (req, res) => {
     assert.equal(req.url, '/v1/chat/completions')
     assert(!req.headers.authorization)
     const names = body.tools?.map((t) => t.function.name) ?? []
+    const packet = latest.content.startsWith('{') ? JSON.parse(latest.content) : {}
     if (latest.content === '早上好') {
-      assert.deepEqual(names, ['delegate_tasks'])
+      assert.deepEqual(names, [])
       message = answer('早上好！')
     } else if (latest.content === '独立回答') {
       assert.deepEqual(names, [])
       message = answer('独立处理完成')
-    } else if (latest.content === goal) {
-      assert.deepEqual(names, ['delegate_tasks'])
-      message = {
-        role: 'assistant',
-        content: null,
-        tool_calls: [
-          {
-            id: 'auto-1',
-            type: 'function',
-            function: { name: 'delegate_tasks', arguments: JSON.stringify({ tasks }) },
-          },
-        ],
-      }
-    } else if (latest.role === 'tool') {
-      assert.equal(latest.tool_call_id, 'auto-1')
-      const reports = JSON.parse(latest.content)
+    } else if (packet.employees) {
+      assert.deepEqual(names, [])
+      assert.equal(packet.request, goal)
+      assert.deepEqual(
+        packet.employees.map((e) => e.name),
+        tasks.map((t) => t.title),
+      )
+      message = answer(
+        JSON.stringify({ tasks: tasks.map(({ task, after }, i) => ({ employee: i + 1, task, after })) }),
+      )
+    } else if (packet.operation === 'delegate_tasks') {
+      assert.equal(packet.request, goal)
+      assert.equal(latest.role, 'user')
+      const reports = JSON.parse(packet.result)
       assert.deepEqual(
         reports.tasks.map((t) => t.text),
         replies,
@@ -69,7 +68,7 @@ const server = createServer(async (req, res) => {
     } else {
       assert.deepEqual(names, [])
       assert.equal(body.messages.filter((m) => m.role !== 'system').length, 1)
-      const i = tasks.findIndex((t) => latest.content.startsWith(t.task))
+      const i = tasks.findIndex((t) => latest.content.includes(t.task))
       assert(i >= 0)
       if (i < 2) {
         slow++
@@ -105,7 +104,8 @@ const entries = [
 writeFileSync(
   join(root.path, 'models.json'),
   JSON.stringify({
-    book: { entries, bindings: {}, defaultId: 'm_base', revision: 1, autoStart: true },
+    // The optional planning example, enabled explicitly in this test profile.
+    book: { entries, customerExample: true, bindings: {}, defaultId: 'm_base', revision: 1, autoStart: true },
     secrets: {},
   }),
 )
@@ -129,6 +129,17 @@ try {
   await page.locator('.agent-chat').getByText('早上好！', { exact: true }).waitFor()
   assert.equal(calls.length, 1)
   assert.equal(await page.locator('.auto-progress').count(), 0)
+  // The example is enabled, but even complex tasks require an actual approved roster.
+  await click('我的员工')
+  for (const [i, { title, task }] of tasks.entries()) {
+    await click('创建文字员工')
+    await field('员工名称').fill(title)
+    await field('接活关键词').fill(['订阅方案', '人数变动', '交叉核对'][i])
+    await field('日常职责').fill(task)
+    await click('确认创建员工')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  }
+  assert.equal(calls.length, 1)
   await click('新会话')
   await field('会话模型').selectOption('m_alt')
   await chat.fill(goal)
@@ -139,6 +150,7 @@ try {
   while (slow < 2 && Date.now() < deadline) await delay(20)
   assert.equal(slow, 2)
   assert.equal(await card.locator('li[data-state="waiting"]').count(), 1)
+  assert.equal(await page.locator('.result-copy').filter({ hasText: '"employee"' }).count(), 0)
   assert.equal(await page.getByRole('dialog').count(), 0)
   assert(await automation.isDisabled())
   await snap('auto-live')

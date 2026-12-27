@@ -108,6 +108,7 @@ export async function locked(page, stage) {
       () => api.openLocal(null),
       () => api.showLocal(),
       () => api.pickModelFile('server'),
+      () => api.web('open', { kind: 'source', start: 'https://orders.jagent.invalid/' }),
     ]
     if (s === 'login')
       attempts.push(

@@ -10,7 +10,8 @@ const statuses: Record<StepStatus, [string, string]> = {
   stopped: ['已停止', 'stop'],
 }
 
-function StepLine({ step }: { step: AutoStep }) {
+function StepLine({ step, tasks }: { step: AutoStep; tasks: AutoStep[] }) {
+  const names = step.after.map((id) => tasks.find((s) => s.id === id)?.title ?? id.slice(1)).join('、')
   const [state, icon] = statuses[step.status]
   return (
     <>
@@ -21,9 +22,11 @@ function StepLine({ step }: { step: AutoStep }) {
         <span className="auto-number">{step.id.slice(1)}.</span> {step.title}
       </span>
       {!!step.after.length && (
-        <small className="auto-after">
+        <small className="auto-after" title={names}>
           <Icon name="branch" size={12} />
-          依赖 {step.after.map((id) => id.slice(1)).join('、')}
+          <span className="clip">
+            {step.status === 'waiting' ? '等待' : '依据'} {names}
+          </span>
         </small>
       )}
       <small>{step.status === 'waiting' && !step.after.length ? '就绪' : state}</small>
@@ -73,14 +76,14 @@ export function AutoProgress({
             {step.text ? (
               <details>
                 <summary className="auto-line">
-                  <StepLine step={step} />
+                  <StepLine step={step} tasks={tasks} />
                   <Icon name="down" size={13} />
                 </summary>
                 <pre className="wrap">{step.text}</pre>
               </details>
             ) : (
               <div className="auto-line">
-                <StepLine step={step} />
+                <StepLine step={step} tasks={tasks} />
               </div>
             )}
           </li>

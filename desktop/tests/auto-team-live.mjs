@@ -28,12 +28,7 @@ export async function checkAutomaticChat(ui) {
   async function send(name, prompt) {
     await click('新会话')
     const before = new Set((await get('runs')).map((r) => r.id))
-    if (prompt) await field('会话输入').fill(prompt)
-    else {
-      await page.getByText('试试自动协作', { exact: true }).click()
-      assert((await field('会话输入').inputValue()).includes('自动协作'))
-      assert.equal((await get('runs')).length, before.size)
-    }
+    await field('会话输入').fill(prompt)
     await click('运行')
     const end = Date.now() + 145000
     while (Date.now() < end) {
@@ -84,18 +79,45 @@ export async function checkAutomaticChat(ui) {
   const greeting = await send('simple', '把“下周一开会”改写成一句礼貌的通知，限 20 个字。')
   assert.equal(greeting.calls, 1)
   assert.equal(greeting.count, 0)
-  const review = await send(
-    'complex',
-    '虚构项目计划把库存同步从数据库轮询迁移到消息队列。需要不停机切换，消息可能重复和乱序，不能重复扣减库存。请分别独立分析一致性设计、灰度切换与回退、故障注入验收，再交叉核对各项方案是否冲突，合并成一张执行清单。每部分控制在 100 字以内。',
+  // This opt-in test uses a dedicated profile. Never modify the example switch or existing staff.
+  const created = []
+  const staff = [
+    ['一致性测试员', '核对重复扣减与乱序风险', '一致性设计'],
+    ['迁移测试员', '核对灰度切换与回退方案', '灰度切换'],
+    ['复核测试员', '收到前两位的结论后做交叉核对并列出验收点', '交叉核对'],
+  ]
+  await click('我的员工')
+  assert.equal(
+    await page.locator('.web-member').count(),
+    0,
+    'Live checks require an empty, dedicated employee directory',
   )
-  assert(review.count >= 2 && review.count <= 4)
-  if (process.env.JAGENT_TEST_AUTO_SAMPLE === '1') {
-    const sample = await send('welcome')
-    assert(sample.count >= 2 && sample.count <= 4)
+  try {
+    for (const [name, duty, terms] of staff) {
+      await click('创建文字员工')
+      await field('员工名称').fill(name)
+      await field('日常职责').fill(duty)
+      await field('接活关键词').fill(terms)
+      await click('确认创建员工')
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      created.push(name)
+    }
+    const review = await send(
+      'complex',
+      '虚构项目计划把库存同步从数据库轮询迁移到消息队列。需要不停机切换，消息可能重复和乱序，不能重复扣减库存。请先独立分析一致性设计与灰度切换方案，再交叉核对前两份结论，合并成验收清单。每部分控制在 100 字以内。',
+    )
+    assert.equal(review.count, 3)
+    assert.equal(review.calls, 5)
+  } finally {
+    await click('我的员工')
+    for (const name of created) {
+      const item = page.locator('.text-employee').filter({ hasText: name })
+      await item.locator('summary').click()
+      await click('移除员工')
+      await click('确认移除')
+    }
   }
-  console.log(
-    'PASS · real DeepSeek direct response and automatic multi-agent analysis from a plain chat message',
-  )
+  console.log('PASS · real DeepSeek direct response and named employee analysis from chat')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

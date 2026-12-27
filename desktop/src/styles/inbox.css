@@ -155,7 +155,7 @@
   padding-right: 20px;
   field-sizing: content;
 }
-.ja .composer .jselect svg {
+.ja .composer .jselect > svg {
   right: 2px;
 }
 .ja option {

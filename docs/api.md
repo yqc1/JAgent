@@ -87,6 +87,10 @@ HTTP 400 表示输入无效，401 表示令牌无效，404 表示资源不存在
 
 该选择只作用于这次执行。`GET /v1/runs/{id}` 中的 `run.model` 会返回执行所用的别名。团队由各个节点的配置决定，不能整队指定单一模型。未知和未获角色授权的别名会在发起模型请求前被拒绝。调用方无需提交服务地址或密钥。
 
+## 员工名单
+
+个人会话默认由主 Agent 处理。要调用已批准的文字员工，配置角色权限并传入本轮名单，见[请求示例](auto-team.md#configured-server)。只传 `autoTeam: true` 不会派出临时人员。服务端校验角色、字段和依赖。业务网关需要按用户和租户读取真实档案，核对启用状态，禁止把客户端自报的员工权限当成授权依据。业务单据提问与人员派发分开。网页员工操作仅在桌面执行。
+
 ## 状态与事件
 
 活动状态为 RUNNING 和 WAITING_APPROVAL。终态为 SUCCEEDED、FAILED、CANCELLED、TIMED_OUT、LIMIT_REACHED。完成后 result 包含 id、status、text、error、usage、elapsedMillis 以及各角色的 outputs。usage 分别统计 modelCalls、toolCalls、inputTokens、outputTokens。

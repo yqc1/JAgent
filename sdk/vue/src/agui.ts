@@ -234,6 +234,8 @@ export function createAgUiClient(options: AgUiOptions): AgUiClient {
     }
   }
   function start(input: Input) {
+    if (input.employees !== undefined || input.autoTeam)
+      throw new JAgentError('此 AG-UI 连接不支持员工派发，请使用 JAgent 后端')
     if (input.worker !== worker || !input.task.trim() || input.task.length > 128000)
       throw new JAgentError('请检查角色和消息')
     const session = input.record ? null : input.session || null

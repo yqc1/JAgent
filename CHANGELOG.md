@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+- New personal workspaces start with one main agent. Create named assistants, review local suggestions, match keywords or use an explicit mention. Stop work, take over a draft and return to an in-flight conversation.
+- The Java planner now works only with the approved roster. Independent branches run concurrently and downstream workers receive declared reports. The server checks dependencies and shared budgets. **Migration** — `autoTeam: true` alone and `new AutoTeam(main)` no longer create anonymous analysts. [Pass an approved list](docs/auto-team.md).
+- Desktop web assistants can summarize a table, fill empty fields or transfer a single row between websites. Includes synthetic practice pages, target record checks and single-use confirmation. Sites may save on input. [Scope](docs/employees.md#english).
+- Updated desktop and Vue menus, preserved long numeric identifiers in approval previews and improved draft recovery. Optional customer and local training roles are separated from regular chat.
+- Added a bilingual [interactive transfer demo](https://yqc1.github.io/JAgent/?lang=en#try), refreshed the desktop walkthrough and preserved the 0.9.0 Maven feed.
+
 ## 0.9.0
 
 - Personal and local chats start with the main agent. A single model turn can answer directly or request 2–4 tool-free analyses with explicit dependencies. The main agent receives their reports and synthesizes the response.

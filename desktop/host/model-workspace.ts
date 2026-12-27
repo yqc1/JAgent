@@ -19,7 +19,7 @@ import {
 const instructions = {
   assistant: {
     instructions:
-      '你是 JAgent 的主 Agent。使用提问者的语言，直接、准确地完成当前请求。简单问题直接回答。未实际执行时不得声称已派发任务、调用工具或完成外部操作。',
+      '你是 JAgent 的主 Agent。使用提问者的语言，直接、准确地完成当前请求。简单问题直接回答。复杂目标先分析任务和依赖，按步骤处理。只有收到实际交付时才提及员工。不得虚构已创建员工或授予权限。未实际执行时不得声称已派发任务、调用工具或完成外部操作。',
   },
   ...Object.fromEntries(
     (['facts', 'policy', 'reply'] as const).map((id) => {
@@ -233,7 +233,9 @@ export class ModelWorkspace {
         const directory = access ? join(this.dir, 'tasks', access.namespace) : this.dir
         const manifest = access
           ? localManifest(access, book.bindings.assistant || book.defaultId, aliases)
-          : { ...customerCare, policy: 'readOnly', agents }
+          : book.customerExample
+            ? { ...customerCare, policy: 'readOnly', agents }
+            : { policy: 'readOnly', agents: { assistant: agents.assistant } }
         await mkdir(directory, { recursive: true })
         const file = join(directory, 'local.json')
         await writeJson(file, { ...manifest, sessionDirectory: 'sessions', models })

@@ -40,7 +40,13 @@ try {
       records.reduce((sum, r) => sum + r.usage.modelCalls, 0),
     )
   } else {
-    const access = await enterPractice(client, profile, false, mode !== '--readonly-only')
+    const access = await enterPractice(
+      client,
+      profile,
+      false,
+      mode !== '--readonly-only',
+      !mode || mode === '--team-only',
+    )
     await requireDeepSeek(client)
     if (mode === '--readonly-only') {
       await readOnlyChecks(client)

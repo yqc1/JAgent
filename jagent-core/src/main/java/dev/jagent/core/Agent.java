@@ -55,19 +55,41 @@ public final class Agent implements Worker {
 
     @Override
     public String execute(String task, RunContext context) throws Exception {
-        var previous = context.history();
+        return respond(task, context, List.of());
+    }
+
+    /**
+     * Start a turn with a host-selected operation. It is subject to ordinary tool policy and
+     * budgets, and recorded as a call/result pair. The model cannot repeat the operation unless
+     * it has also been registered as one of this agent's tools.
+     */
+    public String executeWithTool(String task, RunContext context, Tool operation,
+                                  com.fasterxml.jackson.databind.JsonNode arguments) throws Exception {
+        return respond(task, context, context.callForTurn(operation, arguments));
+    }
+
+    private String respond(String task, RunContext context, List<Message> initial) throws Exception {
+        var previous = modelHistory(context.history());
         var selected = List.copyOf(history.select(previous));
         if (!selected.equals(previous)) {
             context.emit(RunEvent.Type.CONTEXT_COMPACTED, Map.of("before", previous.size(), "after", selected.size()));
         }
         var messages = new ArrayList<>(selected);
-        messages.add(Message.user(task));
+        // The provider did not request the host operation. Give it a single structured user input,
+        // never a fabricated provider tool call (which may require provider-specific state).
+        messages.add(initial.isEmpty() ? Message.user(task) : Message.user(Json.write(Map.of(
+                "request", task, "operation", initial.getFirst().calls().getFirst().name(),
+                "result", initial.getLast().text()))));
         for (int step = 0; step < maxSteps; step++) {
             var request = new Model.Request(effectiveInstructions, messages, specs);
             var answer = context.complete(model, request).message();
             messages.add(answer);
             if (answer.calls().isEmpty()) {
-                context.remember(messages.subList(selected.size(), messages.size()));
+                var turn = new ArrayList<Message>();
+                turn.add(Message.user(task));
+                turn.addAll(initial);
+                turn.addAll(messages.subList(selected.size() + 1, messages.size()));
+                context.remember(turn);
                 return answer.text();
             }
             if (step + 1 == maxSteps) throw new IllegalStateException("Agent step limit reached");
@@ -81,6 +103,23 @@ public final class Agent implements Worker {
             }
         }
         throw new IllegalStateException("Invalid agent step limit");
+    }
+
+    /** A completed host operation remains in the session audit and UI, outside future model prompts. */
+    private static List<Message> modelHistory(List<Message> history) {
+        var visible = new ArrayList<Message>();
+        for (int i = 0; i < history.size(); i++) {
+            var message = history.get(i);
+            if (message.calls().size() == 1 && message.text().isEmpty() && i + 1 < history.size()) {
+                String id = message.calls().getFirst().id();
+                if (id.startsWith(RunContext.HOST_CALL) && id.equals(history.get(i + 1).callId())) {
+                    i++;
+                    continue;
+                }
+            }
+            visible.add(message);
+        }
+        return List.copyOf(visible);
     }
 
     public static final class Builder {

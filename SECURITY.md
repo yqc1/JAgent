@@ -9,6 +9,12 @@ JAgent is a trusted local development toolkit. The CLI and demo bind to loopback
 - A board receipt protects a bounded history of commands. Approval applies to a specific operation. Cancellation does not reverse file or business effects. Verify business revisions and use idempotency keys when committing changes.
 - Use the latest tagged release. The project is pre-1.0. Published binaries are development builds without a code-signing certificate. Checksums are provided for transfer verification.
 
+## Desktop employees and business sites
+
+Personal chat can send a turn and selected text assistant briefs to your configured model. A web assistant operates in a separate, temporary browser session. Enter credentials only on a site you trust, inside its business window. Never place them in chat, employee profiles or URLs. Employee settings use local browser storage. They are not a credential vault.
+
+Only use pages you are authorized to access. Restrict selected columns and check the actual destination record. The website can process changes immediately, including autosave or submission. Stopping does not undo side effects. The website may load external resources. Read the [field and navigation limits](docs/employees.md#english). A custom host must authorize each employee profile on the server before asking the runtime to execute it.
+
 ## Account and review boundaries
 
 Each desktop launch requires [GitHub sign-in](docs/github.md) and a verified provider profile. The numeric GitHub ID selects a local directory. Keys are encrypted using operating-system storage and bound to the account, entry, provider and endpoint. Sign-out leaves GitHub CLI and saved keys in place. Use separate operating-system accounts on shared devices. Never rely on a local client as an authorization boundary. Only authorize a device code shown on your own machine for an app you recognize. Never send credentials or codes in issues. The desktop identity does not authenticate a business API. Browser applications must authorize each request on the server and preserve their host's CSRF controls.

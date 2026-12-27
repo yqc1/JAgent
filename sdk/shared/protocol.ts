@@ -454,6 +454,7 @@ export interface ApiMethods {
       model?: string
       record?: RecordReference
       autoTeam?: boolean
+      employees?: { id: string; name: string; brief: string }[]
     },
     { id: string },
   ]

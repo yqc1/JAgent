@@ -6,6 +6,7 @@ const listeners = new Map<number, (notice: Notice) => void>()
 ipcRenderer.on('jagent:notice', (_, key: number, notice: Notice) => listeners.get(key)?.(notice))
 
 const api: Bridge = {
+  web: (method, input) => ipcRenderer.invoke('web:' + method, input),
   access: () => ipcRenderer.invoke('account:access'),
   resume: (manual) => ipcRenderer.invoke('account:resume', manual),
   cliGuide: () => ipcRenderer.invoke('account:cli-guide'),

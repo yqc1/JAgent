@@ -7,7 +7,7 @@ export type ChatItem = Message & { team?: AutoStep[] }
 
 // Only accept a matching tool call/result pair. Never render a plan quoted in user or model prose.
 function steps(value: unknown, saved: boolean): AutoStep[] {
-  if (!Array.isArray(value) || value.length < 2 || value.length > 4) return []
+  if (!Array.isArray(value) || value.length < 1 || value.length > 4) return []
   const result: AutoStep[] = []
   for (const row of value) {
     if (

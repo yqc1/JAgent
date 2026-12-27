@@ -4,10 +4,10 @@
 
 ## 快速接入悬浮小机器人
 
-在已有 Vue 3.5 项目中安装本地包。0.9.0 版本包含样式的 TypeScript 声明，无需额外配置 Vite 全局类型。Java 0.9.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
+在已有 Vue 3.5 项目中安装本地包。0.10.0 版本包含样式的 TypeScript 声明，无需额外配置 Vite 全局类型。Java 0.10.0 服务通过宿主网关提供接口，默认访问同源 `/api/jagent`。普通用户打开页面时只显示悬浮入口，第一次展开才初始化对话。组件不会读取页面 DOM 或自动发起模型请求。
 
 ```sh
-npm install ./jagent-vue-0.9.0.tgz
+npm install ./jagent-vue-0.10.0.tgz
 ```
 
 在布局组件中放一个实例，路由变化时更新关联单据。以下示例使用体验包的 `finance` 角色。换成你的 Java 服务注册的角色即可。省略 `worker` 时可从服务端角色列表选择。
@@ -156,7 +156,7 @@ function disconnect() {
 
 ### 团队复核
 
-[下载独立 Spring + Vue 示例](https://github.com/yqc1/JAgent/releases/download/v0.9.0/JAgent-Spring-Vue-0.9.0.zip) · [补货交期](https://yqc1.github.io/JAgent/?case=stock&lang=zh) · [差旅归属](https://yqc1.github.io/JAgent/?case=travel&lang=zh)
+[下载独立 Spring + Vue 示例](https://github.com/yqc1/JAgent/releases/download/v0.10.0/JAgent-Spring-Vue-0.10.0.zip) · [补货交期](https://yqc1.github.io/JAgent/?case=stock&lang=zh) · [差旅归属](https://yqc1.github.io/JAgent/?case=travel&lang=zh)
 
 工作区按服务端绑定的记录复用。刷新后使用服务端返回的 `board.id`。来源版本变化时 `staleTasks` 列出需要更新的任务。`changes` 内的 `previous` 用于显示与上一版的差异，`before` 用于核对草稿原值。调用 `JAgentPanel` 的 `patchDraft(recordId, changes)` 时，所有目标字段必须仍与原值一致。第三个参数为 true 表示撤销，只有当前值仍与填入值一致时才会恢复。两种操作都不会提交业务表单。
 
@@ -168,7 +168,7 @@ function disconnect() {
 
 ### 自定义单据
 
-本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.9.0.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.9.0.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
+本地安装包适用于 Vue **3.5 及以上的 3.x**。请将 `jagent-vue-0.10.0.tgz` 放到业务项目根目录，执行 `npm install ./jagent-vue-0.10.0.tgz`。以下示例假设业务服务已在同源路径 `/api/jagent` 提供 JAgent v1 接口，存在名为 `travel` 的面板与 `BX-1042` 单据。
 
 ```vue
 <script setup lang="ts">
@@ -286,6 +286,58 @@ function team() {
 - `JAgentWorkbench` 和 `JAgentBoard` 的 `planTeam(goal)` 打开分工编辑器，用户点击「生成分工」才会请求 `POST /plans`。本地规划为默认选项。可选模型由 `GET /boards` 的 `planners` 提供，主动选择会发送目标和角色简介。只有实际确认「仅创建任务」或「创建并执行」才会创建任务。该编辑器限制组内收发与只读或草稿工具。
 - 预览返回 `expectedVersion` 和带技能版本的步骤。任一步骤的工具、依赖或版本不再可用，整组提交都会中止。请重新规划。新空间创建成功后若派发被拒绝，可能保留一个空空间。
 - 表单校验失败时，业务网关应保留 `422` 与 `{"field":"unitPrice","error":"单价最多两位小数"}`。审批记录可含 `preview`，包含摘要、字段变化、依据与业务版本号。自定义审批插槽也应展示服务端提供的参数和审批范围。仅使用服务端响应判定最终状态。
+
+## 让已授权的员工处理一次任务
+
+适用于自有业务系统已经维护员工档案的场景。先将 Java 服务升级到 0.10.0，并为主角色启用 `autoTeam`。旧服务可能忽略名单并执行旧的自动分工。以下组件接收宿主传入的主角色、当前任务、员工名称、UUID 和职责。只有点击按钮才会启动。单人任务通常调用两次模型，分别由员工处理和主 Agent 复核。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { createJAgentClient, JAgentRun } from '@jagent/vue'
+import '@jagent/vue/style.css'
+
+const props = defineProps<{
+  worker: string
+  task: string
+  employee: { id: string; name: string; brief: string }
+}>()
+const client = createJAgentClient()
+const runId = ref('')
+const pending = ref(false)
+const failure = ref('')
+
+async function start() {
+  if (pending.value || runId.value || !props.task.trim()) return
+  const { id, name, brief } = props.employee
+  pending.value = true
+  failure.value = ''
+  try {
+    const run = await client.call('start', {
+      worker: props.worker, task: props.task,
+      autoTeam: true, employees: [{ id, name, brief }],
+    })
+    runId.value = run.id
+  } catch {
+    failure.value = '无法确认是否启动，请先查看运行记录。'
+  } finally {
+    pending.value = false
+  }
+}
+</script>
+
+<template>
+  <button v-if="!runId" :disabled="pending || !task.trim()" type="button" @click="start">
+    交给{{ employee.name }}处理
+  </button>
+  <p v-if="failure" role="alert">{{ failure }}</p>
+  <JAgentRun v-if="runId" :client="client" :run-id="runId" />
+</template>
+```
+
+- 在网关根据登录用户和租户校验主角色及每个员工 ID，检查启用状态，用服务端档案覆盖名称和职责。浏览器请求可被修改。模型密钥、上游令牌和完整档案都留在服务端。
+- `employees` 只管本轮，支持 1 到 4 位不重名的文字员工。没有匹配时省略 `employees` 和 `autoTeam`。不要混用 `record` 或 AG-UI 文本适配器。网页员工仅在桌面本机运行。
+- 示例每个组件实例处理一次任务。切换账号或任务时更换组件 key，离开页面不会自动取消服务端工作。需要工具、技能和双向消息时使用协作看板。
 
 ## 注入已有网关
 

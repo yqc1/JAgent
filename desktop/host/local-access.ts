@@ -184,6 +184,13 @@ export class LocalChoices {
       throw Error('请将技能与任务文件放在彼此独立的目录中')
     if (server && !server.practice && contains(files.path, server.path))
       throw Error('请将 MCP 配置移到工作目录之外')
+    if (
+      request.practiceRoles !== undefined &&
+      (typeof request.practiceRoles !== 'boolean' ||
+        (request.practiceRoles &&
+          (!files.practice || (skill && !skill.practice) || (server && !server.practice))))
+    )
+      throw Error('练习角色仅限内置练习目录、技能和服务。')
     const commands = server?.commands || {}
     if (server && !server.practice && !(await confirm(commands, files.path)))
       throw Error('已取消启动 MCP 服务')
@@ -193,8 +200,11 @@ export class LocalChoices {
       write: request.write,
       servers: Object.keys(commands),
       practice: !!files.practice,
+      practiceRoles: request.practiceRoles === true,
     }
     const identity = [files.path, skill?.path, server?.practice ? 'builtin:travel' : commands, request.write]
+    // Earlier versions included these two roles in the exercise. Keep that board only on opt-in.
+    if (files.practice && !summary.practiceRoles) identity.push('main-only')
     const namespace = createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 24)
     return { summary, commands, namespace }
   }
@@ -216,12 +226,23 @@ export function localManifest(access: LocalAccess, model: string, allowedModels:
       assistant: {
         ...common,
         instructions: '你是 JAgent 的主 Agent。' + rules,
-        autoTeam: true,
         tools: edit,
         mcpServers: summary.servers,
       },
-      researcher: { ...common, instructions: rules + ' 负责只读检索，注明来源和关键数字。', tools: read },
-      writer: { ...common, instructions: rules + ' 负责归纳、复核与撰写，保留待确认事项。', tools: edit },
+      ...(summary.practice && summary.practiceRoles
+        ? {
+            researcher: {
+              ...common,
+              instructions: rules + ' 负责只读检索，注明来源和关键数字。',
+              tools: read,
+            },
+            writer: {
+              ...common,
+              instructions: rules + ' 负责归纳、复核与撰写，保留待确认事项。',
+              tools: edit,
+            },
+          }
+        : {}),
     },
   }
 }

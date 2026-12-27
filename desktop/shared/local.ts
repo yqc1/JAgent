@@ -8,12 +8,14 @@ export interface LocalChoice {
 }
 export type Picks = Partial<Record<LocalKind, LocalChoice>>
 export interface LocalRequest {
+  practiceRoles?: boolean
   files: string
   skills?: string
   mcp?: string
   write: boolean
 }
 export interface LocalSummary {
+  practiceRoles?: boolean
   path: string
   write: boolean
   skills?: string

@@ -25,6 +25,7 @@ export type Invoke = <K extends keyof Methods>(
 ) => Promise<Methods[K][1]>
 export type Appearance = 'dark' | 'light'
 export interface Bridge {
+  web: import('./web-employee').WebCall
   access(): Promise<import('./access').AccessState>
   resume(manual?: { revision: number; autoStart: boolean }): Promise<Runtime | null>
   onLock(listener: () => void): () => void

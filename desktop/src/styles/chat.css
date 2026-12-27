@@ -107,6 +107,9 @@
   white-space: nowrap;
   overflow: hidden;
 }
+.ja .prompt-tools .jselect select:open {
+  box-shadow: 0 0 0 1px var(--line);
+}
 .ja .prompt-tools .chat-target select {
   background: var(--field);
   color: var(--body);
@@ -297,6 +300,11 @@
   color: var(--state);
 }
 .ja .auto-line .auto-after {
+  min-width: 0;
+  max-width: 45%;
+  background: var(--field);
+  padding: 3px 8px;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   gap: 4px;

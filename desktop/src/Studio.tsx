@@ -6,6 +6,7 @@ import { Feed } from './Feed'
 import { Chat } from './Runs'
 import { Business } from './panels/Business'
 import { Library, History, Inbox } from './Library'
+import { Employees } from './web/Employees'
 import { Dialogs } from './Dialogs'
 import { Inspector } from './Inspector'
 
@@ -82,6 +83,8 @@ function Sidebar() {
     sessionTitle,
     chatKey,
     chatDrafts,
+    pendingChats,
+    sent,
     resumeDraft,
     openChat,
     session,
@@ -89,7 +92,11 @@ function Sidebar() {
   const [folded, setFolded] = useState<string[]>([])
   const [onlyPending, setOnlyPending] = useState(false)
   const visibleBoards = boards.filter((b) => !runtime.personal || b.id !== 'welcome' || b.tasks > 0)
-  const count = pending.length + approvals.length + Number(board.data.approval === 'pending')
+  const count =
+    pending.length +
+    approvals.length +
+    Number(board.data.approval === 'pending') +
+    boards.reduce((n, b) => (b.id === board.id ? n : n + b.pending), 0)
   const close = () => (compact ? setNavOpen(false) : setRail(false))
   function group(id: string, title: string, content: ReactNode) {
     const hidden = folded.includes(id)
@@ -131,7 +138,7 @@ function Sidebar() {
           runtime.personal ? '新会话' : '新建任务',
           'new',
           () => (runtime.personal ? openChat() : setModal({ kind: 'new' })),
-          runtime.personal && page === 'chat' && !session && !chatDrafts.has(chatKey),
+          runtime.personal && page === 'chat' && !session && !chatDrafts.has(chatKey) && !sent.has(chatKey),
           <span className="keytail" aria-hidden="true">
             {shortcut} N
           </span>,
@@ -155,6 +162,9 @@ function Sidebar() {
             if (compact) close()
             setModal({ kind: 'examples' })
           })}
+        {runtime.personal &&
+          !runtime.localTasks &&
+          nav('我的员工', 'users', () => go('employees'), page === 'employees')}
         {nav('Agent 与技能', 'blocks', () => go('agents'), page === 'agents')}
         {nav('模型与服务', 'cube', () => {
           if (compact) close()
@@ -242,31 +252,29 @@ function Sidebar() {
               <Hit
                 className={cx(
                   'side-entry thread',
-                  page === 'chat' && !session && !chatDrafts.has(chatKey) && 'current',
+                  page === 'chat' && !session && !chatDrafts.has(chatKey) && !sent.has(chatKey) && 'current',
                 )}
                 onClick={() => openChat()}
               >
                 <span className="clip">{demo ? '代码审查' : '新会话'}</span>
               </Hit>
             )}
-            {[...chatDrafts]
-              .filter(([key]) => !sessions.includes(key))
-              .map(([key, note]) => (
-                <Hit
-                  className={cx(
-                    'side-entry thread draft-thread',
-                    page === 'chat' && chatKey === key && 'current',
-                  )}
-                  key={key}
-                  title="继续未发送的草稿"
-                  onClick={() => resumeDraft(key)}
-                >
-                  <span className="draft-mark">草稿</span>
-                  <span className="clip">{note.text.trim() || '继续编辑'}</span>
-                </Hit>
-              ))}
+            {pendingChats.map(({ key, title, label }) => (
+              <Hit
+                className={cx(
+                  'side-entry thread draft-thread',
+                  page === 'chat' && chatKey === key && 'current',
+                )}
+                key={key}
+                title={label + ' · ' + title}
+                onClick={() => resumeDraft(key)}
+              >
+                <span className="draft-mark">{label}</span>
+                <span className="clip">{title}</span>
+              </Hit>
+            ))}
             {sessions
-              .filter((id, i) => i < 4 || id === session || chatDrafts.has(id))
+              .filter((id, i) => i < 4 || id === session || chatDrafts.has(id) || sent.has(id))
               .map((name) => (
                 <Hit
                   key={name}
@@ -387,8 +395,9 @@ function Topbar() {
     session,
     sessionTitle,
   } = useDesk()
-  const personalChat = runtime.personal && page === 'chat'
+  const personalChat = runtime.personal && (page === 'chat' || page === 'employees')
   const sections: Partial<Record<Page, string>> = {
+    employees: '我的员工',
     messages: '通信中心',
     inbox: '待我处理',
     agents: 'Agent 与技能',
@@ -456,15 +465,15 @@ function Topbar() {
         ) : (
           !personalChat && (
             <>
-              {!!library.roles.length && (
+              {!runtime.personal && !!library.roles.length && (
                 <Button
                   icon="spark"
                   className="tonal team-plan-btn"
-                  aria-label="一句话组队"
-                  title="一句话组队"
+                  aria-label="任务分工"
+                  title="任务分工"
                   onClick={() => setModal({ kind: 'teamPlan' })}
                 >
-                  <span>一句话组队</span>
+                  <span>任务分工</span>
                 </Button>
               )}
               <Button icon="userplus" className="primary assign-btn" onClick={() => assignment()}>
@@ -497,13 +506,13 @@ function Body() {
         <div className="splitstage">
           <div className="team-session">
             <Graph key={board.id} />
-            <Feed />
+            <Feed key={board.id} />
           </div>
-          {inspectorOpen && <Inspector />}
+          {inspectorOpen && <Inspector key={board.id} />}
         </div>
       )
     case 'messages':
-      return <Feed full />
+      return <Feed key={board.id} full />
     case 'panel':
       return <Business key={board.id} />
     case 'chat':
@@ -512,6 +521,8 @@ function Body() {
       return <Inbox />
     case 'history':
       return <History />
+    case 'employees':
+      return <Employees />
     case 'agents':
       return <Library />
   }

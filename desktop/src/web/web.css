@@ -1,0 +1,477 @@
+.ja .web-team {
+  container: roster / inline-size;
+}
+.ja .web-team .page-limit {
+  max-width: 960px;
+  margin-inline: auto;
+  padding-block: clamp(14px, 4vh, 48px);
+}
+.ja .web-intro,
+.ja .web-footnote,
+.ja .web-routing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ja .web-intro {
+  justify-content: space-between;
+  padding-bottom: 26px;
+}
+.ja .web-intro p,
+.ja .web-hint,
+.ja .web-footnote,
+.ja .web-phrase,
+.ja .web-member details {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin: 0;
+}
+.ja .web-team h1 {
+  font-size: 24px;
+}
+.ja .web-new h2 {
+  font-size: 16px;
+  margin: 0 0 14px;
+}
+.ja .web-members,
+.ja .web-kinds {
+  display: grid;
+  gap: 14px;
+}
+.ja .web-members {
+  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+  margin-bottom: 36px;
+  align-items: stretch;
+}
+.ja .web-kinds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ja .web-member,
+.ja .hit.web-kind {
+  background: var(--surface);
+  border-radius: var(--r4);
+  border: 1px solid var(--line);
+  padding: 20px;
+  text-align: left;
+  min-width: 0;
+}
+.ja .hit.web-kind {
+  --accent: var(--purple);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  white-space: normal;
+  min-height: 172px;
+  transition:
+    border-color var(--normal),
+    background-color var(--normal),
+    box-shadow var(--normal);
+}
+.ja .web-kind.read {
+  --accent: var(--blue);
+}
+.ja .web-kind.fill {
+  --accent: var(--green);
+}
+.ja .web-emblem {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  color: var(--accent, var(--purple));
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  flex-shrink: 0;
+}
+.ja .web-kind-label {
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 16px;
+}
+.ja .web-kind-label svg {
+  color: var(--sub);
+}
+.ja .hit.web-kind:enabled:hover {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--line));
+  background: color-mix(in srgb, var(--accent) 3%, var(--surface));
+  box-shadow: 0 5px 18px #17184108;
+}
+.ja .web-kind:enabled:hover .web-kind-label svg {
+  color: var(--accent);
+}
+.ja .web-footnote {
+  align-items: flex-start;
+  margin-top: 20px;
+}
+.ja .web-footnote svg {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.ja .web-member h3 {
+  font-size: 16px;
+}
+.ja .web-member p {
+  margin: 6px 0;
+}
+.ja .web-member details {
+  margin-top: 12px;
+}
+.ja .web-member summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.ja .web-member summary:hover {
+  color: var(--purple);
+}
+.ja .web-phrase {
+  padding: 10px 12px;
+  background: var(--field);
+  border-radius: var(--r2);
+  overflow-wrap: anywhere;
+  margin-top: 16px;
+}
+.ja .web-phrase b {
+  color: var(--text);
+}
+.ja .web-route-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--r2);
+  background: color-mix(in srgb, var(--green) 9%, transparent);
+  font-size: 13px;
+  color: var(--green);
+}
+.ja .web-routing {
+  padding-block: 12px 4px;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--green);
+  justify-content: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ja .dialog.web-dialog {
+  width: min(628px, 100%);
+  border-radius: 22px;
+}
+.ja .web-dialog .dialog-head h2,
+.ja .web-body .wrap,
+.ja .web-field,
+.ja .web-field .tick {
+  overflow-wrap: anywhere;
+}
+.ja .web-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 18px;
+}
+.ja .web-body :is(small, .fhelp) {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ja .web-body h2 {
+  font-size: 17px;
+}
+.ja .web-body .fgroup {
+  min-width: 0;
+}
+.ja .web-body textarea.jinput {
+  height: auto;
+  min-height: 72px;
+  resize: vertical;
+}
+.ja .web-body .jselect {
+  min-width: 0;
+}
+.ja .web-steps {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 3px;
+}
+.ja .web-steps span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ja .web-steps span:not(:last-child) {
+  flex: 1;
+}
+.ja .web-steps span:not(:last-child)::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+  margin: 0 10px 0 4px;
+}
+.ja .web-steps i {
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  background: var(--field);
+  font-style: normal;
+}
+.ja .web-steps [aria-current] {
+  color: var(--purple);
+  font-weight: 600;
+}
+.ja .web-steps [aria-current] i {
+  background: var(--action);
+  color: var(--onAction);
+}
+.ja .web-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.ja .web-address,
+.ja .web-field-list,
+.ja .web-table {
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--surface);
+}
+.ja .web-address {
+  padding: 12px 14px;
+  background: var(--field);
+}
+.ja .web-address > svg {
+  color: var(--green);
+}
+.ja .web-field {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 46px;
+  justify-content: space-between;
+  padding: 9px 14px;
+  font-size: 14px;
+}
+.ja .web-field .tick {
+  flex: 1;
+  min-height: 28px;
+}
+.ja .web-field .r {
+  width: 52%;
+  min-width: 0;
+}
+.ja .web-field .r .web-hint {
+  flex-shrink: 0;
+}
+.ja .web-field .r .jselect {
+  flex: 1;
+}
+.ja .web-field + .web-field {
+  border-top: 1px solid var(--line);
+}
+.ja .web-field:has(.tick):hover {
+  background-color: color-mix(in srgb, var(--field) 60%, transparent);
+  border-radius: var(--r2);
+}
+.ja .web-field.web-value {
+  display: grid;
+  grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
+}
+.ja .web-value span {
+  color: var(--muted);
+}
+.ja .web-value strong {
+  white-space: pre-wrap;
+  font-weight: 550;
+  user-select: text;
+}
+.ja .web-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
+  gap: 10px;
+}
+.ja .web-groups > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  color: var(--body);
+  font-size: 14px;
+  background: var(--field);
+  border-radius: var(--r3);
+  padding: 13px 16px;
+  overflow-wrap: anywhere;
+}
+.ja .web-groups strong {
+  font-size: 17px;
+  color: var(--purple);
+  white-space: nowrap;
+}
+.ja .web-table {
+  overflow: auto;
+  max-height: 42vh;
+  user-select: text;
+}
+.ja .web-table table {
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+  border-collapse: collapse;
+}
+.ja .web-table :is(th, td) {
+  padding: 11px 12px;
+  min-width: 88px;
+  max-width: 300px;
+  overflow-wrap: anywhere;
+}
+.ja .web-table th {
+  color: var(--muted);
+  font-weight: 500;
+  position: sticky;
+  top: 0;
+  background: var(--field);
+}
+.ja .web-table td {
+  border-top: 1px solid var(--line);
+}
+.ja .web-body .web-error {
+  position: sticky;
+  bottom: 0;
+  overflow-wrap: anywhere;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 7%, var(--surface));
+  padding: 12px;
+  border-radius: var(--r2);
+  font-size: 13px;
+}
+@container roster (width < 670px) {
+  .ja .web-kinds {
+    grid-template-columns: 1fr;
+  }
+  .ja .hit.web-kind {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    column-gap: 16px;
+    align-items: center;
+    min-height: unset;
+    padding: 16px;
+  }
+  .ja .web-kind .web-emblem {
+    grid-row: 1/3;
+  }
+  .ja .web-kind-label {
+    margin-top: 0;
+  }
+  .ja .web-intro {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 520px) {
+  .ja .web-pair {
+    grid-template-columns: 1fr;
+  }
+  .ja .web-steps {
+    gap: 3px;
+  }
+  .ja .web-steps span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .ja .web-steps span:not(:last-child)::after {
+    margin: 0 2px;
+  }
+  .ja .web-field {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ja .web-field .r {
+    width: 100%;
+  }
+  .ja .web-dialog .dialog-foot {
+    flex-wrap: wrap;
+  }
+}
+
+.ja .web-start,
+.ja .staff-routing,
+.ja .employee-tip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.ja .web-start h2 {
+  margin: 0;
+}
+.ja .web-new > p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 16px;
+}
+.ja .web-new {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.ja .web-team .web-members {
+  margin-bottom: 24px;
+}
+.ja .web-team .employee-duty {
+  font-size: 13px;
+  color: var(--body);
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+}
+.ja .staff-routing,
+.ja .web-solo {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 10px 6px;
+  min-height: 42px;
+}
+.ja .employee-tip {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: var(--r4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.ja .employee-tip strong {
+  font-size: 14px;
+}
+.ja .employee-tip .stack {
+  min-width: min(260px, 100%);
+}
+.ja .employee-tip small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ja .web-member .stack {
+  min-width: 0;
+}
+.ja .web-member .stack h3,
+.ja .staff-routing .pill {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .ja .staff-routing {
+    gap: 3px;
+  }
+}

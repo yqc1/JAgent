@@ -114,9 +114,16 @@ try {
     await page.goto(base + '?lang=en')
     const desktop = page.locator('[data-download=desktop]')
     await desktop.waitFor()
-    assert.match(
+    const { version } = JSON.parse(
+      readFileSync(new URL('../../../desktop/package.json', import.meta.url), 'utf8'),
+    )
+    assert.equal(
       await desktop.getAttribute('href'),
-      /yqc1\/JAgent\/releases\/download\/v0\.9\.0\/JAgent-Desktop-0\.9\.0-windows-x64-portable\.zip$/,
+      'https://github.com/yqc1/JAgent/releases/download/v' +
+        version +
+        '/JAgent-Desktop-' +
+        version +
+        '-windows-x64-portable.zip',
     )
     const loaded = async () =>
       page.waitForFunction(() => {
@@ -135,6 +142,24 @@ try {
       })
       await click('Close')
     }
+    await click('Web assistant')
+    await page.locator('img[src$="desktop-web-review.png"]').first().waitFor()
+    await loaded()
+    await page.getByRole('link', { name: /Try a form transfer/ }).click()
+    await page.getByRole('button', { name: /Alpine Books/ }).click()
+    await click('Preview transfer')
+    assert.equal(await page.locator('.wt-step dd').first().innerText(), 'Alpine Books')
+    await click('Change source')
+    await click('Confirm fill')
+    await page.locator('.wt-step[data-status="expired"]').waitFor()
+    assert.equal(await page.locator('.wt-step dd.empty').count(), 3)
+    await click('Refresh preview')
+    await click('Confirm fill')
+    await page.locator('.wt-step[data-status="filled"]').waitFor()
+    assert.match(await page.locator('.wt-step dd').last().innerText(), /next Friday/)
+    await image('web-transfer')
+    await click('Start again')
+    await page.evaluate(() => scrollTo(0, 0))
     await click('Permissions')
     await loaded()
     await click('Enlarge desktop screenshot')

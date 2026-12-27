@@ -63,6 +63,7 @@ export interface ModelBook {
   defaultId: string
   bindings: Partial<Record<ProfileRole, string>>
   autoStart: boolean
+  customerExample?: boolean
 }
 export interface ModelCheck {
   elapsed: number
@@ -71,7 +72,7 @@ export interface ModelCheck {
   model: string
 }
 export function emptyBook(): ModelBook {
-  return { revision: 0, entries: [], defaultId: '', bindings: {}, autoStart: true }
+  return { revision: 0, entries: [], defaultId: '', bindings: {}, autoStart: true, customerExample: false }
 }
 export function newEntry(provider: Provider, id: string): ModelEntry {
   const spec = providers[provider]
@@ -198,5 +199,6 @@ export function normalizeBook(input: ModelBook): ModelBook {
     defaultId: entries.length ? input.defaultId : '',
     bindings,
     autoStart: input.autoStart && entries.length > 0,
+    customerExample: input.customerExample === true && entries.length > 0,
   }
 }

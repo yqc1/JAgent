@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.*;
 import dev.jagent.business.OperationPanel;
 import dev.jagent.core.*;
+import dev.jagent.team.AutoTeam;
 import dev.jagent.team.board.BoardService;
 
 import java.io.*;
@@ -108,7 +109,7 @@ public final class LocalApi implements AutoCloseable {
             if (body.has("autoTeam") && !body.get("autoTeam").isBoolean())
                 throw new IllegalArgumentException("Use boolean autoTeam");
             var handle = backend.submit(worker, required(body, "task"), session, model, reference,
-                    body.path("autoTeam").booleanValue());
+                    body.path("autoTeam").booleanValue(), employees(body));
             x.getResponseHeaders().set("Location", "/v1/runs/" + handle.id());
             reply(x, 202, Map.of("id", handle.id()));
             return;
@@ -177,6 +178,20 @@ public final class LocalApi implements AutoCloseable {
             }
         }
         throw new NoSuchElementException();
+    }
+
+    private static List<AutoTeam.Employee> employees(JsonNode body) {
+        if (!body.has("employees")) return List.of();
+        var rows = body.get("employees");
+        if (!rows.isArray() || rows.isEmpty() || rows.size() > 4)
+            throw new IllegalArgumentException("Use 1-4 approved employees");
+        var result = new ArrayList<AutoTeam.Employee>();
+        for (var row : rows) {
+            if (!row.isObject() || row.size() != 3)
+                throw new IllegalArgumentException("Only id, name and brief are allowed");
+            result.add(new AutoTeam.Employee(required(row, "id"), required(row, "name"), required(row, "brief")));
+        }
+        return List.copyOf(result);
     }
 
     private static OperationPanel.Reference recordReference(JsonNode body) {

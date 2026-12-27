@@ -14,6 +14,8 @@ export function LocalTasks() {
   const active = runtime.localTasks
   const [picks, setPicks] = useState<Picks>({})
   const [write, setWrite] = useState(false)
+  const [practice, setPractice] = useState(false)
+  const [practiceRoles, includeRoles] = useState(false)
   const [changing, setChanging] = useState(!active)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -38,6 +40,8 @@ export function LocalTasks() {
     void act(async () => {
       const next = await api.pickLocal(kind)
       if (!next) return
+      setPractice(kind === 'example')
+      includeRoles(false)
       if (kind === 'example') {
         setPicks(next)
         setWrite(false)
@@ -51,7 +55,15 @@ export function LocalTasks() {
     const { files, skills, mcp } = picks
     if (!files) return
     void act(async () =>
-      connected(await api.openLocal({ files: files.id, skills: skills?.id, mcp: mcp?.id, write })),
+      connected(
+        await api.openLocal({
+          files: files.id,
+          skills: skills?.id,
+          mcp: mcp?.id,
+          write,
+          practiceRoles: practice && practiceRoles,
+        }),
+      ),
     )
   }
   return (
@@ -130,6 +142,9 @@ export function LocalTasks() {
                 <small className="local-path">{active.servers.join('、') || '未连接'}</small>
               </div>
             </div>
+            {active.practiceRoles && (
+              <small>本次练习已启用资料核对、文稿整理两个角色。只在任务板手动分工时使用。</small>
+            )}
             <small>离开后释放当前目录和 MCP 服务。使用相同的目录与权限重新进入，可找回任务板和会话。</small>
           </>
         ) : (
@@ -191,6 +206,14 @@ export function LocalTasks() {
                 允许申请修改文件
               </Check>
               <small>默认只读。创建、编辑文件和调用 MCP 工具都需要逐次确认。</small>
+              {practice && (
+                <>
+                  <Check label="加入练习角色" checked={practiceRoles} disabled={busy} change={includeRoles}>
+                    加入练习角色
+                  </Check>
+                  <small>只在练习任务板添加「资料核对」和「文稿整理」。日常会话仍由主 Agent 独立处理。</small>
+                </>
+              )}
             </div>
             <Notice title={'当前模型 · ' + (model ? modelName(model) : runtime.name)} icon="shield">
               读取的内容可能发送至所选模型。{picks.mcp ? '进入后会启动本机 MCP 程序，请确认来源可信。' : ''}

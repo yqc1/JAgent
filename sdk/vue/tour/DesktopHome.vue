@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect, nextTick, onMounted } from 'vue'
+import WebWalkthrough from './WebWalkthrough.vue'
 import { version } from '../../../desktop/package.json'
 
 const repo = 'https://github.com/yqc1/JAgent'
@@ -17,8 +18,16 @@ const choices = computed(() => [
     title: t('自动协作', 'Auto team'),
     image: 'auto-team',
     summary: t(
-      '只说目标。主 Agent 让两项分析并行，等结果齐了再交叉核对，最后在会话里汇总。',
-      'Describe the goal once. The main agent runs two analyses in parallel, cross-checks their results and replies in the same chat.',
+      '示例中，已创建的两位员工并行评估成本和风险，第三位等报告到齐再复核。',
+      'Three user-created assistants. Two check cost and risk in parallel. A third waits for both reports and cross-checks them.',
+    ),
+  },
+  {
+    title: t('网页员工', 'Web assistant'),
+    image: 'web-review',
+    summary: t(
+      '选择可读取的列，在另一个系统预览填入内容。网页数据不发送给模型。',
+      'Choose the columns to read and preview the destination form. The web assistant keeps page data out of model requests.',
     ),
   },
   {
@@ -112,6 +121,7 @@ function changeLanguage() {
 }
 onMounted(() => {
   if (new URLSearchParams(location.search).get('watch') === '1') void show()
+  if (location.hash === '#try') document.getElementById('try')?.scrollIntoView()
 })
 watchEffect(() => {
   document.documentElement.lang = zh.value ? 'zh-CN' : 'en'
@@ -125,7 +135,7 @@ watchEffect(() => {
         ><img :src="'./brand.png'" width="32" height="32" alt="" />JAgent <span>Desktop</span></a
       >
       <nav>
-        <a class="d-extra" href="#practice">{{ t('离线演练', 'Walkthrough') }}</a>
+        <a class="d-extra" href="#try">{{ t('在线体验', 'Try it') }}</a>
         <a class="d-extra" :href="manual">{{ t('使用手册', 'Guide') }}</a>
         <a class="d-extra" href="#integrations">{{ t('开发者', 'Developers') }}</a>
         <button type="button" @click="changeLanguage">
@@ -146,8 +156,8 @@ watchEffect(() => {
           <p>
             {{
               t(
-                '简单问题直接答，复杂任务按需拆分。你可以随时看进度，在原会话里收到一份汇总。',
-                'Ask the main agent. It can answer directly or split a complex request, show the work as it happens and bring the results back to your conversation.',
+                '从一个主 Agent 开始。用一句话创建自己的员工，让他们分工、复核，或在你确认后跨系统填表。',
+                'Create assistants for the work you repeat. Follow handoffs in one chat or preview a transfer between two web apps before you approve it.',
               )
             }}
           </p>
@@ -166,6 +176,9 @@ watchEffect(() => {
               >{{ t('看演示', 'Watch demo') }}
             </button>
           </div>
+          <a class="d-try" href="#try">{{
+            t('免登录体验跨系统转填 ↓', 'Try a form transfer in your browser ↓')
+          }}</a>
           <small>{{
             t('Windows x64 · 免安装 ZIP · 内置 Java 运行时', 'Windows x64 · Portable ZIP · Includes Java')
           }}</small>
@@ -201,6 +214,7 @@ watchEffect(() => {
           </div>
         </div>
       </section>
+      <WebWalkthrough :zh="zh" />
       <section id="practice" class="d-practice">
         <div class="d-width">
           <div class="d-kicker">

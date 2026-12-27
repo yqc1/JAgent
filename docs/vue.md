@@ -5,7 +5,7 @@
 Install the release artifact into a Vue 3.5 application.
 
 ```sh
-npm install https://github.com/yqc1/JAgent/releases/download/v0.9.0/jagent-vue-0.9.0.tgz
+npm install https://github.com/yqc1/JAgent/releases/download/v0.10.0/jagent-vue-0.10.0.tgz
 ```
 
 ## Floating assistant
@@ -25,6 +25,10 @@ const bot = ref<WidgetHandle>()
 ```
 
 The SDK calls `/api/jagent` by default. Your same-origin gateway supplies the user's session and forwards authorized requests to the Java service's `/v1` prefix. Keep the upstream bearer and provider keys out of the browser. For a different prefix use `createJAgentClient({ baseUrl: '/your/path' })` and pass the result as `:client`. To include host-specific components, use the launcher, avatar, welcome, actions, composer, message, approval and panel slots. With no parent application, call `mountJAgentWidget({ worker: 'finance' })` and keep the handle to call `update` or `unmount`.
+
+## Use an approved roster
+
+When the host already maintains assistant profiles, use the [single-task Vue example](../sdk/vue/README.md#让已授权的员工处理一次任务) to start a named assignment and render its progress in `JAgentRun`. The exported client supports one to four text assistants per turn. A host gateway must authorize each ID for the signed-in user and rebuild the roster from its own records before forwarding the request. Upgrade the Java server first. The [HTTP contract](auto-team.md#configured-server) describes the change from 0.9 and its cost model. Web assistants run separately inside the desktop.
 
 ## Team review
 

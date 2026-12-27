@@ -9,6 +9,7 @@ import type { AccessState } from '../shared/access'
 import './styles/theme.css'
 import './styles/base.css'
 import './styles/system.css'
+import '../../sdk/shared/choice-menu.css'
 import './styles/shell.css'
 import './styles/canvas.css'
 import './styles/inbox.css'
@@ -25,6 +26,7 @@ import './styles/review.css'
 import './styles/account.css'
 import './styles/access.css'
 import './styles/chat.css'
+import './web/web.css'
 
 type Mode = 'light' | 'dark' | 'system'
 function App() {
@@ -124,4 +126,12 @@ function Session() {
     </div>
   )
 }
+// Radix listens on document capture. Let Chromium dismiss an open picker first.
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'Escape' && document.querySelector('select.ja-picker:open')) event.stopPropagation()
+  },
+  true,
+)
 createRoot(document.getElementById('root')!).render(<App />)

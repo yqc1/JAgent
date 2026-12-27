@@ -145,3 +145,11 @@ test('cancel and timeout abort a pending transport, no lost response leaks into 
     client.dispose()
   }
 })
+
+test('unsupported delegation cannot silently become an AG-UI chat request', async () => {
+  const { client, sent } = transport(() => [])
+  const args = { worker: 'ag-ui', task: 'check', autoTeam: true }
+  await assert.rejects(client.call('start', args), /不支持员工派发/)
+  await assert.rejects(client.call('start', { ...args, autoTeam: false, employees: [] }), /不支持员工派发/)
+  assert.equal(sent.length, 0)
+})

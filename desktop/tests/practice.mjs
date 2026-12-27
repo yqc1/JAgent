@@ -25,7 +25,7 @@ function verifySources(root, allowOutput) {
   }
 }
 
-export async function enterPractice(ui, profile, alreadyCreated = false, write = true) {
+export async function enterPractice(ui, profile, alreadyCreated = false, write = true, roles = false) {
   const { page, dialog, field, get, click, snap } = ui
   const runtime = await get('runtime')
   assert(runtime.personal && !runtime.localTasks)
@@ -34,6 +34,7 @@ export async function enterPractice(ui, profile, alreadyCreated = false, write =
   await click('载入练习示例', dialog)
   await dialog.getByText('MCP 服务 · travel', { exact: true }).waitFor()
   assert.equal(await field('允许申请修改文件').isChecked(), false)
+  if (roles) await field('加入练习角色').check({ force: true })
   if (write) await field('允许申请修改文件').check({ force: true })
   await snap('setup')
   const root = join(profile, 'practice')

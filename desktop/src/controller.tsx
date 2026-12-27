@@ -1,5 +1,5 @@
 import { labelSession } from '../../sdk/shared/sessions'
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
   Appearance,
   BackendHealth,
@@ -15,24 +15,46 @@ import type {
   View,
   WorkerInfo,
 } from '../shared/contracts'
-import { assignments, specialties } from '../shared/models'
+import { assignments, providers, specialties, type Provider } from '../shared/models'
 import { errorText } from './ui'
 import { roleLabel, taskBy, type Destination, type Draft } from './model'
 
-export type Page = 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' | 'history'
+import { employeeRoute, protectDraft } from '../shared/employee-route'
+import { useRoster } from './web/roster'
+import type { Employee, EmployeeIdea } from '../shared/employees'
+import type { WebEmployee, WebMode } from '../shared/web-employee'
+
+export type Page = 'employees' | 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' | 'history'
 export type Inspector = 'summary' | 'config' | 'messages'
 export type Overlay =
   | {
       kind: 'new' | 'search' | 'settings' | 'models' | 'local' | 'roster' | 'templates' | 'examples'
     }
   | { kind: 'assign'; task?: string; role?: string; preset?: number }
+  | {
+      kind: 'web'
+      mode?: WebMode
+      practice?: boolean
+      employee?: WebEmployee
+      replace?: WebEmployee
+      addresses?: Partial<Record<'source' | 'target', string>>
+      text?: string
+      chatKey?: string
+    }
+  | { kind: 'person'; person?: Employee; idea?: EmployeeIdea; chatKey?: string; sourceText?: string }
   | { kind: 'artifact'; id: string }
   | { kind: 'run'; id: string }
   | { kind: 'review' | 'rework'; task: string }
   | { kind: 'teamPlan'; goal?: string }
   | { kind: 'recordPlan'; record: import('../shared/contracts').RecordReference }
   | { kind: 'confirmPlan'; intent: string }
-export type ChatNote = { text: string; worker: string; model: string }
+export type ChatNote = {
+  text: string
+  worker: string
+  model: string
+  solo?: boolean
+  localOnly?: boolean
+}
 export interface Props {
   notes: Map<string, Map<string, ChatNote>>
   runtime: Runtime
@@ -116,6 +138,7 @@ function initialTask(view: View) {
 }
 export function useWorkbench(props: Props, initial: Initial) {
   const { runtime } = props
+  const roster = useRoster(runtime.namespace)
   const { panels, workers } = initial
   const [health, setHealth] = useState(initial.health)
   const [identity, setIdentity] = useState<import('../shared/identity').IdentityState>()
@@ -138,6 +161,16 @@ export function useWorkbench(props: Props, initial: Initial) {
     const label = runtime.modelLabels?.[alias]
     if (binding && label && label !== binding.model) return label + ' · ' + binding.model
     return binding ? binding.model : demo && ['offline', 'workflow'].includes(alias) ? '离线规则' : alias
+  }
+  function modelDetails(alias: string) {
+    const model = health.backend?.models.find((item) => item.alias === alias)
+    if (!model) return { icon: 'cube' }
+    const name = runtime.modelLabels?.[alias] || model.model
+    const provider = Object.hasOwn(providers, model.provider)
+      ? providers[model.provider as Provider].title
+      : model.provider
+    const note = name === model.model ? provider : model.model
+    return { icon: model.provider === 'llama' ? 'monitor' : 'cube', name, note }
   }
   const [view, setView] = useState(initial.view)
   const board = view.board
@@ -195,28 +228,110 @@ export function useWorkbench(props: Props, initial: Initial) {
   const sessionTitle = (id: string) => titles.get(id) || id
   const lastIndex = useRef({ updated: 0, signature: '' })
   const refreshGeneration = useRef(0)
-  const [session, setSession] = useState<string>()
+  const [selectedSession, setSession] = useState<string>()
   const autoKey = 'autoTeam:' + runtime.namespace
   const [autoTeam, setAutoTeam] = useState(() => localStorage.getItem(autoKey) !== 'off')
   useEffect(() => {
     if (runtime.personal) localStorage.setItem(autoKey, autoTeam ? 'on' : 'off')
   }, [autoKey, autoTeam, runtime.personal])
   const [chatKey, setChatKey] = useState(() => newSessionId())
+  const session = selectedSession ?? (sessions.includes(chatKey) ? chatKey : undefined)
   const [chatDrafts, setChatDrafts] = useState(
     () => props.notes.get(runtime.namespace) ?? new Map<string, ChatNote>(),
   )
-  const editDraft = useCallback((key: string, value: ChatNote) => {
+  const { entries, people, damaged } = roster
+  const personal = !!runtime.personal && !runtime.localTasks
+  const protect = useCallback(
+    (note: ChatNote) => {
+      if (note.localOnly || !note.text) return note
+      const route = employeeRoute(personal ? { entries, people, damaged } : undefined, note.text, {
+        auto: autoTeam,
+        solo: !!note.solo,
+        allowModel: false,
+      })
+      return protectDraft(route) ? { ...note, localOnly: true } : note
+    },
+    [personal, entries, people, damaged, autoTeam],
+  )
+  // A new recipe can turn any open draft into local business data even without typing.
+  // Reclassify background drafts as well, before any other window can reuse their text.
+  useLayoutEffect(() => {
     setChatDrafts((prev) => {
+      let next = prev
+      for (const [key, note] of prev) {
+        const guarded = protect(note)
+        if (guarded === note) continue
+        if (next === prev) next = new Map(prev)
+        next.set(key, guarded)
+      }
+      return next
+    })
+  }, [protect])
+  const editDraft = useCallback(
+    (key: string, value: ChatNote, expected?: ChatNote | null) => {
+      setChatDrafts((prev) => {
+        if (expected === null ? prev.has(key) : expected && prev.get(key) !== expected) return prev
+        const next = new Map(prev)
+        if (value.text.length) next.set(key, protect(value))
+        else next.delete(key)
+        return next
+      })
+    },
+    [protect],
+  )
+  const [sent, setSent] = useState(new Map<string, { request: ChatNote; run?: string }>())
+  useLayoutEffect(() => {
+    // Switching workspaces restarts the service. Carry only editable text, never stale run IDs.
+    const drafts = new Map(chatDrafts)
+    for (const [key, flight] of sent) {
+      if (!flight.run || drafts.has(key)) continue
+      const run = runs.find((r) => r.id === flight.run)
+      if (run && !['SUCCEEDED', 'RUNNING', 'WAITING_APPROVAL'].includes(run.status))
+        drafts.set(key, protect(flight.request))
+    }
+    if (drafts.size) props.notes.set(runtime.namespace, drafts)
+    else props.notes.delete(runtime.namespace)
+  }, [chatDrafts, sent, runs, protect, props.notes, runtime.namespace])
+  // The server commits a new session only on success. Keep first turns reachable during
+  // execution, on cancellation and on failure, even after the user navigates away.
+  const pendingChats = [...new Set([...sent.keys(), ...chatDrafts.keys()])]
+    .filter((key) => !sessions.includes(key))
+    .map((key) => {
+      const draft = chatDrafts.get(key)
+      const flight = sent.get(key)
+      const run = flight?.run && runs.find((r) => r.id === flight.run)
+      const executing = flight && (!run || ['RUNNING', 'WAITING_APPROVAL'].includes(run.status))
+      const note = draft ?? flight!.request
+      const title = note.localOnly
+        ? '本机草稿'
+        : note.text.trim().split('\n', 1)[0].slice(0, 100) || '继续编辑'
+      const label = executing
+        ? '进行中'
+        : draft
+          ? '草稿'
+          : run && run.status === 'SUCCEEDED'
+            ? '已完成'
+            : '可重编'
+      return { key, title, label }
+    })
+  const markSent = useCallback((key: string, request: ChatNote, run?: string) => {
+    setSent((prev) => new Map(prev).set(key, { request, run }))
+  }, [])
+  const keepSolo = useCallback((key: string, run: string) => {
+    setSent((prev) => {
+      const flight = prev.get(key)
+      if (!flight || flight.run !== run) return prev
+      return new Map(prev).set(key, { ...flight, request: { ...flight.request, solo: true } })
+    })
+  }, [])
+  const clearSent = useCallback((key: string, run?: string) => {
+    setSent((prev) => {
+      if (!prev.has(key) || prev.get(key)?.run !== run) return prev
       const next = new Map(prev)
-      if (value.text.length) next.set(key, value)
-      else next.delete(key)
+      next.delete(key)
       return next
     })
   }, [])
-  useEffect(() => {
-    if (chatDrafts.size) props.notes.set(runtime.namespace, chatDrafts)
-    else props.notes.delete(runtime.namespace)
-  }, [chatDrafts, props.notes, runtime.namespace])
   const [busy, setBusy] = useState(false)
   const operation = useRef(false)
   const current = useRef(view)
@@ -271,24 +386,33 @@ export function useWorkbench(props: Props, initial: Initial) {
     const list = await api.call('runs')
     if (generation !== refreshGeneration.current) return
     setRuns(list)
-    const signature = list
-      .filter((r) => r.session && r.status === 'SUCCEEDED')
-      .map((r) => r.id)
-      .join(',')
+    const signature = list.map((r) => r.id + ':' + r.status).join(',')
     if (
       background &&
       signature === lastIndex.current.signature &&
       Date.now() - lastIndex.current.updated < 15000
     )
       return
-    // Older Java hosts expose just session identifiers.
-    const index = await api.call('summaries').catch(async () => {
-      const ids = await api.call('sessions')
-      return ids.toReversed().map((id) => ({ id, title: id, revision: 0, updated: 0, turns: 0 }))
-    })
+    const [index, summary] = await Promise.all([
+      // Older Java hosts expose just session identifiers.
+      api.call('summaries').catch(async () => {
+        const ids = await api.call('sessions')
+        return ids.toReversed().map((id) => ({ id, title: id, revision: 0, updated: 0, turns: 0 }))
+      }),
+      api.call('boards').catch(() => undefined),
+    ])
     if (generation !== refreshGeneration.current) return
     lastIndex.current = { updated: Date.now(), signature }
     setSessionIndex(index.map(labelSession))
+    if (summary)
+      setCatalog((c) => {
+        // Keep labels from the personal workspace. An active board event can be newer than this snapshot.
+        const byId = new Map(c.boards.map((info) => [info.id, info]))
+        for (const info of summary.boards) {
+          if ((byId.get(info.id)?.version ?? -1) < info.version) byId.set(info.id, info)
+        }
+        return { ...c, boards: [...byId.values()] }
+      })
   }, [])
   useEffect(() => {
     let live = true
@@ -357,7 +481,15 @@ export function useWorkbench(props: Props, initial: Initial) {
   }, [board.id, runtime.namespace, update])
   const working = runs.some((r) => ['RUNNING', 'WAITING_APPROVAL'].includes(r.status))
   useEffect(() => {
-    if (!working && modal?.kind !== 'assign' && !chatDrafts.size && !props.notes.size) return
+    if (
+      !working &&
+      modal?.kind !== 'assign' &&
+      modal?.kind !== 'web' &&
+      modal?.kind !== 'person' &&
+      !chatDrafts.size &&
+      !props.notes.size
+    )
+      return
     const guard = (e: BeforeUnloadEvent) => {
       e.preventDefault()
       e.returnValue = true
@@ -367,7 +499,7 @@ export function useWorkbench(props: Props, initial: Initial) {
   }, [working, modal?.kind, chatDrafts, props.notes])
 
   async function command(cmd: BoardCommand, expectedVersion = board.version): Promise<View | null> {
-    if (operation.current) return null
+    if (operation.current || current.current.board.id !== board.id) return null
     operation.current = true
     setBusy(true)
     try {
@@ -396,6 +528,7 @@ export function useWorkbench(props: Props, initial: Initial) {
   }
 
   function go(next: Page) {
+    boardRequest.current++
     setPage(next)
     setNavOpen(false)
     setDraw(false)
@@ -452,13 +585,16 @@ export function useWorkbench(props: Props, initial: Initial) {
     setChatKey(newSessionId())
     go('team')
   }
+  const boardRequest = useRef(0)
   async function switchBoard(id: string) {
+    const ticket = ++boardRequest.current
     try {
       if (id === board.id) {
         go('team')
         return
       }
-      enter(await api.call('board', { id }))
+      const next = await api.call('board', { id })
+      if (ticket === boardRequest.current) enter(next)
     } catch (e) {
       report(e)
     }
@@ -484,6 +620,7 @@ export function useWorkbench(props: Props, initial: Initial) {
   }
   return {
     ...props,
+    roster,
     board,
     health,
     setHealth,
@@ -491,6 +628,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     setIdentity,
     demo,
     modelName,
+    modelDetails,
     workspaceName,
     supply: view.projections?.replenishment,
     review,
@@ -548,6 +686,11 @@ export function useWorkbench(props: Props, initial: Initial) {
     setAutoTeam,
     chatKey,
     chatDrafts,
+    pendingChats,
+    sent,
+    markSent,
+    keepSolo,
+    clearSent,
     editDraft,
     resumeDraft,
     sessionIndex,

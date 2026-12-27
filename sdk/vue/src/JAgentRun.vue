@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatApproval as formatArgs } from '../../shared/approval'
 import { onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { Approval, RunView, RunResult } from '../../shared/protocol'
 import { useJAgent, type ComponentOptions } from './context'
@@ -134,13 +135,6 @@ function cancel() {
     (signal) => client.call('cancel', { id: props.runId }, { signal }),
     () => refresh(),
   )
-}
-function formatArgs(text: string) {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2)
-  } catch {
-    return text
-  }
 }
 </script>
 <template>

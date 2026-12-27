@@ -17,6 +17,8 @@ import {
   time,
 } from './ui'
 import { taskBy } from './model'
+import { EmployeeForm } from './web/TextEmployee'
+import { EmployeeDialog } from './web/EmployeeDialog'
 import { TeamPlanner } from './TeamPlanner'
 import { Account } from './Account'
 import { ExercisePicker, ReworkDialog, artifactText } from './Review'
@@ -30,6 +32,10 @@ export function Dialogs() {
   const { modal } = useDesk()
   if (!modal) return null
   switch (modal.kind) {
+    case 'person':
+      return <EmployeeForm config={modal} />
+    case 'web':
+      return <EmployeeDialog config={modal} />
     case 'examples':
       return <ExercisePicker />
     case 'rework':
@@ -157,20 +163,24 @@ function NewTask() {
           </Field>
         )}
         <div className="divider" />
-        {runtime.personal && page === 'chat' && !!library.roles.length && !review && (
-          <Hit
-            className="desk-item"
-            icon="flow"
-            aria-label="手动分工"
-            onClick={() => setModal({ kind: 'teamPlan' })}
-          >
-            <span className="stack tight grow">
-              <b>手动分工</b>
-              <small>带入会话草稿，在当前看板上调整分工和权限</small>
-            </span>
-            <Icon name="right" />
-          </Hit>
-        )}
+        {runtime.personal &&
+          !runtime.localTasks &&
+          page === 'chat' &&
+          library.roles.some((r) => r.id === 'facts') &&
+          !review && (
+            <Hit
+              className="desk-item"
+              icon="flow"
+              aria-label="手动分工"
+              onClick={() => setModal({ kind: 'teamPlan' })}
+            >
+              <span className="stack tight grow">
+                <b>手动分工</b>
+                <small>客户咨询示例 · 带入会话草稿，在当前看板上调整分工和权限</small>
+              </span>
+              <Icon name="right" />
+            </Hit>
+          )}
         {!review && (
           <Hit className="desk-item" onClick={() => assignment()} icon="userplus">
             <span className="stack tight grow">
@@ -248,7 +258,7 @@ function Search() {
     assignment,
     sessions,
     sessionTitle,
-    chatDrafts,
+    pendingChats,
     resumeDraft,
     openChat,
     go,
@@ -282,9 +292,9 @@ function Search() {
       icon: board.binding ? 'tune' : 'userplus',
       open: () => assignment(undefined, r.id),
     })),
-    ...[...chatDrafts].map(([id, note]) => ({
-      title: note.text,
-      meta: '未发送的草稿',
+    ...pendingChats.map(({ key: id, title, label }) => ({
+      title,
+      meta: label,
       icon: 'msg',
       open: () => resumeDraft(id),
     })),

@@ -74,7 +74,7 @@ await runHost(async ({ page, demo, requests, field, click, button, fit, snap }) 
   console.log(
     'PASS · one-sentence plan from current record, no writes during preview, edited prompt, dependency, human Q&A, review and delivery',
   )
-  await click('一句话组队', board)
+  await click('任务分工', board)
   await field('协作目标', planner).fill('核对本单并整理归属')
   await click('生成分工', planner)
   await button('仅创建任务', planner).waitFor()

@@ -16,6 +16,25 @@ await runHost(async ({ page, demo, click, button, field, snap, requests, fit, se
   await page.setViewportSize({ width: 375, height: 850 })
   await fit()
   await snap('expense-mobile')
+  const picker = input('归属项目')
+  const value = await picker.inputValue()
+  if (await picker.evaluate((el) => getComputedStyle(el).appearance === 'base-select')) {
+    await picker.click()
+    assert(
+      await picker.evaluate(
+        (el) =>
+          el.matches(':open') &&
+          [...el.options].every((o) => {
+            const r = o.getBoundingClientRect()
+            return r.left >= 0 && r.right <= innerWidth + 1 && getComputedStyle(o).borderRadius !== '0px'
+          }),
+      ),
+    )
+    await page.keyboard.press('ArrowDown')
+    await snap('expense-mobile-picker', false)
+    await page.keyboard.press('Escape')
+    assert.equal(await picker.inputValue(), value)
+  }
   await page.setViewportSize({ width: 1376, height: 934 })
   await input('补充说明').fill('临时备注 A')
   await card('BX-1043').click()

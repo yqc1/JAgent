@@ -68,15 +68,15 @@ public class StageMaven {
 
     // Pages replaces the entire feed on each deployment. Keep published coordinates byte-for-byte
     // stable. Local repository ZIPs and standalone starters still contain only the current version.
-    private static void restorePublishedFeed(Path root) throws Exception {
-        String name = "jagent-maven-0.6.0.zip";
-        String expected = "4ac28466d32ae3d2fc349ac232fea6a44c8bc7569d26ffe576b590d829748886";
-        Path local = Path.of("dist", name);
+    private static void restorePublishedFeed(Path root, String version, String expected) throws Exception {
+        String name = "jagent-maven-" + version + ".zip";
+        Path local = Path.of("dist", "JAgent-v" + version, name);
+        if (!Files.isRegularFile(local)) local = Path.of("dist", name);
         byte[] bytes;
         if (Files.isRegularFile(local)) {
             bytes = Files.readAllBytes(local);
         } else {
-            var uri = URI.create("https://github.com/yqc1/JAgent/releases/download/v0.6.0/" + name);
+            var uri = URI.create("https://github.com/yqc1/JAgent/releases/download/v" + version + "/" + name);
             try (var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
                     .connectTimeout(Duration.ofSeconds(15)).build()) {
                 var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(60)).build();
@@ -90,7 +90,7 @@ public class StageMaven {
         try (var archive = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             for (ZipEntry entry; (entry = archive.getNextEntry()) != null; ) {
                 String file = entry.getName();
-                if (!file.matches("dev/jagent/jagent-[a-z-]+/0[.]6[.]0/[a-z0-9.-]+"))
+                if (!file.matches("dev/jagent/jagent-[a-z-]+/" + java.util.regex.Pattern.quote(version) + "/[a-z0-9.-]+"))
                     throw new IOException("Unexpected Maven entry");
                 var dest = root.resolve(file);
                 Files.createDirectories(dest.getParent());
@@ -107,8 +107,10 @@ public class StageMaven {
         var feed = new StageMaven();
         for (String module : MODULES) feed.stage(version,module);
         var root = Path.of(args.length == 1 ? args[0] : "dist/maven");
-        if (root.toAbsolutePath().normalize().equals(Path.of("sdk/vue/tour-dist/maven").toAbsolutePath()))
-            restorePublishedFeed(root);
+        if (root.toAbsolutePath().normalize().equals(Path.of("sdk/vue/tour-dist/maven").toAbsolutePath())) {
+            restorePublishedFeed(root, "0.6.0", "4ac28466d32ae3d2fc349ac232fea6a44c8bc7569d26ffe576b590d829748886");
+            restorePublishedFeed(root, "0.9.0", "e3c5a646300516e2be7939f6b0b2a31c7a5278e69814cc058f8d0518c4bbd78c");
+        }
         for (var item : feed.entries.entrySet()) {
             var dest = root.resolve(item.getKey());
             Files.createDirectories(dest.getParent());
