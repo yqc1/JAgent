@@ -121,7 +121,7 @@ function ideaFor(text: string, designation = ''): EmployeeIdea {
 
 // Require the action and role in one clause. “编辑” also describes a file operation.
 export const hireRequest =
-  /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。，,；;！？!?]{0,60}?(?:员工(?!手册|文档)|助理|助手|专员|顾问|分析师|(?<!再|并|后|交给|继续|进行)编辑(?=$|[\s，,。；;！？!?吧呀啊])|秘书)/
+  /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。，,；;！？!?]{0,60}?(?:员工(?!手册|文档)|助理|助手|专员|顾问|分析师|(?<!再|并|后|交给|继续|进行)编辑(?=$|出来|[\s，,。；;！？!?吧把呀啊呢])|秘书)/
 
 export function creationIdea(task: string): EmployeeIdea | undefined {
   const text = task

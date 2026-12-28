@@ -414,6 +414,8 @@ test('business names are not instructions to open a browser or create a colleagu
     assert.equal(ask('请创建一位周报助理').kind, 'check')
     assert.equal(ask('帮我建个周报助理吧').kind, 'check')
     assert.equal(ask('麻烦帮我创建一位预算助理').kind, 'check')
+    assert.equal(ask('请帮我创建一位文字编辑呢').kind, 'check')
+    assert.equal(ask('请帮我创建一位文字编辑出来吧').kind, 'check')
     assert.equal(ask('新建 CRM 员工手册.md，登录密码：示例').kind, 'check')
     assert.equal(ask('新建 CRM 员工手册.md，再帮我创建一个网页员工').kind, 'web')
     assert.equal(ask('请帮我创建一位预算助理吧').kind, 'check')
@@ -473,6 +475,29 @@ test('upgrade keeps safe rows, withholds credentials and never silently broadens
     employeeRoute(roster, '请 @旧员工 创建日报助理', { ...options, createTool: true }).kind,
     'check',
   )
+})
+
+test('a business host without a scheme cannot be mistaken for a file in an employee request', () => {
+  const hr = { ...options, createTool: true }
+  for (const task of [
+    '帮我创建一个员工去访问crm.example.invalid',
+    '帮我建个助理，登录 portal.invalid',
+    '请建一位员工，接入财务.example',
+    '我的域名是oa.invalid，这个帮我创建一个员工吧',
+    '创建一位员工处理 support.example.invalid 每日进展',
+  ]) {
+    const target = employeeRoute(roster, task, hr)
+    assert(target.kind === 'web' && target.setup, task)
+    assert.deepEqual(target.setup.addresses, {}, task)
+    assert(protectDraft(target))
+  }
+  for (const extra of ['?sig=FAKE', '/login;jsessionid=FAKE', '，账号：DEMO，密码 FAKE']) {
+    const target = employeeRoute(roster, '帮我创建一个员工去访问crm.example.invalid' + extra, {
+      ...hr,
+      allowModel: true,
+    })
+    assert(target.kind === 'check' && !target.allowModel, extra)
+  }
 })
 
 test('website setup is local even when the hiring request follows the description', () => {

@@ -45,18 +45,22 @@ function setup(task: string): WebsiteIdea | undefined {
     /(?:禁止|不要|不用|无需|别|不得|不允许)(?:打开|访问|操作|使用|启动|调用|依赖)(?:网页|网站|浏览器)/g,
     '',
   )
-  // A real start URL stays local even if the job description spans clauses.
-  // “生成 CRM 报表，再编辑第一行” only describes file operations.
+  // Check the raw destination before filtering document titles. A bare host
+  // selects the local wizard but never becomes a navigation target automatically.
+  const destination =
+    /https?:\/\/|网址|域名|(?:访问|进入|打开|接入|连接|登录|登陆|站点|链接)[^，,。；;\n]{0,48}[\p{L}\d-]\.[\p{L}\d]|(?:[a-z\d-]{1,63}\.){2,8}[a-z]{2,63}\b/iu.test(
+      intent,
+    )
   const request = withoutDocuments(text)
   const direct =
     hireRequest.test(request) ||
-    (hiring.test(text) && /https?:\/\/|网页(?:员工|助理|助手)(?!手册|文档)/i.test(text)) ||
+    (hiring.test(text) && (destination || /网页(?:员工|助理|助手)(?!手册|文档)/.test(text))) ||
     /^(?:(?:我|我们)(?:每天|日常|每周|平时|的工作)[^\n]{1,220}[，,。；]\s*)?(?:请\s*)?(?:我(?:想要|想|要|需要)\s*)?(?:帮我|给我|替我)?(?:创建|新建|建|添加|生成|新增)(?:一个|个|一位|位)?[^。\n]{0,50}(?:员工|助理|助手)/.test(
       request,
     )
   if (
     !isWebSetup(text) &&
-    !(direct && /(?:网页|网站|浏览器|网店|业务系统|订单系统|CRM|ERP|办公系统|https?:\/\/)/i.test(intent))
+    !(direct && (destination || /(?:网页|网站|浏览器|网店|业务系统|订单系统|CRM|ERP|办公系统)/i.test(intent)))
   )
     return
   const addresses: Partial<Record<PageKind, string>> = {}
@@ -147,8 +151,8 @@ export function employeeRoute(
   // Website setup already strips unsafe addresses, and never submits to a model.
   const prose = web ? text.replace(/https?:\/\/[^\s，,。；;、（）<>]+/gi, '') : text
   if (privateInput(prose)) return { kind: 'check', hint: '请先移除账号、密钥或登录凭据' }
+  if (unsafeLink(prose)) return { kind: 'check', hint: '网址可能包含登录凭据，请只保留系统域名' }
   if (web) return { kind: 'web', setup: web, hint: '创建网页员工' }
-  if (unsafeLink(text)) return { kind: 'check', hint: '网址可能包含登录凭据，请只保留系统域名' }
   if (!roster) return direct
   if (hiring.test(text) && /登录|登陆/.test(text))
     return { kind: 'check', hint: '请去掉登录信息，涉及业务系统可直接创建网页员工' }
