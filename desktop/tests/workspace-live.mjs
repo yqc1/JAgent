@@ -1,7 +1,7 @@
 // Opt-in. Always use an isolated hidden profile and a throwaway repo. Never authorize commands or file writes.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { temporaryDirectory } from '../scripts/temp.mjs'
@@ -137,7 +137,7 @@ try {
   }, repo.path)
   await ui.click('切换工作目录')
   await ui.click('选择目录', ui.dialog)
-  await ui.dialog.locator('.local-rows').getByText(repo.path, { exact: true }).waitFor()
+  await ui.dialog.locator('.local-rows').getByText(realpathSync.native(repo.path), { exact: true }).waitFor()
   await ui.field('允许申请修改文件').uncheck({ force: true })
   await ui.click('进入工作区', ui.dialog)
   await ui.dialog.waitFor({ state: 'hidden' })

@@ -1,13 +1,14 @@
 // Hidden desktop with a disposable Git repository, a scripted loopback provider and the real Java tool loop.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { temporaryDirectory } from '../scripts/temp.mjs'
 import { personalWindow } from './personal-window.mjs'
 
 const folder = temporaryDirectory('repo')
-const repo = folder.path
+// The native picker can return an 8.3 path. The UI, runtime and approval must all show its full path.
+const repo = realpathSync.native(folder.path)
 const example = '看下我的 Git 提交，每天帮我整理日报，这个帮我创建一个员工吧'
 const profile = {
   name: 'Git 日报助理',
@@ -212,7 +213,7 @@ async function run(ui) {
   const before = calls.length
   await ui.app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
-  }, repo)
+  }, folder.path)
   await click('切换工作目录')
   await click('选择目录')
   await page.locator('.local-rows').getByText(repo, { exact: true }).waitFor()

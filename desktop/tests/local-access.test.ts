@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LocalChoices, localManifest, parseServers } from '../host/local-access.ts'
@@ -76,7 +76,7 @@ test('only live picker grants work, with separate data, skills, configuration an
     /已取消/,
   )
   const granted = await picker.authorize(useServer, async (cmd, dir) => {
-    assert.equal(dir, working)
+    assert.equal(dir, realpathSync.native(working))
     assert.deepEqual(cmd.travel, ['java', '-jar', 'checked.jar'])
     return true
   })
@@ -88,4 +88,36 @@ test('only live picker grants work, with separate data, skills, configuration an
   assert.notEqual(granted.namespace, changed.namespace)
   picker.reset()
   await assert.rejects(picker.authorize(useServer, yes), /失效/)
+})
+
+test('protected folders and selected folders use the same native paths, including on reauthorization', async (t) => {
+  const parent = realpathSync.native(tmpdir())
+  const temp = mkdtempSync(join(parent, 'jagent-alias-'))
+  t.after(() => {
+    if (realpathSync.native(temp) === temp && temp.startsWith(join(parent, 'jagent-alias-')))
+      rmSync(temp, { recursive: true, force: true })
+  })
+  const home = join(temp, 'home')
+  const data = join(home, 'app data')
+  const state = join(data, 'profiles', 'current')
+  const other = join(data, 'profiles', 'other')
+  const project = join(home, 'project')
+  for (const path of [state, other, project]) mkdirSync(path, { recursive: true })
+  const alias = join(temp, 'data-link')
+  const type = process.platform === 'win32' ? 'junction' : 'dir'
+  symlinkSync(data, alias, type)
+  const picker = new LocalChoices(state, home, alias)
+  for (const path of [home, data, other, join(alias, 'profiles', 'other')])
+    await assert.rejects(picker.choose('files', path), /独立的工作目录/)
+  await assert.rejects(picker.choose('skills', other), /独立的工作目录/)
+  const files = (await picker.choose('files', project)).files!
+  assert.equal(files.detail, realpathSync.native(project))
+  const request = { files: files.id, write: true }
+  assert.equal((await picker.authorize(request, async () => true)).summary.path, files.detail)
+  unlinkSync(alias)
+  symlinkSync(project, alias, type)
+  await assert.rejects(
+    picker.authorize(request, async () => true),
+    /独立的工作目录/,
+  )
 })

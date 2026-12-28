@@ -121,14 +121,16 @@ export class LocalChoices {
           : '会议待办与票据复核 · 2 项示例技能'
     return { id, name, detail }
   }
-  private protect(path: string) {
+  private async protect(path: string) {
+    // The picker resolves Windows short names and links. Compare both spellings of each
+    // protected root and resolve again when a grant is redeemed, in case a link moved.
+    const [home, state, userData] = await Promise.all([this.home, this.state, this.userData].map(directory))
     if (
       dirname(path) === path ||
-      contains(path, this.home) ||
-      contains(path, this.state) ||
-      contains(this.state, path) ||
-      contains(path, this.userData) ||
-      contains(this.userData, path)
+      [this.home, home].some((root) => contains(path, root)) ||
+      [this.state, state, this.userData, userData].some(
+        (root) => contains(path, root) || contains(root, path),
+      )
     )
       throw Error('请选择独立的工作目录，避开用户主目录和 JAgent 数据目录')
   }
@@ -143,7 +145,7 @@ export class LocalChoices {
     }
     if (kind !== 'files' && kind !== 'skills') throw Error('未知目录类型')
     const selected = await directory(path)
-    this.protect(selected)
+    await this.protect(selected)
     return { [kind]: this.issue(kind, selected) }
   }
   async example(source: string, program: string[]): Promise<Picks> {
@@ -187,7 +189,7 @@ export class LocalChoices {
     for (const selected of [files, skill]) {
       if (!selected) continue
       if ((await directory(selected.path)) !== selected.path) throw Error('目录已变化，请重新选择')
-      if (!selected.practice) this.protect(selected.path)
+      if (!selected.practice) await this.protect(selected.path)
     }
     if (skill && (contains(files.path, skill.path) || contains(skill.path, files.path)))
       throw Error('请将技能与任务文件放在彼此独立的目录中')
