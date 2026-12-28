@@ -20,7 +20,7 @@ import { errorText } from './ui'
 import { roleLabel, taskBy, type Destination, type Draft } from './model'
 
 import { employeeRoute, protectDraft } from '../shared/employee-route'
-import { useRoster } from './web/roster'
+import { loadEmployees, useRoster } from './web/roster'
 import type { Employee, EmployeeIdea } from '../shared/employees'
 import type { WebEmployee, WebMode } from '../shared/web-employee'
 
@@ -28,8 +28,9 @@ export type Page = 'employees' | 'team' | 'messages' | 'chat' | 'panel' | 'inbox
 export type Inspector = 'summary' | 'config' | 'messages'
 export type Overlay =
   | {
-      kind: 'new' | 'search' | 'settings' | 'models' | 'local' | 'roster' | 'templates' | 'examples'
+      kind: 'new' | 'search' | 'settings' | 'models' | 'roster' | 'templates' | 'examples'
     }
+  | { kind: 'local'; chatKey?: string }
   | { kind: 'assign'; task?: string; role?: string; preset?: number }
   | {
       kind: 'web'
@@ -57,14 +58,21 @@ export type ChatNote = {
 }
 export interface Props {
   notes: Map<string, Map<string, ChatNote>>
-  runtime: Runtime
+  runtime: Runtime & { arrivalKey?: string }
   theme: Appearance
   mode: Appearance | 'system'
   setMode: (mode: Appearance | 'system') => void
   connect: (kind: ConnectionKind) => Promise<void>
   connected: (runtime: Runtime) => void
 }
-type Initial = { health: BackendHealth; catalog: Catalog; panels: Panel[]; workers: WorkerInfo[]; view: View }
+type Initial = {
+  employees: Awaited<ReturnType<typeof loadEmployees>>
+  health: BackendHealth
+  catalog: Catalog
+  panels: Panel[]
+  workers: WorkerInfo[]
+  view: View
+}
 export const api = window.jagent
 export function media(query: string) {
   const value = matchMedia(query)
@@ -82,11 +90,12 @@ export function useMedia(query: string) {
   return value
 }
 export async function load(runtime: Runtime): Promise<Initial> {
-  const [health, catalog, panels, workers] = await Promise.all([
+  const [health, catalog, panels, workers, employees] = await Promise.all([
     api.call('health'),
     api.call('boards'),
     api.call('panels'),
     api.call('workers'),
+    loadEmployees(runtime),
   ])
   const last = localStorage.getItem('active:' + runtime.namespace)
   const existing = catalog.boards.find((b) => b.id === last) ?? catalog.boards[0]
@@ -103,7 +112,7 @@ export async function load(runtime: Runtime): Promise<Initial> {
   if (runtime.localTasks) {
     const meta: Record<string, [string, string]> = {
       assistant: [assignments.assistant, '文件与工具'],
-      researcher: ['资料核对', '只读核对'],
+      researcher: ['资料核对', '检索核对'],
       writer: ['文稿整理', '汇总撰稿'],
     }
     ready.library.roles = ready.library.roles.map((role) => {
@@ -119,6 +128,7 @@ export async function load(runtime: Runtime): Promise<Initial> {
   }
   return {
     health,
+    employees,
     catalog: ready,
     workers,
     view,
@@ -138,7 +148,8 @@ function initialTask(view: View) {
 }
 export function useWorkbench(props: Props, initial: Initial) {
   const { runtime } = props
-  const roster = useRoster(runtime.namespace)
+  const roster = useRoster(runtime, initial.employees)
+  const refreshRoster = roster.refresh
   const { panels, workers } = initial
   const [health, setHealth] = useState(initial.health)
   const [identity, setIdentity] = useState<import('../shared/identity').IdentityState>()
@@ -196,9 +207,13 @@ export function useWorkbench(props: Props, initial: Initial) {
       }
   const [page, setPage] = useState<Page>(() => {
     if (!runtime.personal) return 'team'
+    if (runtime.arrivalKey) return 'chat'
     const last = localStorage.getItem('personal-page:' + runtime.namespace)
     return board.tasks.length && last === 'team' ? 'team' : 'chat'
   })
+  useEffect(() => {
+    if (page === 'employees') void refreshRoster()
+  }, [page, refreshRoster])
   useEffect(() => {
     if (runtime.personal && (page === 'chat' || page === 'team'))
       localStorage.setItem('personal-page:' + runtime.namespace, page)
@@ -229,29 +244,31 @@ export function useWorkbench(props: Props, initial: Initial) {
   const lastIndex = useRef({ updated: 0, signature: '' })
   const refreshGeneration = useRef(0)
   const [selectedSession, setSession] = useState<string>()
-  const autoKey = 'autoTeam:' + runtime.namespace
+  const autoKey = 'autoTeam:' + (runtime.rosterNamespace ?? runtime.namespace)
   const [autoTeam, setAutoTeam] = useState(() => localStorage.getItem(autoKey) !== 'off')
   useEffect(() => {
     if (runtime.personal) localStorage.setItem(autoKey, autoTeam ? 'on' : 'off')
   }, [autoKey, autoTeam, runtime.personal])
-  const [chatKey, setChatKey] = useState(() => newSessionId())
+  const [chatKey, setChatKey] = useState(() => runtime.arrivalKey ?? newSessionId())
   const session = selectedSession ?? (sessions.includes(chatKey) ? chatKey : undefined)
   const [chatDrafts, setChatDrafts] = useState(
     () => props.notes.get(runtime.namespace) ?? new Map<string, ChatNote>(),
   )
   const { entries, people, damaged } = roster
-  const personal = !!runtime.personal && !runtime.localTasks
+  const personal = !!runtime.personal
+  const createTool = personal && !!runtime.workspace
   const protect = useCallback(
     (note: ChatNote) => {
       if (note.localOnly || !note.text) return note
       const route = employeeRoute(personal ? { entries, people, damaged } : undefined, note.text, {
         auto: autoTeam,
+        createTool,
         solo: !!note.solo,
         allowModel: false,
       })
       return protectDraft(route) ? { ...note, localOnly: true } : note
     },
-    [personal, entries, people, damaged, autoTeam],
+    [personal, entries, people, damaged, autoTeam, createTool],
   )
   // A new recipe can turn any open draft into local business data even without typing.
   // Reclassify background drafts as well, before any other window can reuse their text.
@@ -381,39 +398,43 @@ export function useWorkbench(props: Props, initial: Initial) {
       return { ...c, boards: [entry, ...c.boards.filter((item) => item.id !== b.id)] }
     })
   }, [])
-  const refreshRuns = useCallback(async (background = false) => {
-    const generation = ++refreshGeneration.current
-    const list = await api.call('runs')
-    if (generation !== refreshGeneration.current) return
-    setRuns(list)
-    const signature = list.map((r) => r.id + ':' + r.status).join(',')
-    if (
-      background &&
-      signature === lastIndex.current.signature &&
-      Date.now() - lastIndex.current.updated < 15000
-    )
-      return
-    const [index, summary] = await Promise.all([
-      // Older Java hosts expose just session identifiers.
-      api.call('summaries').catch(async () => {
-        const ids = await api.call('sessions')
-        return ids.toReversed().map((id) => ({ id, title: id, revision: 0, updated: 0, turns: 0 }))
-      }),
-      api.call('boards').catch(() => undefined),
-    ])
-    if (generation !== refreshGeneration.current) return
-    lastIndex.current = { updated: Date.now(), signature }
-    setSessionIndex(index.map(labelSession))
-    if (summary)
-      setCatalog((c) => {
-        // Keep labels from the personal workspace. An active board event can be newer than this snapshot.
-        const byId = new Map(c.boards.map((info) => [info.id, info]))
-        for (const info of summary.boards) {
-          if ((byId.get(info.id)?.version ?? -1) < info.version) byId.set(info.id, info)
-        }
-        return { ...c, boards: [...byId.values()] }
-      })
-  }, [])
+  const refreshRuns = useCallback(
+    async (background = false) => {
+      const generation = ++refreshGeneration.current
+      const list = await api.call('runs')
+      if (generation !== refreshGeneration.current) return
+      setRuns(list)
+      const signature = list.map((r) => r.id + ':' + r.status).join(',')
+      if (
+        background &&
+        signature === lastIndex.current.signature &&
+        Date.now() - lastIndex.current.updated < 15000
+      )
+        return
+      const [index, summary] = await Promise.all([
+        // Older Java hosts expose just session identifiers.
+        api.call('summaries').catch(async () => {
+          const ids = await api.call('sessions')
+          return ids.toReversed().map((id) => ({ id, title: id, revision: 0, updated: 0, turns: 0 }))
+        }),
+        api.call('boards').catch(() => undefined),
+        refreshRoster(),
+      ])
+      if (generation !== refreshGeneration.current) return
+      lastIndex.current = { updated: Date.now(), signature }
+      setSessionIndex(index.map(labelSession))
+      if (summary)
+        setCatalog((c) => {
+          // Keep labels from the personal workspace. An active board event can be newer than this snapshot.
+          const byId = new Map(c.boards.map((info) => [info.id, info]))
+          for (const info of summary.boards) {
+            if ((byId.get(info.id)?.version ?? -1) < info.version) byId.set(info.id, info)
+          }
+          return { ...c, boards: [...byId.values()] }
+        })
+    },
+    [refreshRoster],
+  )
   useEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout>
@@ -608,6 +629,22 @@ export function useWorkbench(props: Props, initial: Initial) {
   function newSessionId() {
     return 's-' + crypto.randomUUID().slice(0, 12)
   }
+  function switchFolder(next: Runtime, note?: ChatNote) {
+    if (
+      !note?.text.trim() ||
+      note.localOnly ||
+      next.namespace === runtime.namespace ||
+      !runtime.rosterNamespace ||
+      next.rosterNamespace !== runtime.rosterNamespace
+    )
+      return props.connected(next)
+    const id = newSessionId()
+    const drafts = new Map(props.notes.get(next.namespace))
+    drafts.set(id, { ...note, worker: 'assistant', model: next.modelLabels?.[note.model] ? note.model : '' })
+    props.notes.set(next.namespace, drafts)
+    const destination = { ...next, arrivalKey: id }
+    props.connected(destination)
+  }
   function resumeDraft(id: string) {
     setSession(sessions.includes(id) ? id : undefined)
     setChatKey(id)
@@ -620,6 +657,7 @@ export function useWorkbench(props: Props, initial: Initial) {
   }
   return {
     ...props,
+    switchFolder,
     roster,
     board,
     health,

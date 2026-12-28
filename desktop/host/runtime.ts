@@ -67,7 +67,7 @@ function awaitPort(child: ChildProcessWithoutNullStreams) {
 export function bundledJar() {
   const jar = app.isPackaged
     ? join(process.resourcesPath, 'jagent.jar')
-    : resolve(__dirname, '../../../jagent-server/target/jagent-server-0.10.0-all.jar')
+    : resolve(__dirname, '../../../jagent-server/target/jagent-server-0.11.0-all.jar')
   if (!existsSync(jar)) throw Error('缺少 jagent.jar。请先在仓库根目录构建 jagent-server。')
   return jar
 }
@@ -153,6 +153,16 @@ export function probeModel(config: string, model: string, keys: Record<string, s
   })
 }
 
+function profileScope(root?: string) {
+  return root ? createHash('sha256').update(root).digest('hex').slice(0, 24) + ':' : ''
+}
+
+export function personalNamespace(root: string | undefined, config: string) {
+  return (
+    profileScope(root) + 'config-' + createHash('sha256').update(resolve(config)).digest('hex').slice(0, 24)
+  )
+}
+
 export async function connect(
   config?: string,
   external = false,
@@ -160,7 +170,7 @@ export async function connect(
   profileRoot?: string,
 ): Promise<RuntimeConnection> {
   const platform = process.platform
-  const scope = profileRoot ? createHash('sha256').update(profileRoot).digest('hex').slice(0, 24) + ':' : ''
+  const scope = profileScope(profileRoot)
   if (external) {
     const port = Number(process.env.JAGENT_DESKTOP_PORT)
     const token = process.env.JAGENT_TOKEN
@@ -176,9 +186,7 @@ export async function connect(
     }
   }
   const jar = bundledJar()
-  const namespace = config
-    ? 'config-' + createHash('sha256').update(resolve(config)).digest('hex').slice(0, 24)
-    : 'demo'
+  const namespace = config ? personalNamespace(undefined, config) : 'demo'
   const state = join(profileRoot ?? app.getPath('userData'), 'workspaces', namespace)
   const token = randomBytes(36).toString('base64url')
   const args = [

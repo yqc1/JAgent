@@ -39,7 +39,8 @@ public final class Application implements AutoCloseable {
         try {
             var options = config.options();
             var available = new LinkedHashMap<String, Model>();
-            var workers = config.assemble(base, app.clients::add, available);
+            var directory = config.directory(base);
+            var workers = config.assemble(base, app.clients::add, available, directory);
             var builder = Catalog.builder().workers(workers);
             config.installPanels(builder, workers);
             for (var module : modules) builder.install(module);
@@ -50,7 +51,8 @@ public final class Application implements AutoCloseable {
                     .toList();
             app.backend = new Backend(catalog, config.sessions(base), options)
                     .profile(new Backend.Profile("configured", "", bindings))
-                    .library(new ConfiguredLibrary(catalog.workers(), config, available));
+                    .library(new ConfiguredLibrary(catalog.workers(), config, available))
+                    .directory(directory);
             return app;
         } catch (Exception e) {
             app.close();

@@ -1,3 +1,4 @@
+import { unsafeProfile } from './employee-privacy.ts'
 import { isWebSetup, mentionedEmployees } from './web-employee.ts'
 
 export type Employee = {
@@ -37,6 +38,11 @@ export function validateEmployee(input: Employee): Employee {
   if (!Array.isArray(input.triggers) || input.triggers.length > 8)
     throw Error('每位员工最多可用 8 个接活关键词。')
   const triggers = [...new Set(input.triggers.map((t) => short(t, 40)))]
+  if (new Set(triggers.map((t) => t.toLowerCase())).size !== triggers.length)
+    throw Error('请合并重复的接活关键词。')
+  if (triggers.some((t) => /[、,，；;]/.test(t))) throw Error('请把接活关键词逐个填写。')
+  if ([name, input.duty, input.rules, ...triggers].some(unsafeProfile))
+    throw Error('员工档案不能包含凭据、带登录信息的链接或隐藏字符。')
   if (triggers.some((t) => t.length < 2 || t.startsWith('@') || isWebSetup(t)))
     throw Error('接活关键词需要至少两个字，不能以 @ 开头。')
   return {
@@ -64,6 +70,13 @@ export function routineIdea(task: string): EmployeeIdea | undefined {
 }
 function ideaFor(text: string, designation = ''): EmployeeIdea {
   const ideas: Array<[RegExp, string, string[], string, string]> = [
+    [
+      /git\b|提交记录|提交日报/i,
+      'Git 日报助理',
+      ['Git 日报', '今日提交', '总结提交', '提交日报'],
+      '根据当前仓库的本地 Git 提交记录整理日报。',
+      '用 git_log 核对提交时间和编号。按改动主题汇总，标明提交编号。没有记录时如实说明，不猜测未提交的工作。',
+    ],
     [
       /周报|工作进展|(?:每周|本周|这周|星期)(?!.*(?:会议|纪要|开会|例会|客户|客服|投诉|反馈|风险|审查|复核))/,
       '周报助理',
@@ -118,7 +131,16 @@ export function creationIdea(task: string): EmployeeIdea | undefined {
     /^(?:(?:我|我们)(?:每|平时|日常|的工作)[^。！？\n]{1,180}[，,。；]\s*)?(?:请\s*)?(?:我(?:想要|想|要|需要)\s*)?(?:帮我|给我|替我)?(?:创建|新建|添加|建|新增|生成)(?:一个|一位|个|位)?\s*([^，,。\n：:；;！!？?]{0,32}?(?:员工|助理|助手|专员|顾问|分析师|编辑|秘书))(?:[，,。\n：:；;！!\s]+([\s\S]*))?$/.exec(
       text,
     )
-  if (!explicit) return
+  if (!explicit) {
+    if (
+      /(?:帮我|给我|替我|请)(?:创建|新增|建)(?:一个|一位|个|位)?员工(?:出来)?[吧把啊呀呢！!。 ]*$/.test(
+        text,
+      ) &&
+      !/不要|别|不用/.test(text)
+    )
+      return ideaFor(text)
+    return
+  }
   const raw = explicit[1].trim()
   if (raw.includes('网页')) return
   const designation = /^(?:文字|数字|普通|日常|新)?员工$/.test(raw) ? '' : raw
@@ -189,7 +211,7 @@ export function matchStaff(list: Employee[], task: string) {
     .slice(0, 180)
     .replace(/“[^“”]*”|「[^「」]*」|"[^"]*"|《[^《》]*》/g, '')
   if (!opening || /^(?:如何|什么是|为什么|怎么|请问|解释|介绍|创建|新建|添加)/.test(opening)) return []
-  return active.filter((e) => e.triggers.some((term) => opening.includes(term)))
+  return active.filter((e) => e.triggers.some((term) => opening.toLowerCase().includes(term.toLowerCase())))
 }
 export function assignmentFor(e: Employee) {
   return { id: e.id, name: e.name, brief: [e.duty, e.rules].filter(Boolean).join('\n') }

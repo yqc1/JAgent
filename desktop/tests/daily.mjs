@@ -168,7 +168,7 @@ async function run(task, tool, allow, expected, snap) {
   await click('运行')
   await page
     .locator('.approval-card')
-    .getByText('请求调用 ' + tool, { exact: true })
+    .getByText({ write_file: '新建文件', edit_file: '修改文件' }[tool] ?? '请求调用 ' + tool, { exact: true })
     .waitFor()
   const queued = (await lastRun()).run
   assert.equal(queued.worker, 'assistant')
@@ -221,7 +221,9 @@ try {
   await field('会话输入').waitFor()
   const before = await get('runtime')
   const plain = (await get('boards')).library
-  assert(!plain.tools.some((t) => t.id === 'read_file'))
+  assert(plain.tools.some((t) => t.id === 'read_file'))
+  assert(plain.tools.some((t) => t.id === 'write_file'))
+  assert(!plain.tools.some((t) => t.id === 'create_employee'))
   const access = await practiceWorkspace(true)
   assert.notEqual(access.namespace, before.namespace)
   const { library } = await get('boards')
@@ -230,7 +232,8 @@ try {
   assert.equal(library.tools.find((t) => t.id === 'travel_total').risk, 'EXTERNAL')
   assert(!assistant.defaultTools.includes('travel_total'))
   assert.deepEqual(library.roles.map((r) => r.id).sort(), ['assistant', 'researcher', 'writer'])
-  assert(!library.roles.find((r) => r.id === 'researcher').tools.includes('write_file'))
+  assert(library.roles.every((r) => r.tools.includes('write_file') && r.tools.includes('workspace_info')))
+  assert(library.roles.every((r) => !r.tools.includes('create_employee') && !r.tools.includes('bash')))
   assert(!library.roles.find((r) => r.id === 'writer').tools.includes('travel_total'))
   await snap('home')
   await click('Agent 与技能', page.locator('aside.rail'))
@@ -338,10 +341,14 @@ try {
   await ui.close()
   ui = undefined
   ui = await modelWindow(profile, 'daily')
-  assert.equal((await ui.get('runtime')).namespace, before.namespace)
-  assert(!(await ui.get('runtime')).localTasks)
+  const restarted = await ui.get('runtime')
+  assert.equal(restarted.namespace, before.namespace)
+  assert(!restarted.localTasks)
+  assert(restarted.workspace?.path && restarted.workspace.path === before.workspace.path)
   assert(!JSON.parse(read(receipt)).running)
-  console.log('PASS · restart uses personal models without granting a folder or relaunching a plugin')
+  console.log(
+    'PASS · restart restores the personal folder without reauthorizing an external project or relaunching a plugin',
+  )
 } catch (e) {
   if (ui) {
     const text = await ui.page

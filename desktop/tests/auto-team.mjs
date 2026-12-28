@@ -41,10 +41,14 @@ const server = createServer(async (req, res) => {
     const names = body.tools?.map((t) => t.function.name) ?? []
     const packet = latest.content.startsWith('{') ? JSON.parse(latest.content) : {}
     if (latest.content === '早上好') {
-      assert.deepEqual(names, [])
+      assert(
+        names.includes('create_employee') && names.includes('read_file') && !names.includes('delegate_tasks'),
+      )
       message = answer('早上好！')
     } else if (latest.content === '独立回答') {
-      assert.deepEqual(names, [])
+      assert(
+        names.includes('create_employee') && names.includes('read_file') && !names.includes('delegate_tasks'),
+      )
       message = answer('独立处理完成')
     } else if (packet.employees) {
       assert.deepEqual(names, [])
@@ -66,7 +70,9 @@ const server = createServer(async (req, res) => {
       )
       message = answer(final)
     } else {
-      assert.deepEqual(names, [])
+      assert(
+        names.includes('read_file') && names.includes('write_file') && !names.includes('create_employee'),
+      )
       assert.equal(body.messages.filter((m) => m.role !== 'system').length, 1)
       const i = tasks.findIndex((t) => latest.content.includes(t.task))
       assert(i >= 0)
@@ -132,7 +138,7 @@ try {
   // The example is enabled, but even complex tasks require an actual approved roster.
   await click('我的员工')
   for (const [i, { title, task }] of tasks.entries()) {
-    await click('创建文字员工')
+    await click('创建员工')
     await field('员工名称').fill(title)
     await field('接活关键词').fill(['订阅方案', '人数变动', '交叉核对'][i])
     await field('日常职责').fill(task)

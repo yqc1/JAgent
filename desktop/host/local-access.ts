@@ -99,7 +99,9 @@ export class LocalChoices {
   private readonly grants = new Map<LocalKind, Selection>()
   private readonly state: string
   private readonly home: string
-  constructor(state: string, home: string) {
+  private readonly userData: string
+  constructor(state: string, home: string, userData = state) {
+    this.userData = resolve(userData)
     this.state = resolve(state)
     this.home = resolve(home)
   }
@@ -124,7 +126,9 @@ export class LocalChoices {
       dirname(path) === path ||
       contains(path, this.home) ||
       contains(path, this.state) ||
-      contains(this.state, path)
+      contains(this.state, path) ||
+      contains(path, this.userData) ||
+      contains(this.userData, path)
     )
       throw Error('请选择独立的工作目录，避开用户主目录和 JAgent 数据目录')
   }
@@ -167,6 +171,11 @@ export class LocalChoices {
   ): Promise<LocalAccess> {
     if (!request || typeof request.files !== 'string' || typeof request.write !== 'boolean')
       throw Error('请先选择工作目录')
+    if (
+      (request.terminal !== undefined && typeof request.terminal !== 'boolean') ||
+      (request.terminal && !request.write)
+    )
+      throw Error('只读目录不能开启终端')
     const requireGrant = (kind: LocalKind, id: string) => {
       const grant = this.grants.get(kind)
       if (!grant || grant.id !== id) throw Error('选择已失效，请重新选择文件或目录')
@@ -198,11 +207,13 @@ export class LocalChoices {
       path: files.path,
       skills: skill?.path,
       write: request.write,
+      terminal: request.write && request.terminal === true,
       servers: Object.keys(commands),
       practice: !!files.practice,
       practiceRoles: request.practiceRoles === true,
     }
     const identity = [files.path, skill?.path, server?.practice ? 'builtin:travel' : commands, request.write]
+    if (summary.terminal) identity.push('terminal')
     // Earlier versions included these two roles in the exercise. Keep that board only on opt-in.
     if (files.practice && !summary.practiceRoles) identity.push('main-only')
     const namespace = createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 24)
@@ -233,7 +244,7 @@ export function localManifest(access: LocalAccess, model: string, allowedModels:
         ? {
             researcher: {
               ...common,
-              instructions: rules + ' 负责只读检索，注明来源和关键数字。',
+              instructions: rules + ' 负责检索，注明来源和关键数字。',
               tools: read,
             },
             writer: {

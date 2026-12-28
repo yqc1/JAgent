@@ -17,7 +17,7 @@
 
 ## 一个方法生成两端的操作面板
 
-依赖 `dev.jagent:jagent-business:0.10.0`。在仓库根目录执行 `./mvnw install` 可以安装到本机 Maven 仓库。为方法和参数写明稳定的标识，前端就不依赖编译器保留的参数名。
+依赖 `dev.jagent:jagent-business:0.11.0`。在仓库根目录执行 `./mvnw install` 可以安装到本机 Maven 仓库。为方法和参数写明稳定的标识，前端就不依赖编译器保留的参数名。
 
 ```java
 import dev.jagent.business.AgentAction;

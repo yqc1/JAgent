@@ -146,3 +146,100 @@
     width: min(220px, 100%);
   }
 }
+
+.ja .chat-folder {
+  min-width: 62px;
+  max-width: min(24%, 175px);
+  min-height: 30px;
+  padding: 4px 8px;
+  gap: 6px;
+  color: var(--body);
+  font-size: 12px;
+  border-radius: var(--r2);
+  background: var(--field);
+  border: 1px solid var(--line);
+}
+.ja .chat-folder svg {
+  flex: none;
+  color: var(--muted);
+}
+.ja .chat-folder:hover {
+  color: var(--action);
+  background: var(--tint);
+}
+.ja .local-default {
+  border-radius: var(--r3);
+  padding: 12px 16px;
+  line-height: 1.5;
+  background: var(--tint);
+}
+.ja .approval-card .terminal-script {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--r3);
+  background: #191a26;
+  color: #f0f1ff;
+  font: 13px/1.65 var(--mono, monospace);
+  white-space: pre-wrap;
+  tab-size: 4;
+  word-break: break-word;
+  max-height: 28vh;
+  user-select: text;
+}
+.ja .approval-card .terminal-warning {
+  color: var(--body);
+  line-height: 1.6;
+}
+.ja .hire-review .change-review {
+  gap: 10px;
+}
+.ja .hire-review .change-pair span {
+  white-space: pre-wrap;
+}
+.ja .tool-status {
+  color: var(--muted);
+}
+@container chat-input (width < 745px) {
+  .ja .prompt-tools .chat-shortcut {
+    display: none;
+  }
+  .ja .prompt-tools .chat-folder {
+    max-width: 21%;
+  }
+}
+@container chat-input (width < 530px) {
+  .ja .prompt-tools {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .ja .prompt-tools .chat-folder {
+    max-width: 26%;
+    padding-inline: 5px;
+  }
+  .ja .prompt-tools .chat-identity:after,
+  .ja .prompt-tools .chat-folder svg:last-child {
+    display: none;
+  }
+}
+
+.ja .repo-hint,
+.ja .hiring-receipt {
+  color: var(--muted);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.ja .repo-hint {
+  justify-content: center;
+  margin-bottom: -8px;
+}
+.ja .hiring-receipt {
+  border: 1px solid var(--line);
+  padding: 6px 10px 6px 14px;
+  align-self: flex-start;
+  border-radius: var(--r3);
+  color: var(--body);
+  background: var(--surface);
+}
+.ja .hiring-receipt > svg {
+  color: var(--green);
+}

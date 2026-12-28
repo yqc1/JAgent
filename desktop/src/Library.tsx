@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { localCatalog, localTool } from './local-capabilities'
 import { useDesk } from './controller'
 import { templates, writeTemplates } from './Assignment'
 import { colors, dispatchNote, riskNames } from './model'
@@ -6,12 +7,13 @@ import { Button, cx, Empty, Face, Hit, IB, Icon, Options, Pill, State } from './
 import { RunStatus } from './Runs'
 
 export function Library() {
-  const { library, runtime, assignment, setModal, toast, review } = useDesk()
+  const { library, runtime, workers, assignment, setModal, toast, review } = useDesk()
   const [tab, setTab] = useState<'roles' | 'skills' | 'tools' | 'templates'>('roles')
   const [query, search] = useState('')
   const [presets, setPresets] = useState(() => templates(runtime.namespace))
   const [remove, setRemove] = useState<number>()
   const matches = (...values: string[]) => values.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const capabilities = runtime.workspace ? localCatalog(library.tools, workers) : library.tools
   const items =
     tab === 'roles'
       ? library.roles
@@ -67,7 +69,7 @@ export function Library() {
               </article>
             ))
         : tab === 'tools'
-          ? library.tools
+          ? capabilities
               .filter((t) => matches(t.label, t.id, t.description))
               .map((tool) => (
                 <article className="library-card blue" key={tool.id}>
@@ -159,7 +161,7 @@ export function Library() {
             items={[
               ['roles', runtime.personal ? '内置角色' : '协作 Agent', 'users', library.roles.length],
               ['skills', '技能', 'bolt', library.skills.length],
-              ['tools', '工具', 'tool', library.tools.length],
+              ['tools', '工具', 'tool', capabilities.length],
               ...(!review
                 ? [['templates', '我的模板', 'copy', presets.length] as ['templates', string, string, number]]
                 : []),
@@ -223,7 +225,7 @@ export function Inbox() {
               <Icon name="shield" />
             </span>
             <div className="stack tight grow">
-              <b>{approval.tool}</b>
+              <b>{localTool(approval.tool)?.label ?? approval.tool}</b>
               <small className="clip">
                 {approval.path} · {approval.risk}
               </small>

@@ -4,6 +4,7 @@ import dev.jagent.core.*;
 import dev.jagent.team.board.Board;
 import dev.jagent.team.board.BoardLibrary;
 import dev.jagent.tools.Skills;
+import dev.jagent.tools.LocalEnvironment;
 import java.util.*;
 
 /** Projects trusted Java Agent registrations into narrowly scoped board assignments. */
@@ -32,12 +33,15 @@ final class ConfiguredLibrary implements BoardLibrary {
             var skillIds = new ArrayList<String>();
             for (var spec : agent.tools()) {
                 var name = spec.name();
+                if (config != null && config.desktop() != null && EmployeeDirectory.MANAGEMENT.contains(name))
+                    continue; // Roster management belongs to the main conversation, never board assignments.
                 var risk = spec.risk().name();
                 if (config != null && !"confirmChanges".equals(config.policy()) && spec.risk() != Tool.Risk.READ) risk = "DENY";
                 var previous = tools.putIfAbsent(name, new Capability(name, name, spec.description(), risk));
                 if (previous != null && !previous.risk().equals(risk)) throw new IllegalArgumentException("Conflicting tool risk " + name);
                 granted.add(name);
-                if (risk.equals("READ")) defaults.add(name);
+                if (risk.equals("READ") || (config != null && config.desktop() != null
+                        && !"DENY".equals(risk) && LocalEnvironment.SHARED.contains(name))) defaults.add(name);
                 if (name.equals("open_skill")) {
                     var index = agent.resources(name);
                     for (var choice : spec.schema().at("/properties/name/enum")) {

@@ -232,7 +232,7 @@ function installModels() {
   ipcMain.handle('local:reveal', async (event) => {
     authorize(event)
     const { local } = workspace()
-    const folder = service?.info.localTasks?.path
+    const folder = service?.info.workspace?.path
     if (!folder) throw Error('未连接本地任务目录')
     return local.reveal(folder)
   })
@@ -328,7 +328,7 @@ function installApi() {
   webpages.install((event) => {
     if (!trusted(event) || !main || switching || quitting) throw Error('工作区不可用。')
     workspace()
-    if (!service?.info.personal || service.info.localTasks) throw Error('请在个人工作区使用网页员工。')
+    if (!service?.info.personal) throw Error('请在个人工作区使用网页员工。')
     return main
   })
   installModels()
@@ -369,6 +369,24 @@ function installApi() {
     const target = await backend()
     if (active !== p || !p.ready) throw Error('此会话已结束')
     if (method === 'runtime') return target.info
+    if (method === 'employeeDirectory' || method === 'saveEmployees') {
+      const args = payload as Partial<Methods['saveEmployees'][0]> | undefined
+      if (
+        switching ||
+        target !== service ||
+        !target.info.personal ||
+        !target.info.workspace ||
+        args?.namespace !== target.info.namespace
+      )
+        throw Error('员工档案仅限当前个人工作区')
+      if (method === 'saveEmployees' && !args.snapshot) throw Error('请提供完整员工档案')
+      const snapshot = await request(target.root, target.token, [
+        '/employee-directory',
+        method === 'saveEmployees' ? args.snapshot : undefined,
+      ])
+      if (active !== p || !p.ready || target !== service) throw Error('此会话已结束')
+      return snapshot
+    }
     const result = await request(target.root, target.token, route(method, payload))
     if (active !== p || !p.ready) throw Error('此会话已结束')
     if (method === 'health' && target.info.localModel) {

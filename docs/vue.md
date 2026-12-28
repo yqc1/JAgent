@@ -5,7 +5,7 @@
 Install the release artifact into a Vue 3.5 application.
 
 ```sh
-npm install https://github.com/yqc1/JAgent/releases/download/v0.10.0/jagent-vue-0.10.0.tgz
+npm install https://github.com/yqc1/JAgent/releases/download/v0.11.0/jagent-vue-0.11.0.tgz
 ```
 
 ## Floating assistant

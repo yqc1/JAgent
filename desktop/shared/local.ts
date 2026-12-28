@@ -13,12 +13,23 @@ export interface LocalRequest {
   skills?: string
   mcp?: string
   write: boolean
+  terminal?: boolean
 }
 export interface LocalSummary {
   practiceRoles?: boolean
   path: string
   write: boolean
+  terminal?: boolean
   skills?: string
   servers: string[]
   practice: boolean
+}
+
+export interface WorkspaceInfo {
+  path: string
+  name: string
+  write: boolean
+  shells: ('bash' | 'powershell')[]
+  git: boolean
+  repository: boolean
 }

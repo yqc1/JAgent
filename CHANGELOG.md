@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+- Tell the main agent about a job and review its `create_employee` proposal in chat. A confirmed profile is saved to your account on this computer. Ask who is available with `list_employees`. A daily report is started by a message. Creating an employee does not schedule unattended work.
+- Start in a personal folder or click the folder in the composer to choose a trusted project. The main agent and assigned local employees can inspect their environment, list, search and read files, and check local Git history. Try the [Git report walkthrough](docs/local-tasks.md#english).
+- Review each file change or shell command before execution. Bash and PowerShell run with the current OS account's privileges and can reach beyond the project. Turn off terminal access independently or use read-only mode.
+- Keep one local employee roster across projects, with separate conversation history and drafts. Review legacy keyword conflicts during import. The original records stay on this device.
+- Java hosts can opt into shared workspace tools per role. Custom configurations and existing SDK callers keep their previous access. Customer demos and website recipes stay separate from personal files.
+
 ## 0.10.0
 
 - New personal workspaces start with one main agent. Create named assistants, review local suggestions, match keywords or use an explicit mention. Stop work, take over a draft and return to an in-flight conversation.

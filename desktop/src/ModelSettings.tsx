@@ -104,7 +104,7 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
       {book.customerExample && (
         <Notice icon="flow" title="内置协作示例 · 客户咨询">
           日常对话只发给主
-          Agent。运行此示例时，事实梳理与核对信息并行执行，汇总撰写会收到两项产出。请仅选择能接收这些业务数据的服务。
+          Agent。三个示例角色不读取工作目录。事实梳理与核对信息并行执行，汇总撰写会收到两项产出。请仅选择能接收这些业务数据的服务。
         </Notice>
       )}
     </div>

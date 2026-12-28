@@ -1,12 +1,36 @@
 # 用 JAgent 处理本地任务
 
-在桌面端[登录 GitHub 并验证自己的模型密钥](github.md)后，打开「会话 → 本地任务」。从这里可以处理一个目录里的资料，加载技能，连接本机 MCP 程序，或把同一份任务拆给不同 Agent。第一次使用可以先让工具只读，等确认结果后再允许申请写入。
+[English](#english) · [桌面端入门](desktop.md) · [员工与自动协作](employees.md)
 
+[登录 GitHub 并配置支持工具调用的模型](github.md)后，个人会话会自动连接本账号的「工作文件」目录。点输入框里的文件夹可以打开当前目录、进入已有项目、调整本次权限，或加载技能和 MCP 服务。打开「Agent 与技能 → 工具」可以核对当前可用的能力。
 
+## 从提交记录到日报
+
+1. 对主 Agent 说「每天帮我核对 Git 提交，按主题整理日报，附提交编号。请为这项工作创建一个员工，接活关键词是 Git 日报。」
+2. 核对姓名、职责、接活关键词和要求。只有点「确认创建员工」且后端保存成功后才会出现创建回执。也可以点「手动填写」或在「我的员工」中直接创建。
+3. 在输入框点「工作文件 → 选择目录」，选择可信仓库的根目录。可勾选「带上当前草稿」把文字复制到新会话。原草稿保留，历史消息不会随之复制，切换不会自动发送。
+4. 说「帮我整理 Git 日报」。看到匹配到的人再发送。检查短哈希、提交标题和日期。若要落盘，可要求「把 Git 日报写到 日报.md」，核对后只授权这一次写入。
+
+Git 读取的是本地 HEAD 可达的提交，按本地时区和提交时间筛选。它不会拉取远端，也不会把未提交的改动算入日报。默认查今天的 25 条，可指定昨天、本周或最近记录，每次最多 50 条。结果受长度预算限制。提交人是仓库记录中的作者，登录 GitHub 不会自动筛出当前用户。请在任务中说明需要筛选的作者。创建员工只保存工作方式，需要时再发消息，不会添加系统定时任务。
+
+[![主 Agent 在会话中提交 Git 日报助理的档案供用户核对](images/desktop-hiring.png)](images/desktop-hiring.png)
+
+## 当前目录的权限
+
+| 工具 | 使用范围 |
+| --- | --- |
+| `workspace_info` | 当前目录、系统、当地时间、仓库状态和可用终端。不会列出环境变量。 |
+| `list_files`、`search_files`、`read_file` | 使用相对路径。读取 1 MiB 以内的 UTF-8 文本，跳过点文件、链接和部分常见的敏感路径。 |
+| `git_log` | 本机需安装 Git。只读取所选项目自己的 `.git` 目录，不向上找仓库。链接工作树、子模块的 gitfile 或共享对象库不在此入口支持范围内。 |
+| `write_file`、`edit_file` | 新建不覆盖。编辑仅替换一处完全匹配的原文。拒绝不会执行本次修改。 |
+| `bash`、`powershell` | 只显示检测到的终端。Windows 使用 Git for Windows 的 Bash 和系统 PowerShell。核对程序、启动目录与完整命令，批准一次只运行这次请求。非交互执行，单条命令超时上限 60 秒。 |
+| `create_employee`、`list_employees` | 仅主 Agent 可用。前者提议创建，确认后落盘。后者仅查本地员工的姓名和启用状态。 |
+
+个人会话和普通项目默认允许申请修改和终端执行。取消「允许申请修改文件」会一并关闭终端，也可以单独关闭终端。练习示例默认文件只读。读取的内容、提交信息、路径、职责和命令输出可能发送给所选模型。命令和 MCP 程序拥有当前系统账号权限，可能联网或访问其他目录。只打开可信项目，避免把私钥、凭据或客户隐私放进工作目录。审批和路径检查不能代替操作系统隔离。取消执行无法撤回已发生的操作。
 
 ## 先试一次日常任务
 
-1. 在「模型与服务」中选择支持工具调用的模型，点击「保存并应用」。已保存的个人模型重启后仍可使用。切换到「新会话」，点击顶部的「本地任务」。
+1. 在「模型与服务」中选择支持工具调用的模型，点击「保存并应用」。已保存的个人模型重启后仍可使用。切换到「新会话」，点击「本地任务」。
 2. 点击「载入练习示例」。程序在个人数据目录的 `practice` 下准备[三份虚构资料和两项技能](../examples/daily)，并选择[随附的 Java MCP 服务](../jagent-server/src/main/java/dev/jagent/server/examples/ExpenseMcp.java)。重复载入会保留原有文件。
 3. 只查看资料即可保持只读。要实际创建文件，勾选「允许申请修改文件」，点击「进入工作区」。点击示例问题会填入草稿，核对后再点击「运行」。
 4. 点击会话顶部「本地任务 → 打开文件夹」查看成果。任务结束后可点「返回个人工作区」，本次连接的目录权限和 MCP 程序随之释放。
@@ -80,6 +104,14 @@ description: 按订单号整理订单状态和缺失字段
 
 ## 退出后会保留什么
 
-- 个人模型配置和工作文件会保留。工作目录、技能目录、服务命令和写入选项共同区分历史。回看示例可再次点「载入练习示例」，选择与上次一致的写入选项，再从左栏进入原任务板。
-- 会话、任务板、消息和交付物可恢复。活动运行和逐条工具事件只保存在服务内存中，服务重启后不会自动重复执行操作。切换工作区前先处理未发送的草稿。
+- 个人模型配置和工作文件会保留。个人工作文件会在重启后自动连接。外部目录、技能和 MCP 需重新选择。工作目录、技能目录、服务命令、写入和终端选项共同区分历史。回看示例可再次点「载入练习示例」，选择与上次一致的写入选项，再从左栏进入原任务板。
+- 会话、任务板、消息和交付物可恢复。活动运行和逐条工具事件只保存在服务内存中，服务重启后不会自动重复执行操作。退出应用前先处理未发送的草稿。
 - 本地文件可能会随工具结果发送给当前模型。云模型可能产生费用。MCP 程序拥有当前系统用户的权限，工具审批只约束由 JAgent 发起的调用。详情见[使用边界](../SECURITY.md)与[桌面实测记录](verification.md)。
+
+## English
+
+Open a personal chat with a tool-capable model. The folder control initially points to **工作文件**, a dedicated directory for this profile. Choose **选择目录** to open a trusted project. **带上当前草稿** copies an ordinary unsent draft into a fresh chat. Your roster follows the account. Conversation history stays with the folder and permissions. On restart, personal chat returns to its default folder.
+
+Ask for a Git reporter, specify an easy trigger phrase, and approve the proposed profile. Then send that phrase. `git_log` reads local HEAD history, using the computer's time zone and commit timestamps. It does not fetch a remote or include uncommitted work. Pick a checkout with a standalone `.git` directory. Linked worktrees and alternate object stores are excluded. The default is 25 commits today, with a maximum of 50 per request. Choose yesterday, this week or recent commits as needed. Hiring an assistant does not schedule future runs.
+
+The main agent and assigned employees can search and read text files, inspect the workspace and request edits. Each new file, exact replacement or command needs your approval. Turn off **允许申请修改文件** to disable built-in writes and shell access. **允许申请运行终端命令** controls terminal access separately in a writable folder. Windows detects Git for Windows Bash and Windows PowerShell when installed. Shell commands start inside the selected folder and run with your OS privileges, including access to other files and the network. MCP services have their own process privileges. Stop cannot undo completed effects. File contents, Git metadata, tool results and local paths can reach your model provider. [Security](../SECURITY.md)

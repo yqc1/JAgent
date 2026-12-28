@@ -39,7 +39,11 @@ export async function query(ui, label, prompt, approval) {
       if (!answered) {
         assert.deepEqual(JSON.parse(a.arguments), approval.args)
         const preview = page.locator('.approval-card')
-        await preview.getByText('请求调用 ' + a.tool, { exact: true }).waitFor()
+        await preview
+          .getByText({ write_file: '新建文件', edit_file: '修改文件' }[a.tool] ?? '请求调用 ' + a.tool, {
+            exact: true,
+          })
+          .waitFor()
         assert.deepEqual(JSON.parse(await preview.locator('.code-card').textContent()), approval.args)
         if (approval.name === 'edit_file')
           assert.deepEqual(await preview.locator('.file-preview pre').allTextContents(), [

@@ -2,7 +2,7 @@
   "name": "jagent-studio",
   "productName": "JAgent",
   "description": "Local Java Agent workbench",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -17,10 +17,10 @@
     "build": "npm run typecheck && vite build && node scripts/host.mjs",
     "start": "npm run build && node scripts/launch.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
-    "test:access": "node tests/browser-login.mjs && node tests/access.mjs && node tests/auto-team.mjs",
-    "test:employees": "node tests/employees.mjs && node tests/web-employees.mjs",
+    "test:access": "node tests/browser-login.mjs && node tests/access.mjs && node tests/auto-team.mjs && npm run test:workspace",
+    "test:employees": "node tests/employees.mjs && node tests/web-employees.mjs && npm run test:workspace",
     "test:web-employees": "node tests/web-employees.mjs",
-    "test:e2e": "node tests/employees.mjs && node tests/web-employees.mjs && node tests/browser-login.mjs && node tests/access.mjs && node tests/auto-team.mjs && node tests/desktop.mjs && node tests/review.mjs && node tests/configured.mjs && node tests/external.mjs && node tests/backend.mjs && node tests/models.mjs && node tests/daily.mjs && node tests/experience.mjs && node tests/planning.mjs",
+    "test:e2e": "npm run test:employees && node tests/browser-login.mjs && node tests/access.mjs && node tests/auto-team.mjs && node tests/desktop.mjs && node tests/review.mjs && node tests/configured.mjs && node tests/external.mjs && node tests/backend.mjs && node tests/models.mjs && node tests/daily.mjs && node tests/experience.mjs && node tests/planning.mjs",
     "test:delivery:deepseek": "node tests/planning-execution.mjs",
     "test:planning:deepseek": "node tests/planning-live.mjs",
     "test:auto-team": "node tests/auto-team.mjs",
@@ -34,7 +34,9 @@
     "test:local": "node tests/local.mjs",
     "test:deepseek": "node tests/deepseek.mjs",
     "example:expense": "npm run build && node scripts/launch.mjs --expense",
-    "package:win": "npm run build && node scripts/package-win.mjs"
+    "package:win": "npm run build && node scripts/package-win.mjs",
+    "test:workspace": "node tests/workspace-tools.mjs && node tests/upgrade-roster.mjs",
+    "test:workspace:deepseek": "node tests/workspace-live.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.7",

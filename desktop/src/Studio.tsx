@@ -162,9 +162,7 @@ function Sidebar() {
             if (compact) close()
             setModal({ kind: 'examples' })
           })}
-        {runtime.personal &&
-          !runtime.localTasks &&
-          nav('我的员工', 'users', () => go('employees'), page === 'employees')}
+        {runtime.personal && nav('我的员工', 'users', () => go('employees'), page === 'employees')}
         {nav('Agent 与技能', 'blocks', () => go('agents'), page === 'agents')}
         {nav('模型与服务', 'cube', () => {
           if (compact) close()

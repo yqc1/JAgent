@@ -124,6 +124,10 @@ try {
     assert.equal(workflow.at(-1).path, 'a')
     assert.equal(workflow.find((c) => c.path === 'b').body.model, 'model-b')
     assert(workflow.find((c) => c.path === 'b').body.messages[0].content.includes('核实'))
+    assert(
+      workflow.every((c) => !c.body.tools?.length),
+      'The built-in customer demo must never inherit local files or terminals',
+    )
     await click('协作', mast)
     await click('指派 Agent', mast)
     await field('任务名称').fill('客服交叉复核')
@@ -132,6 +136,10 @@ try {
     await field('模型').selectOption(book.entries[1].id)
     await click('工具与技能')
     await field('team_send').uncheck({ force: true })
+    assert(await field('read_file').isChecked())
+    assert(await field('write_file').isChecked())
+    assert(!(await field('确认敏感能力').isChecked()))
+    await field('确认敏感能力').check({ force: true })
     await click('依赖与通信')
     await click('核对指派')
     await click('确认指派')
@@ -140,6 +148,12 @@ try {
     await dialog.getByText('收到 model-b', { exact: true }).waitFor()
     assert.equal((await lastRun()).run.model, book.entries[1].id)
     assert.equal(posts().at(-1).path, 'b')
+    const granted = posts()
+      .at(-1)
+      .body.tools.map((t) => t.function.name)
+    assert(
+      granted.includes('read_file') && granted.includes('write_file') && !granted.includes('create_employee'),
+    )
     assert(
       !posts()
         .at(-1)

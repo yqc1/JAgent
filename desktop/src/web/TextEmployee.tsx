@@ -6,11 +6,16 @@ import { Button, Check, Field, Icon, Modal, Notice, Pill, errorText } from '../u
 export function TextEmployee({ person }: { person: Employee }) {
   const { roster, setModal, report } = useDesk()
   const [removing, ask] = useState(false)
-  function toggle() {
+  const [busy, setBusy] = useState(false)
+  async function toggle() {
+    if (busy) return
+    setBusy(true)
     try {
-      roster.savePerson({ ...person, active: !person.active }, person)
+      await roster.savePerson({ ...person, active: !person.active }, person)
     } catch (e) {
       report(e)
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -22,10 +27,10 @@ export function TextEmployee({ person }: { person: Employee }) {
         <div className="stack tight grow">
           <h3 className="wrap">{person.name}</h3>
           <small>
-            文字工作 · {person.active ? (person.triggers.length ? '按职责接活' : '仅点名时参与') : '已停用'}
+            本地员工 · {person.active ? (person.triggers.length ? '按职责接活' : '仅点名时参与') : '已停用'}
           </small>
         </div>
-        <Button className="tonal small" onClick={() => setModal({ kind: 'person', person })}>
+        <Button className="tonal small" disabled={busy} onClick={() => setModal({ kind: 'person', person })}>
           编辑职责
         </Button>
       </div>
@@ -37,7 +42,10 @@ export function TextEmployee({ person }: { person: Employee }) {
       <details>
         <summary>查看工作范围</summary>
         {person.rules && <p className="employee-duty">{person.rules}</p>}
-        <p>使用本轮模型。限本轮任务、自己的职责和所需的上游报告，无法访问历史对话、业务网页或工具。</p>
+        <p>
+          和主 Agent 共用当前工作目录。可查文件和
+          Git，写文件或执行终端命令前逐次确认。员工看不到历史对话和网页登录状态。
+        </p>
         {removing ? (
           <div className="r gap8 wrap">
             <small>移除后不再接活。</small>
@@ -46,11 +54,16 @@ export function TextEmployee({ person }: { person: Employee }) {
             </Button>
             <Button
               className="small danger"
-              onClick={() => {
+              disabled={busy}
+              onClick={async () => {
+                if (busy) return
+                setBusy(true)
                 try {
-                  roster.removePerson(person.id)
+                  await roster.removePerson(person)
                 } catch (e) {
                   report(e)
+                } finally {
+                  setBusy(false)
                 }
               }}
             >
@@ -59,7 +72,7 @@ export function TextEmployee({ person }: { person: Employee }) {
           </div>
         ) : (
           <div className="r gap8">
-            <Button className="small" onClick={toggle}>
+            <Button className="small" disabled={busy} onClick={toggle}>
               {person.active ? '停用' : '启用'}
             </Button>
             <Button className="small textbtn" onClick={() => ask(true)}>
@@ -90,9 +103,12 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
     tags !== (initial?.triggers.join('、') ?? '') ||
     active !== (person?.active ?? true)
   const close = () => setModal(null)
-  function save() {
+  const [saving, setSaving] = useState(false)
+  async function save() {
+    if (saving) return
+    setSaving(true)
     try {
-      const entry = roster.savePerson(
+      const entry = await roster.savePerson(
         {
           name,
           duty,
@@ -114,15 +130,17 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
       close()
     } catch (e) {
       fail(errorText(e))
+    } finally {
+      setSaving(false)
     }
   }
   return (
     <Modal
       className="web-dialog"
-      title={person ? '编辑员工职责' : idea ? '确认这位员工的职责' : '创建文字员工'}
-      subtitle="文字工作"
+      title={person ? '编辑员工职责' : idea ? '确认这位员工的职责' : '创建员工'}
+      subtitle="本地员工"
       icon="person"
-      close={() => (dirty ? ask(true) : close())}
+      close={() => !saving && (dirty ? ask(true) : close())}
       footer={
         cancel ? (
           <>
@@ -134,11 +152,16 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
           </>
         ) : (
           <>
-            <Button className="ghost" onClick={() => (dirty ? ask(true) : close())}>
+            <Button className="ghost" disabled={saving} onClick={() => (dirty ? ask(true) : close())}>
               {person ? '取消' : '暂不创建'}
             </Button>
             <span className="grow" />
-            <Button icon="check" disabled={!name.trim() || !duty.trim()} className="primary" onClick={save}>
+            <Button
+              icon="check"
+              disabled={saving || !name.trim() || !duty.trim()}
+              className="primary"
+              onClick={save}
+            >
               {person ? '保存修改' : '确认创建员工'}
             </Button>
           </>
@@ -197,7 +220,8 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
           启用员工
         </Check>
         <Notice title="主 Agent 负责复核和交付" icon="shield">
-          在本机保存这些设置。派活时，本条消息和职责会发给当前会话的模型，可能产生额外费用。员工没有工具、网页权限或历史会话。请勿填写密钥和业务原文。
+          员工可用当前目录的文件、Git
+          和终端工具。写入和命令需逐次确认。任务、职责和工具结果可能发送给所选模型并产生费用。请勿填写密钥。创建后按需接活，不会定时运行。
         </Notice>
         {message && (
           <div className="web-error" role="alert">
@@ -242,8 +266,8 @@ export function StaffRouting({ employees, skip }: { employees: Employee[]; skip:
         ))}
         <span>
           {employees.length > 1
-            ? '主 Agent 先分工，再汇总 · 预计 ' + (employees.length + 2) + ' 次模型调用'
-            : '接收本条消息，主 Agent 复核 · 预计 2 次模型调用'}
+            ? '主 Agent 先分工，再汇总 · 至少 ' + (employees.length + 2) + ' 次模型调用'
+            : '接收本条消息，主 Agent 复核 · 至少 2 次模型调用'}
         </span>
       </div>
       <Button className="small ghost" onClick={skip}>

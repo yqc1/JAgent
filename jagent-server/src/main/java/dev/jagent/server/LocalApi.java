@@ -82,6 +82,13 @@ public final class LocalApi implements AutoCloseable {
             }
             return;
         }
+        if (path.equals("/v1/employee-directory")) {
+            var directory = backend.directory();
+            if (verb.equals("GET")) reply(x, 200, directory.read());
+            else if (verb.equals("POST")) reply(x, 200, directory.save(EmployeeDirectory.parse(body(x))));
+            else throw new NoSuchElementException();
+            return;
+        }
         if (parts[0].equals("boards")) {
             boards(x, backend.collaboration(), parts, verb, backend.planners());
             return;

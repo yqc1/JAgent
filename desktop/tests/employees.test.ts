@@ -10,6 +10,7 @@ import {
   type Employee,
 } from '../shared/employees.ts'
 import { employeeRoute, protectDraft } from '../shared/employee-route.ts'
+import { inspectLegacy } from '../shared/employee-import.ts'
 import { route } from '../../sdk/shared/routes.ts'
 import type { WebEmployee } from '../shared/web-employee.ts'
 
@@ -307,4 +308,113 @@ test('narrowing a roster with too many matches resumes dispatch without clearing
   assert(four.kind === 'model' && four.staff.length === 4)
   const one = employeeRoute(r, '@周报助理 只核对周报', { ...options, localOnly })
   assert(one.kind === 'model' && one.staff.length === 1)
+})
+
+test('desktop routes employee management to the main tool even with matching, disabled or overlapping roles', () => {
+  const hr = { ...options, createTool: true }
+  const existing = {
+    ...roster,
+    people: [...roster.people, { ...weekly, id: randomUUID(), name: '原有员工', triggers: ['日报'] }],
+  }
+  for (const task of [
+    '看下我的 Git 提交，每天帮我整理日报，这个帮我创建一个员工吧',
+    '帮我建个 Git 日报助理，不要遗漏未处理事项',
+    '帮我建个 Git 日报助理，整理日报，不用联网',
+    '帮我创建一个 Git 日报助理，不要访问网页，只用本地记录',
+    '我每天整理周报，这个帮我建个员工吧',
+    '请创建一个预算助理',
+  ]) {
+    const route = employeeRoute(existing, task, hr)
+    assert(route.kind === 'model' && route.hire && route.staff.length === 0 && !protectDraft(route), task)
+  }
+  for (const task of [
+    '请告诉我目前有哪些员工负责 Git 日报',
+    '我的员工里有谁能整理周报？',
+    '不要帮我创建日报助理',
+    '不用创建预算专员',
+    '请停用周报助理',
+    '如何创建周报助理？',
+  ])
+    assert.deepEqual(employeeRoute(existing, task, hr), { kind: 'model', staff: [], solo: true }, task)
+  for (const task of [
+    '帮我创建一个员工，密码：示例',
+    '帮我创建周报助理，客户名称：保密',
+    '帮我创建日报助理，账号为测试',
+  ]) {
+    assert.equal(employeeRoute(existing, task, hr).kind, 'check', task)
+  }
+  assert.equal(employeeRoute(existing, '帮我创建网页员工', hr).kind, 'web')
+  assert.equal(
+    employeeRoute(existing, '给我建个网页员工 https://crm.example.invalid/,账号:DEMO,密码:FAKE', hr).kind,
+    'check',
+  )
+  assert.equal(employeeRoute(existing, '帮我创建周报助理', { ...hr, localOnly: true }).kind, 'check')
+  assert.deepEqual(employeeRoute(existing, '整理周报，不要遗漏待办', hr), {
+    kind: 'model',
+    staff: [weekly],
+    solo: false,
+  })
+})
+
+test('employee fields and chat share the same credential and login-link protections', () => {
+  for (const input of [
+    'pwd=FAKE',
+    'refresh_token=FAKE',
+    'https://example.invalid/?sig=FAKE',
+    'crm.invalid/login;jsessionid=FAKE',
+    'https://crm.invalid/?%2573ig=FAKE',
+  ]) {
+    for (const field of ['name', 'duty', 'rules', 'triggers']) {
+      assert.throws(
+        () => validateEmployee({ ...weekly, [field]: field === 'triggers' ? [input] : input }),
+        input,
+      )
+    }
+    assert.equal(
+      employeeRoute(roster, '周报 ' + input, { ...options, createTool: true }).kind,
+      'check',
+      input,
+    )
+  }
+})
+
+test('upgrade keeps safe rows, withholds credentials and never silently broadens trigger phrases', () => {
+  const old = { ...weekly, duty: '整理团队进展 👨‍💻', triggers: ['Git 日报'] }
+  const other = { ...budget, triggers: ['git 日报'] }
+  const bad = { ...budget, rules: 'https://crm.example.invalid/?sig=FAKE' }
+  assert.deepEqual(inspectLegacy(JSON.stringify([old, other, bad]), []), {
+    entries: [
+      { ...old, triggers: [] },
+      { ...other, triggers: [] },
+    ],
+    clashes: 1,
+    invalid: 1,
+    overflow: 0,
+  })
+  assert.deepEqual(
+    inspectLegacy(JSON.stringify([{ ...old, triggers: ['Git 日报', 'git 日报'] }, budget]), []).entries,
+    [old, budget],
+  )
+  assert.equal(inspectLegacy('invalid', []).invalid, 1)
+  assert.equal(inspectLegacy(JSON.stringify([old]), [{ ...form, trigger: 'git 日报' }]).clashes, 1)
+  for (const triggers of [['Git 日报', 'git 日报'], ['日报、周报'], ['日报,周报']])
+    assert.throws(() => validateEmployee({ ...weekly, triggers }))
+  assert.equal(
+    employeeRoute(roster, '请 @旧员工 创建日报助理', { ...options, createTool: true }).kind,
+    'check',
+  )
+})
+
+test('website setup is local even when the hiring request follows the description', () => {
+  for (const task of [
+    '你去看我的CRM，每天给我总结，这个帮我创建一个网页员工出来把',
+    '帮我看 https://crm.example.invalid 每天登记新客户，这个帮我建个网页员工吧',
+    '请在 https://crm.example.invalid 帮我创建一个网页员工',
+    '到 https://erp.example.invalid/?token=sample 操作，这个帮我创建一个员工',
+  ]) {
+    const target = employeeRoute(roster, task, { ...options, createTool: true })
+    assert.equal(target.kind, 'web', task)
+    assert(protectDraft(target))
+    assert(!JSON.stringify(target).includes('token=sample'))
+  }
 })

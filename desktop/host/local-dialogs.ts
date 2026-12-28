@@ -8,7 +8,7 @@ import { java, bundledJar } from './runtime'
 export class LocalDialogs {
   private readonly choices: LocalChoices
   constructor(root: string) {
-    this.choices = new LocalChoices(root, app.getPath('home'))
+    this.choices = new LocalChoices(root, app.getPath('home'), app.getPath('userData'))
   }
 
   reset() {

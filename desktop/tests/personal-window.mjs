@@ -21,10 +21,11 @@ export async function personalWindow(run, reply) {
       calls.push(body)
       if (!reply) throw Error('Unexpected model request')
       const content = await reply(body, calls)
+      const message = typeof content === 'string' ? { role: 'assistant', content } : content
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(
         JSON.stringify({
-          choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+          choices: [{ index: 0, message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }],
           usage: { prompt_tokens: 4, completion_tokens: 2 },
         }),
       )

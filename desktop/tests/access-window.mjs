@@ -99,6 +99,8 @@ export async function locked(page, stage) {
     const attempts = [
       () => api.call('runtime'),
       () => api.call('health'),
+      () => api.call('employeeDirectory', { namespace: 'none' }),
+      () => api.call('saveEmployees', { namespace: 'none', snapshot: { revision: 0, entries: [] } }),
       () => api.call('boards'),
       () => api.connect('demo'),
       () => api.connect('config'),

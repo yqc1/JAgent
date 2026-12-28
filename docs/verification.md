@@ -1,6 +1,12 @@
 # Verification and release boundaries
 
-The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) runs Java tests on Windows and Linux, then exercises the Vue SDK, the recorded tour, the desktop build and the runnable playground on Linux. Hidden Windows Electron tests cover sign-in, a direct chat, parallel analysis, dependent work, saved reports and the two built-in exercises. The full desktop end-to-end suite is an additional local check.
+The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) runs Java tests on Windows and Linux, then exercises the Vue SDK, the recorded tour, the desktop build and the runnable playground on Linux. Hidden Windows Electron tests cover sign-in, a direct chat, parallel analysis, dependent work, saved reports, local file and shell access, employee creation, roster migration and the two built-in exercises. The full desktop end-to-end suite is an additional local check.
+
+## Local tools and hiring
+
+After building Java and the desktop, install Git and Bash (Git for Windows includes both) and run `npm --prefix desktop run test:workspace`. This uses a hidden Electron window, a loopback model fixture and a throwaway repository. It checks employee proposals, approvals and rejections, persistence, automatic delegation, folder changes, Git history, file operations, terminal confirmation, read-only mode and migration from a previous roster. The Java tests also exercise the installed shells when available.
+
+For an optional paid end-to-end check, pass `DEEPSEEK_API_KEY` and `JAGENT_ALLOW_DEEPSEEK_TEST=1` to the test process, then run `npm --prefix desktop run test:workspace:deepseek`. The check sends a fictional employee request and sample Git data to DeepSeek. It approves the proposal in a temporary profile, selects a temporary repository in read-only mode and compares the returned short hash with the local commit. It does not approve shell or file changes. Keep the key out of source files, terminal history and logs.
 
 ## Main-agent collaboration
 

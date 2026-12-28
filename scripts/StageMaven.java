@@ -110,6 +110,7 @@ public class StageMaven {
         if (root.toAbsolutePath().normalize().equals(Path.of("sdk/vue/tour-dist/maven").toAbsolutePath())) {
             restorePublishedFeed(root, "0.6.0", "4ac28466d32ae3d2fc349ac232fea6a44c8bc7569d26ffe576b590d829748886");
             restorePublishedFeed(root, "0.9.0", "e3c5a646300516e2be7939f6b0b2a31c7a5278e69814cc058f8d0518c4bbd78c");
+            restorePublishedFeed(root, "0.10.0", "c9a813dd9358762ee750d6dfa002bfc83ef0b76fabd92a3d0e646c9f24720850");
         }
         for (var item : feed.entries.entrySet()) {
             var dest = root.resolve(item.getKey());

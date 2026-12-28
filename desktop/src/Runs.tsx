@@ -1,6 +1,7 @@
 import { formatApproval } from '../../sdk/shared/approval'
 import { runProblem } from '../shared/provider-errors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { localTool } from './local-capabilities'
 import { AutoProgress } from './AutoProgress'
 import { liveSteps, transcript } from './auto-team'
 import { employeeRoute } from '../shared/employee-route'
@@ -110,14 +111,34 @@ function FilePreview({ request, raw }: { request: Approval; raw: string }) {
 }
 function ApprovalCard({
   request,
+  caller,
   act,
   disabled,
 }: {
   request: Approval
+  caller?: string
   act: (ok: boolean) => void
   disabled: boolean
 }) {
-  const { runtime, panels } = useDesk()
+  const { runtime, panels, roster } = useDesk()
+  const hire = !!runtime.workspace && request.tool === 'create_employee'
+  const shell = !!runtime.workspace && ['bash', 'powershell'].includes(request.tool)
+  let command = ''
+  let blocked = ''
+  if (hire || shell) {
+    try {
+      const args = JSON.parse(request.arguments)
+      if (hire) {
+        roster.checkNew({ rules: '', ...args, id: '00000000-0000-0000-0000-000000000000', active: true })
+      } else {
+        if (typeof args.command !== 'string' || !args.command.trim() || !request.preview)
+          throw Error('无法核对终端命令。')
+        command = args.command
+      }
+    } catch (e) {
+      blocked = errorText(e)
+    }
+  }
   const operation = panels
     .find((panel) => panel.id === request.path)
     ?.actions.find((action) => action.id === request.tool)
@@ -127,18 +148,46 @@ function ApprovalCard({
   }, [request.id])
   const text = formatApproval(request.arguments)
   return (
-    <section ref={region} className="stack gap12 approval-card" aria-label="单次工具审批">
+    <section
+      ref={region}
+      className={'stack gap12 approval-card' + (hire ? ' hire-review' : '')}
+      aria-label="单次工具审批"
+    >
       <div className="r">
-        <Icon name="shield" />
-        <b>{operation?.label ?? '请求调用 ' + request.tool}</b>
+        <Icon name={hire ? 'userplus' : 'shield'} />
+        <b>
+          {operation?.label ??
+            (hire
+              ? '主 Agent 提议创建员工'
+              : runtime.workspace
+                ? localTool(request.tool)?.label
+                : undefined) ??
+            '请求调用 ' + request.tool}
+        </b>
         <Pill tone="amber">
-          {runtime.localTasks && request.risk === 'EXTERNAL' ? 'MCP 调用' : riskNames[request.risk][0]}
+          {runtime.localTasks && request.risk === 'EXTERNAL'
+            ? 'MCP 调用'
+            : hire
+              ? '待你确认'
+              : riskNames[request.risk][0]}
         </Pill>
       </div>
-      <small className="break">{operation ? operation.id : request.path} · 仅对以下参数生效一次</small>
+      {hire ? (
+        <small className="wrap">
+          确认后加入「我的员工」，按职责接活。与主 Agent
+          共用工作目录，写入和命令需另行授权。不会开启定时任务。
+        </small>
+      ) : (
+        <small className="break">
+          {operation?.id ?? caller ?? request.path} · 仅对以下参数生效一次
+          {runtime.workspace && ['write_file', 'edit_file'].includes(request.tool)
+            ? ' · ' + runtime.workspace.path
+            : ''}
+        </small>
+      )}
       {request.preview && (
         <div className="stack change-review" aria-label="变更预览">
-          <b>{request.preview.summary}</b>
+          {!hire && !shell && <b>{request.preview.summary}</b>}
           {request.preview.changes.map((item, i) => (
             <div className="change-pair" key={i}>
               <small className="break">{item.label}</small>
@@ -152,7 +201,7 @@ function ApprovalCard({
               </span>
             </div>
           ))}
-          {(request.preview.evidence.length > 0 || request.preview.revision) && (
+          {!hire && !shell && (request.preview.evidence.length > 0 || request.preview.revision) && (
             <details>
               <summary>核对依据{request.preview.revision ? ' · ' + request.preview.revision : ''}</summary>
               {request.preview.evidence.map((item, i) => (
@@ -164,7 +213,22 @@ function ApprovalCard({
           )}
         </div>
       )}
-      {runtime.localTasks ? (
+      {shell && (
+        <>
+          <pre className="terminal-script box-scroll" aria-label="待执行命令" dir="ltr">
+            {command}
+          </pre>
+          <small className="wrap terminal-warning">
+            将使用你的系统账号执行。命令可能联网或访问工作目录之外的文件，输出将返回所选模型。请先核对完整命令。
+          </small>
+        </>
+      )}
+      {blocked && (
+        <small className="red" role="alert">
+          {blocked}
+        </small>
+      )}
+      {runtime.workspace && !hire && !shell ? (
         <FilePreview request={request} raw={text} />
       ) : request.preview ? (
         <details className="approval-raw">
@@ -176,10 +240,10 @@ function ApprovalCard({
       )}
       <div className="r">
         <Button disabled={disabled} className="danger" icon="close" onClick={() => act(false)}>
-          拒绝
+          {hire ? '暂不创建' : '拒绝'}
         </Button>
-        <Button disabled={disabled} className="primary" icon="check" onClick={() => act(true)}>
-          允许本次调用
+        <Button disabled={disabled || !!blocked} className="primary" icon="check" onClick={() => act(true)}>
+          {hire ? '确认创建员工' : shell ? '允许执行一次' : '允许本次调用'}
         </Button>
       </div>
     </section>
@@ -196,7 +260,10 @@ interface Tracking {
 const empty: Tracking = { timeline: [], deltas: {}, gap: false, error: '' }
 function useTracking(id: string) {
   const [state, set] = useState<Tracking>(empty)
-  const { refreshRuns } = useDesk()
+  const {
+    refreshRuns,
+    roster: { refresh: refreshRoster },
+  } = useDesk()
   useEffect(() => {
     let active = true,
       sequence = 0,
@@ -257,6 +324,12 @@ function useTracking(id: string) {
         else if ('sequence' in notice && notice.sequence > sequence) {
           sequence = notice.sequence
           chunks.push(notice)
+          if (
+            notice.type === 'TOOL_FINISHED' &&
+            notice.data.tool === 'create_employee' &&
+            notice.data.status === 'ok'
+          )
+            void refreshRoster()
           if (!flush) flush = setTimeout(render, 48)
           if (['APPROVAL_REQUESTED', 'APPROVAL_RESOLVED', 'RUN_FINISHED'].includes(notice.type)) void sync()
         }
@@ -275,7 +348,7 @@ function useTracking(id: string) {
       clearTimeout(retry)
       clearTimeout(flush)
     }
-  }, [id, refreshRuns])
+  }, [id, refreshRuns, refreshRoster])
   return state
 }
 export function RunPane({
@@ -310,8 +383,10 @@ export function RunPane({
     if (pending) return
     setPending(true)
     try {
-      if (approval) await api.call('approve', { id, approval, allow })
-      else await api.call('cancel', { id })
+      if (approval) {
+        const result = await api.call('approve', { id, approval, allow })
+        if (!result.accepted) throw Error('这次审批已结束，请查看最新结果。')
+      } else await api.call('cancel', { id })
       toast(approval ? (allow ? '已允许本次调用' : '已拒绝本次调用') : '已请求取消')
       await refreshRuns()
     } catch (e) {
@@ -331,6 +406,9 @@ export function RunPane({
   const problem = result?.status === 'FAILED' ? runProblem(result.error) : undefined
   const summary = result?.usage ?? run.usage
   const tasks = liveSteps(timeline, !!result)
+  const lastTool =
+    runtime.workspace && timeline.findLast((e) => e.type === 'TOOL_REQUESTED' || e.type === 'TOOL_FINISHED')
+  const lastName = lastTool ? localTool(String(lastTool.data.tool))?.label : undefined
   const focused = compact && tasks.length > 0 && !result
   return (
     <div className="stack gap12 run-pane">
@@ -366,8 +444,35 @@ export function RunPane({
       {!focused && run.model && run.model !== 'offline' && run.model !== 'registered' && (
         <small className="wrap">本次模型 · {modelName(run.model)}</small>
       )}
+      {lastTool && lastName && !run.approvals.length && !result && (
+        <small className="r gap6 tool-status" role="status">
+          <Icon name="tool" size={14} />
+          {lastName} ·{' '}
+          {lastTool.type === 'TOOL_REQUESTED'
+            ? '请求中'
+            : lastTool.data.status === 'ok'
+              ? '已完成'
+              : lastTool.data.status === 'denied'
+                ? '已拒绝'
+                : '未完成'}
+        </small>
+      )}
       {run.approvals.map((a) => (
-        <ApprovalCard key={a.id} request={a} disabled={pending} act={(allow) => action(a.id, allow)} />
+        <ApprovalCard
+          key={a.id}
+          request={a}
+          caller={
+            runtime.workspace
+              ? a.path === 'assistant'
+                ? assignments.assistant
+                : a.path.startsWith('assistant/auto/')
+                  ? (tasks.find((t) => a.path === 'assistant/auto/' + t.id)?.title ?? '协作员工')
+                  : undefined
+              : undefined
+          }
+          disabled={pending}
+          act={(allow) => action(a.id, allow)}
+        />
       ))}
       <AutoProgress tasks={tasks} live={!result} interrupted={!!result && result.status !== 'SUCCEEDED'} />
       {gap && <small className="amber">早期事件超出缓存窗口，最终结果以服务端记录为准。</small>}
@@ -451,14 +556,24 @@ const sample =
 const writingSample =
   '把下面的会议记录整理成待办表，列出负责人、截止日期和待确认事项。\n\n周一例会：小陈周三提交报价，小林周四核对库存。客户的到货日期还没确认。'
 
-function FirstActions({ draft, write }: { draft: string; write: (text: string) => void }) {
+function FirstActions({
+  draft,
+  write,
+  chatKey,
+}: {
+  draft: string
+  chatKey: string
+  write: (text: string) => void
+}) {
   const { setModal, autoTeam, roster, go } = useDesk()
   const typed = !!draft.trim()
   return (
     <div className="welcome-actions" aria-label="会话快捷操作">
       {typed ? (
         <small className="auto-advice">
-          {autoTeam ? '由主 Agent 处理，发送至当前会话模型。' : '主 Agent 独立处理，本工作区已关闭自动协作。'}
+          {autoTeam
+            ? '由主 Agent 处理。读取内容可能发送给当前模型。'
+            : '主 Agent 独立处理，本工作区已关闭自动协作。'}
         </small>
       ) : (
         <>
@@ -472,7 +587,7 @@ function FirstActions({ draft, write }: { draft: string; write: (text: string) =
           </button>
         </>
       )}
-      <button type="button" aria-label="本地任务" onClick={() => setModal({ kind: 'local' })}>
+      <button type="button" aria-label="本地任务" onClick={() => setModal({ kind: 'local', chatKey })}>
         <Icon name="folder" size={19} />
         <b>本地任务</b>
       </button>
@@ -482,6 +597,7 @@ function FirstActions({ draft, write }: { draft: string; write: (text: string) =
 
 export function Chat() {
   const {
+    go,
     roster,
     workers,
     runtime,
@@ -520,13 +636,20 @@ export function Chat() {
   }
   const [dismissed, dismiss] = useState(false)
   const [approved, allowModel] = useState<typeof note>()
-  const directory = runtime.personal && !local ? roster : undefined
+  const directory = runtime.personal ? roster : undefined
   const redirect = employeeRoute(directory, draft, {
     localOnly: note?.localOnly,
+    createTool: !!runtime.workspace,
     auto: autoTeam,
     solo,
     allowModel: !!note && note === approved,
   })
+  const hire = redirect.kind === 'model' ? redirect.hire : undefined
+  const missingRepo =
+    runtime.workspace &&
+    !runtime.workspace.repository &&
+    /git\b|提交记录|提交日报/i.test(draft) &&
+    redirect.kind === 'model'
   const localHint = redirect.kind === 'model' ? '' : redirect.hint
   const eligible = redirect.kind === 'model' ? redirect.staff : []
   const suggestion = !dismissed && redirect.kind === 'model' ? redirect.suggestion : undefined
@@ -565,7 +688,10 @@ export function Chat() {
   useEffect(() => {
     if (session) void loadSession()
   }, [session, loadSession])
-  const messages = useMemo(() => transcript(captured?.messages ?? []), [captured])
+  const messages = useMemo(
+    () => transcript(captured?.messages ?? [], !!runtime.workspace),
+    [captured, runtime.workspace],
+  )
   useEffect(() => {
     const node = reader.current
     if (!node || offset !== 0) return
@@ -710,7 +836,7 @@ export function Chat() {
                   className="tonal small"
                   icon="folder"
                   title={local.path}
-                  onClick={() => setModal({ kind: 'local' })}
+                  onClick={() => setModal({ kind: 'local', chatKey })}
                 >
                   <span className="clip">本地任务 · {runtime.name}</span>
                 </Button>
@@ -786,6 +912,14 @@ export function Chat() {
           {messages.slice(-(60 + offset)).map((m, i) =>
             m.team ? (
               <AutoProgress key={i} tasks={m.team} />
+            ) : m.hired ? (
+              <div className="r gap8 hiring-receipt" key={i}>
+                <Icon name="check" size={16} />
+                <span className="wrap">已创建员工 · {m.hired}</span>
+                <Button className="small ghost" onClick={() => go('employees')}>
+                  查看名册
+                </Button>
+              </div>
             ) : m.role === 'USER' ? (
               <pre className="user-bubble wrap" key={i}>
                 {m.text}
@@ -809,7 +943,7 @@ export function Chat() {
                 onFinish={finished}
                 compact
                 takeover={
-                  active && submitted && runtime.personal && !local
+                  active && submitted && runtime.personal
                     ? { pending: taking, take: () => void takeOver() }
                     : undefined
                 }
@@ -902,7 +1036,7 @@ export function Chat() {
                 </span>
               ) : (
                 <>
-                  {runtime.personal && !local && (
+                  {runtime.personal && (
                     <Hit
                       className="auto-mode"
                       icon="flow"
@@ -964,8 +1098,23 @@ export function Chat() {
                 </>
               )}
               <span className="grow" />
-              {!localHint && runtime.personal && !local && !home && (
-                <IB label="本地任务" icon="folder" onClick={() => setModal({ kind: 'local' })} />
+              {runtime.workspace && (
+                <Hit
+                  className="chat-folder"
+                  aria-label="切换工作目录"
+                  icon="folder"
+                  size={15}
+                  title={
+                    runtime.workspace.path +
+                    ' · ' +
+                    (runtime.workspace.write ? '写入需确认' : '只读') +
+                    ' · 点击切换'
+                  }
+                  onClick={() => setModal({ kind: 'local', chatKey })}
+                >
+                  <span className="clip">{runtime.workspace.name}</span>
+                  <Icon name="down" size={12} />
+                </Hit>
               )}
               <small className="chat-shortcut">{runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} + Enter</small>
               <IB
@@ -979,6 +1128,19 @@ export function Chat() {
               />
             </div>
           </div>
+          {missingRepo && !hire && (
+            <div role="status" className="repo-hint r gap8">
+              <Icon name="branch" size={15} />
+              <span>当前目录未检测到独立 Git 仓库</span>
+              <Button
+                className="small tonal"
+                icon="folder"
+                onClick={() => setModal({ kind: 'local', chatKey })}
+              >
+                选择仓库
+              </Button>
+            </div>
+          )}
           {redirect.kind === 'check' ? (
             <div className="web-routing" role="alert">
               <Icon name="lock" size={14} />
@@ -1002,14 +1164,25 @@ export function Chat() {
                 仅在本机处理，不发送给模型
               </span>
             </div>
+          ) : hire ? (
+            <div role="status" className="staff-routing hire-hint">
+              <span>发给主 Agent 拟定员工档案，经你确认后创建</span>
+              <Button
+                className="small ghost"
+                onClick={() => setModal({ kind: 'person', idea: hire, sourceText: draft, chatKey })}
+              >
+                手动填写
+              </Button>
+            </div>
           ) : eligible.length ? (
             <StaffRouting employees={eligible} skip={() => goSolo(true)} />
-          ) : independent ? (
+          ) : missingRepo ? null : independent ? (
             <small className="center web-solo">这次由主 Agent 独立处理。发送后恢复原设置。</small>
           ) : suggestion ? (
             <Idea idea={suggestion} dismiss={() => dismiss(true)} />
           ) : home ? (
             <FirstActions
+              chatKey={chatKey}
               draft={draft}
               write={(text) => {
                 setDraft(text)
@@ -1022,7 +1195,9 @@ export function Chat() {
                 ? '本地合成规则仅用于验证流程。'
                 : local
                   ? '当前目录' + (local.write ? '可申请修改' : '只读') + ' · 读取的内容可能发送至所选模型。'
-                  : '对话将发送至当前配置指定的模型。'}
+                  : runtime.workspace
+                    ? '读取内容可能发送给所选模型，文件修改和终端命令需逐次确认。'
+                    : '对话将发送至当前配置指定的模型。'}
             </small>
           )}
         </div>

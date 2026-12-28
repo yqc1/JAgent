@@ -3,7 +3,7 @@ import type { RunEvent, Session } from '../shared/contracts'
 export type StepStatus = 'waiting' | 'running' | 'done' | 'failed' | 'skipped' | 'stopped'
 export type AutoStep = { id: string; title: string; after: string[]; status: StepStatus; text: string }
 type Message = Session['messages'][number]
-export type ChatItem = Message & { team?: AutoStep[] }
+export type ChatItem = Message & { team?: AutoStep[]; hired?: string }
 
 // Only accept a matching tool call/result pair. Never render a plan quoted in user or model prose.
 function steps(value: unknown, saved: boolean): AutoStep[] {
@@ -34,15 +34,26 @@ function steps(value: unknown, saved: boolean): AutoStep[] {
   return result
 }
 
-export function transcript(messages: Message[]): ChatItem[] {
+export function transcript(messages: Message[], includeHiring = false): ChatItem[] {
   const visible: ChatItem[] = []
-  const calls = new Set<string>()
+  const calls = new Map<string, string>()
   for (const message of messages) {
     if (message.role === 'TOOL') {
-      if (message.callId && calls.delete(message.callId)) {
+      const name = message.callId && calls.get(message.callId)
+      if (message.callId && name && calls.delete(message.callId)) {
         try {
           const data = JSON.parse(message.text)
-          const team = data?.kind === 'jagent.team.v1' ? steps(data.tasks, true) : []
+          if (
+            name === 'create_employee' &&
+            data?.status === 'created' &&
+            data.scheduled === false &&
+            typeof data.name === 'string' &&
+            data.name.trim() &&
+            data.name.length <= 40
+          )
+            visible.push({ ...message, hired: data.name })
+          const team =
+            name === 'delegate_tasks' && data?.kind === 'jagent.team.v1' ? steps(data.tasks, true) : []
           if (team.length) visible.push({ ...message, team })
         } catch {
           /* Denied or invalid tool calls have no report. */
@@ -52,7 +63,9 @@ export function transcript(messages: Message[]): ChatItem[] {
     }
     calls.clear()
     if (message.role === 'ASSISTANT') {
-      for (const call of message.calls ?? []) if (call.name === 'delegate_tasks') calls.add(call.id)
+      for (const call of message.calls ?? [])
+        if (call.name === 'delegate_tasks' || (includeHiring && call.name === 'create_employee'))
+          calls.set(call.id, call.name)
     }
     if (message.text.trim()) visible.push(message)
   }

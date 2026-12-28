@@ -18,7 +18,17 @@ import java.util.function.Consumer;
 public record AppConfig(String workspace, String sessionDirectory, String skills, String policy,
                         Map<String, ModelSpec> models, Map<String, Role> agents, Map<String, Graph> teams,
                         Map<String, List<String>> commands, Map<String, List<String>> mcp, Budget limits,
-                        Map<String, Panel> panels) {
+                        Map<String, Panel> panels, Desktop desktop) {
+    /** Only the trusted host can bind an account directory and installed binaries. */
+    public record Desktop(String directory, String git, String bash, String powershell) {}
+
+    public AppConfig(String workspace, String sessionDirectory, String skills, String policy,
+                     Map<String, ModelSpec> models, Map<String, Role> agents, Map<String, Graph> teams,
+                     Map<String, List<String>> commands, Map<String, List<String>> mcp, Budget limits,
+                     Map<String, Panel> panels) {
+        this(workspace, sessionDirectory, skills, policy, models, agents, teams, commands, mcp, limits, panels, null);
+    }
+
     public record Panel(String title, String description, List<Input> fields, List<Binding> actions,
                         Map<String, String> nodeLabels) {}
     public record Input(String id, String label, OperationPanel.Kind kind, Boolean required, List<String> choices, String hint) {}
@@ -104,7 +114,10 @@ public record AppConfig(String workspace, String sessionDirectory, String skills
             case "confirmChanges" -> Policy.confirmChanges();
             default -> throw new IllegalArgumentException("Unknown policy. Use readOnly or confirmChanges");
         };
-        return RunOptions.defaults().withPolicy(decision).withLimits(limits == null ? Limits.defaults() : limits.resolve());
+        Policy scoped = desktop == null ? decision : (path, tool, args) ->
+                EmployeeDirectory.MANAGEMENT.contains(tool.name()) && !"assistant".equals(path)
+                        ? Policy.Decision.DENY : decision.decide(path, tool, args);
+        return RunOptions.defaults().withPolicy(scoped).withLimits(limits == null ? Limits.defaults() : limits.resolve());
     }
 
     void installPanels(Catalog.Builder catalog, Map<String, Worker> workers) {
@@ -126,7 +139,17 @@ public record AppConfig(String workspace, String sessionDirectory, String skills
         });
     }
 
-    Map<String, Worker> assemble(Path base, Consumer<McpClient> own, Map<String, Model> available) throws Exception {
+    EmployeeDirectory directory(Path base) throws IOException {
+        if (desktop == null) return null;
+        if (workspace == null || desktop.directory() == null || desktop.directory().isBlank())
+            throw new IllegalArgumentException("The desktop requires an explicit folder and an employee directory");
+        return new EmployeeDirectory(base.resolve(desktop.directory()), base.resolve(workspace));
+    }
+
+    private static Path program(String path) { return path == null ? null : Path.of(path); }
+
+    Map<String, Worker> assemble(Path base, Consumer<McpClient> own, Map<String, Model> available,
+                                 EmployeeDirectory directory) throws Exception {
         if (models == null || agents == null || agents.isEmpty()) throw new IllegalArgumentException("Specify models and agents");
         models.forEach((name, spec) -> {
             String key = spec.apiKeyEnv() == null ? null : System.getenv(spec.apiKeyEnv());
@@ -147,6 +170,11 @@ public record AppConfig(String workspace, String sessionDirectory, String skills
                 throw new IllegalArgumentException("Store session files outside the tool workspace");
             }
             new Workspace(cwd).tools().forEach(t -> tools.put(t.spec().name(), t));
+        }
+        if (desktop != null) {
+            var local = new LocalEnvironment(cwd, program(desktop.git()), program(desktop.bash()), program(desktop.powershell()));
+            local.tools().forEach(t -> tools.put(t.spec().name(), t));
+            directory.tools().forEach(t -> tools.put(t.spec().name(), t));
         }
         if (commands != null && !commands.isEmpty()) {
             if (workspace == null) throw new IllegalArgumentException("Commands need an explicit workspace");
@@ -181,6 +209,8 @@ public record AppConfig(String workspace, String sessionDirectory, String skills
                         .maxSteps(or(role.maxSteps(), 16));
                 for (String name : or(role.tools(), List.<String>of())) {
                     if (!tools.containsKey(name)) throw new IllegalArgumentException("Unknown tool " + name);
+                    if (desktop != null && !"assistant".equals(id) && EmployeeDirectory.MANAGEMENT.contains(name))
+                        throw new IllegalArgumentException("Only the main agent can manage employees");
                     builder.tools(tools.get(name));
                 }
                 // A server-wide grant is opt-in. Never infer ownership from a tool-name prefix.

@@ -94,7 +94,7 @@ export async function checkAutomaticChat(ui) {
   )
   try {
     for (const [name, duty, terms] of staff) {
-      await click('创建文字员工')
+      await click('创建员工')
       await field('员工名称').fill(name)
       await field('日常职责').fill(duty)
       await field('接活关键词').fill(terms)
@@ -115,6 +115,7 @@ export async function checkAutomaticChat(ui) {
       await item.locator('summary').click()
       await click('移除员工')
       await click('确认移除')
+      await item.waitFor({ state: 'detached' })
     }
   }
   console.log('PASS · real DeepSeek direct response and named employee analysis from chat')

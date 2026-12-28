@@ -48,6 +48,17 @@ public final class Backend implements AutoCloseable {
     private boolean closed;
     private BoardLibrary library;
     private BoardService collaboration;
+    private EmployeeDirectory directory;
+
+    Backend directory(EmployeeDirectory value) {
+        this.directory = value;
+        return this;
+    }
+
+    EmployeeDirectory directory() {
+        if (directory == null) throw new NoSuchElementException();
+        return directory;
+    }
 
     public Backend(Map<String, ? extends Worker> workers, SessionStore sessions, RunOptions options) {
         this(workers, sessions, options, 8, 128);
@@ -191,6 +202,7 @@ public final class Backend implements AutoCloseable {
 
     public RunHandle submit(String worker, String task, String session, String model,
                             OperationPanel.Reference reference, boolean autoTeam, List<AutoTeam.Employee> employees) {
+        employees = List.copyOf(employees);
         if (!employees.isEmpty() && !autoTeam) throw new IllegalArgumentException("Employee work requires autoTeam");
         var target = workers.get(Names.check(worker));
         if (target == null) throw new IllegalArgumentException("Unknown worker");
@@ -210,7 +222,17 @@ public final class Backend implements AutoCloseable {
         } else if (model != null) {
             throw new IllegalArgumentException("当前工作区不支持切换模型");
         }
-        if (!employees.isEmpty()) target = new AutoTeam((Agent) target, employees);
+        if (!employees.isEmpty()) {
+            var main = (Agent) target;
+            List<String> shared = List.of();
+            if (directory != null) {
+                directory.verify(employees);
+                // Employee text and HTTP payloads cannot grant a single extra capability.
+                shared = main.tools().stream().map(Tool.Spec::name)
+                        .filter(dev.jagent.tools.LocalEnvironment.SHARED::contains).toList();
+            }
+            target = new AutoTeam(main, employees, shared);
+        }
         return start(worker, target, task, session, options, model);
     }
 

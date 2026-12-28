@@ -91,6 +91,65 @@ function Employee({ employee }: { employee: WebEmployee }) {
   )
 }
 
+function ImportReview() {
+  const { roster, report } = useDesk()
+  const [busy, waiting] = useState(false)
+  const recovery = roster.recovery
+  if (!recovery)
+    return (
+      <Notice title="暂时无法加载员工档案" tone="amber">
+        本机已有记录已保留。
+        <Button className="small ghost" onClick={() => void roster.refresh()}>
+          重试
+        </Button>
+      </Notice>
+    )
+  const { entries, invalid, clashes, overflow } = recovery
+  return (
+    <Notice title="升级前的员工档案需要核对" tone="amber">
+      <div className="stack gap10">
+        <span>
+          有 {invalid + clashes + overflow} 项待处理。格式、名称或敏感信息异常 {invalid} 项，跨员工重复关键词{' '}
+          {clashes} 项，超出容量 {overflow} 项。
+        </span>
+        <span>
+          原始记录保留在本机。仅导入下方档案，重复关键词暂停使用，可在导入后重新设置。未通过检查的员工请重新创建。
+        </span>
+        {entries.length > 0 && (
+          <details>
+            <summary>查看可导入的 {entries.length} 位员工</summary>
+            {entries.map((e) => (
+              <div className="wrap" key={e.id}>
+                {e.name} · {e.active ? e.triggers.join('、') || '仅点名时参与' : '停用'}
+              </div>
+            ))}
+          </details>
+        )}
+        <div>
+          <Button
+            className="small tonal"
+            disabled={busy}
+            onClick={async () => {
+              if (busy) return
+              waiting(true)
+              try {
+                await roster.recover()
+              } catch (error) {
+                report(error)
+                await roster.refresh()
+              } finally {
+                waiting(false)
+              }
+            }}
+          >
+            {entries.length ? '仅导入通过检查的 ' + entries.length + ' 位员工' : '保留原记录，使用空名册'}
+          </Button>
+        </div>
+      </div>
+    </Notice>
+  )
+}
+
 export function Employees() {
   const { roster, setModal } = useDesk()
   const count = roster.people.length + roster.entries.length
@@ -106,7 +165,7 @@ export function Employees() {
               <h1>我的员工</h1>
               {count > 0 && <Pill tone="purple">{count} 位</Pill>}
             </div>
-            <p>日常工作交给主 Agent。你决定谁加入，他负责分工和复核。</p>
+            <p>可以直接对主 Agent 说「帮我创建一位 Git 日报助理」，确认职责后加入。</p>
           </div>
           <Button
             className="primary"
@@ -114,14 +173,10 @@ export function Employees() {
             disabled={roster.damaged}
             onClick={() => setModal({ kind: 'person' })}
           >
-            创建文字员工
+            创建员工
           </Button>
         </div>
-        {roster.damaged && (
-          <Notice title="暂时无法加载员工档案" tone="amber">
-            本机已有记录已保留。
-          </Notice>
-        )}
+        {roster.damaged && <ImportReview />}
         {count > 0 && (
           <div className="web-members">
             {roster.people.map((person) => (

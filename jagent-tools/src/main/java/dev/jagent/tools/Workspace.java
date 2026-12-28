@@ -16,13 +16,15 @@ public final class Workspace {
     private static final int MAX_BYTES = 1024 * 1024;
     private static final int MAX_MATCHES = 100;
     private static final Set<String> IGNORED = Set.of("node_modules", "target", "dist", "build", "credentials",
-            "credentials.json", "secrets", "id_rsa", "id_ed25519");
+            "credentials.json", "secrets", "secrets.json", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
+            "id_ecdsa_sk", "id_ed25519_sk", "authorized_keys", "known_hosts", "kubeconfig", "netrc");
+    private final LocalPath location;
     private final Path root;
     private final ReentrantLock writes = new ReentrantLock();
 
     public Workspace(Path root) throws IOException {
-        this.root = root.toRealPath();
-        if (!Files.isDirectory(this.root)) throw new IOException("Expected workspace directory");
+        location = LocalPath.directory(root);
+        this.root = location.path();
     }
 
     public List<Tool> readOnly() {
@@ -57,13 +59,15 @@ public final class Workspace {
 
     private static boolean visible(String part) {
         String lower = part.toLowerCase(Locale.ROOT);
-        return !lower.isBlank() && !lower.startsWith(".") && !lower.endsWith(".") && !lower.endsWith(" ")
+        return lower.codePoints().noneMatch(c -> Character.isISOControl(c) || Character.getType(c) == Character.FORMAT)
+                && !lower.isBlank() && !lower.startsWith(".") && !lower.endsWith(".") && !lower.endsWith(" ")
                 && !lower.contains(":") && !lower.contains("\\") && !IGNORED.contains(lower)
                 && !lower.matches(".*\\.(pem|key|p12|pfx|jks|keystore|kdbx)$")
                 && !lower.matches("(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?");
     }
 
     private Path resolve(String name, boolean directory) throws IOException {
+        location.check();
         if (directory && ".".equals(name)) return root;
         Path rel = Path.of(name);
         if (rel.isAbsolute() || rel.getRoot() != null) throw new IOException("Use a relative path");
@@ -72,7 +76,8 @@ public final class Workspace {
             if (!visible(part.toString())) throw new IOException("Restricted workspace path");
             current = current.resolve(part);
             if (Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
-                if (Files.isSymbolicLink(current) || !current.toRealPath().startsWith(root)
+                Path real = current.toRealPath();
+                if (Files.isSymbolicLink(current) || !real.equals(current) || !real.startsWith(root)
                         || (!Files.isRegularFile(current, LinkOption.NOFOLLOW_LINKS)
                         && !Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS))) {
                     throw new IOException("Links and special files are not allowed");
@@ -97,6 +102,8 @@ public final class Workspace {
     }
 
     private List<Path> entries(Path dir) throws IOException {
+        location.check();
+        if (!dir.toRealPath().equals(dir)) throw new IOException("Directory changed during search");
         try (var paths = Files.list(dir)) {
             return paths.filter(p -> visible(p.getFileName().toString()) && !Files.isSymbolicLink(p))
                     .filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)
@@ -170,6 +177,7 @@ public final class Workspace {
             try {
                 Files.write(tmp, bytes);
                 context.check();
+                resolve(name, false);
                 if (create) Files.move(tmp, file);
                 else Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } finally {

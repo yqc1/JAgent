@@ -66,6 +66,7 @@ class AutoTeamTest {
         main((r, s) -> Model.Reply.text("previous reply")).start("private chat", settings).await().requireText();
         var original = main((request, send) -> {
             assertTrue(request.tools().isEmpty());
+            assertTrue(request.system().contains("Keep source references."));
             var last = request.messages().getLast();
             assertEquals(Message.Role.USER, last.role());
             if (summarizing(request)) {

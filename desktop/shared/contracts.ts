@@ -1,14 +1,23 @@
 import type { ApiMethods, Topic, Notice } from '../../sdk/shared/protocol'
 export type * from '../../sdk/shared/protocol'
 
+export interface EmployeeSnapshot {
+  revision: number
+  entries: import('./employees').Employee[]
+}
+
 export interface Methods extends Omit<ApiMethods, 'act'> {
   act: [ApiMethods['act'][0], ApiMethods['act'][1] | { field: string; error: string }]
   runtime: [undefined, Runtime]
+  employeeDirectory: [{ namespace: string }, EmployeeSnapshot]
+  saveEmployees: [{ namespace: string; snapshot: EmployeeSnapshot }, EmployeeSnapshot]
 }
 
 export type ConnectionKind = 'config' | 'demo' | 'restart' | 'startup'
 export interface Runtime {
   requiresKey?: boolean
+  workspace?: import('./local').WorkspaceInfo
+  rosterNamespace?: string
   localTasks?: import('./local').LocalSummary
   canRestore?: boolean
   localModel?: boolean

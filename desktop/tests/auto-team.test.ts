@@ -46,3 +46,13 @@ test('live reports use worker events and stop unfinished branches when cancelled
     ['failed', 'skipped'],
   )
 })
+
+test('only persisted successful creation calls get a hiring receipt in the personal desktop', () => {
+  const ask = { ...request, calls: [{ id: 'call', name: 'create_employee' }] }
+  const created = { ...tool, text: JSON.stringify({ status: 'created', scheduled: false, name: '日报助理' }) }
+  assert.equal(transcript([ask, created], true)[0].hired, '日报助理')
+  assert.deepEqual(transcript([ask, created]), [])
+  assert.deepEqual(transcript([request, created], true), [])
+  assert.deepEqual(transcript([ask, { ...created, text: 'Tool denied by policy or user' }], true), [])
+  assert.deepEqual(transcript([created], true), [])
+})
