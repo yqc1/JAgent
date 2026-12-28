@@ -396,6 +396,9 @@ test('business names are not instructions to open a browser or create a colleagu
       '新建 CRM 日报.md，再编辑第一行',
       '生成 CRM 原始数据，交给编辑组后期处理',
       '生成 ERP 数据后再编辑',
+      '新建 CRM 员工手册.md',
+      '新建 CRM 员工文档.txt',
+      '生成 ERP 专员名单.csv',
     ]) {
       for (const prefix of ['请 @' + name + ' ', '只派给 @' + name + ' @' + name + ' ']) {
         const task = prefix + instruction
@@ -405,10 +408,14 @@ test('business names are not instructions to open a browser or create a colleagu
     }
     const ask = (body: string) => employeeRoute(team, '请 @' + name + ' ' + body, hr)
     assert.equal(ask('帮我创建一个网页员工').kind, 'web')
+    assert.equal(ask('帮我创建一个网页员工去访问crm.example.invalid').kind, 'web')
     assert.equal(ask('创建一个员工 https://crm.example.invalid').kind, 'web')
     assert.equal(ask('新建日报.md，客户名称：测试').kind, 'check')
     assert.equal(ask('请创建一位周报助理').kind, 'check')
     assert.equal(ask('帮我建个周报助理吧').kind, 'check')
+    assert.equal(ask('麻烦帮我创建一位预算助理').kind, 'check')
+    assert.equal(ask('新建 CRM 员工手册.md，登录密码：示例').kind, 'check')
+    assert.equal(ask('新建 CRM 员工手册.md，再帮我创建一个网页员工').kind, 'web')
     assert.equal(ask('请帮我创建一位预算助理吧').kind, 'check')
     assert.equal(ask('@旧员工 新建日报.md，再编辑第一行').kind, 'check')
     assert.equal(ask('建个 CRM 内容编辑，负责每天录入官网文章').kind, 'web')

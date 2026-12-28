@@ -26,6 +26,12 @@ type Route =
   | { kind: 'check'; hint: string; allowModel?: boolean; reason?: 'mention' | 'capacity' }
   | { kind: 'model'; staff: Employee[]; solo: boolean; hire?: EmployeeIdea; suggestion?: EmployeeIdea }
 
+// Ignore staff words that are part of a document title when inferring intent.
+// Never strip file names from the delivered message or privacy checks.
+function withoutDocuments(text: string) {
+  return text.replace(/(?:员工|助理|助手|专员)(?:手册|文档|[^，,。；;\s.]{0,24}\.[a-z\d]{1,10}\b)/gi, '')
+}
+
 function setup(task: string): WebsiteIdea | undefined {
   const text = task.trim()
   // A plain how-to question can go to the main agent. Setup instructions and URLs stay local.
@@ -41,11 +47,12 @@ function setup(task: string): WebsiteIdea | undefined {
   )
   // A real start URL stays local even if the job description spans clauses.
   // “生成 CRM 报表，再编辑第一行” only describes file operations.
+  const request = withoutDocuments(text)
   const direct =
-    hireRequest.test(text) ||
-    (hiring.test(text) && /https?:\/\/|网页员工|网页助理|网页助手/i.test(text)) ||
+    hireRequest.test(request) ||
+    (hiring.test(text) && /https?:\/\/|网页(?:员工|助理|助手)(?!手册|文档)/i.test(text)) ||
     /^(?:(?:我|我们)(?:每天|日常|每周|平时|的工作)[^\n]{1,220}[，,。；]\s*)?(?:请\s*)?(?:我(?:想要|想|要|需要)\s*)?(?:帮我|给我|替我)?(?:创建|新建|建|添加|生成|新增)(?:一个|个|一位|位)?[^。\n]{0,50}(?:员工|助理|助手)/.test(
-      text,
+      request,
     )
   if (
     !isWebSetup(text) &&
@@ -90,10 +97,10 @@ const hiring =
 
 // Keep management at the main agent even if an existing employee matches the duty.
 function management(text: string) {
-  const request = text
-    .split(/\n/, 1)[0]
-    .replace(/“[^“”]*”|「[^「」]*」|"[^"]*"|《[^《》]*》/g, '')
-    .replace(/(?:员工|助理|助手|专员)(?:手册|文档|[^，,。；;\s.]{0,24}\.[a-z\d]{1,10}\b)/gi, '')
+  const request = withoutDocuments(text.split(/\n/, 1)[0]).replace(
+    /“[^“”]*”|「[^「」]*」|"[^"]*"|《[^《》]*》/g,
+    '',
+  )
   const match = hireRequest.exec(request)
   if (match) {
     const prefix = request.slice(0, match.index)
@@ -172,7 +179,7 @@ export function employeeRoute(
       hint: options.auto ? '员工已停用，请核对名称' : '请启用自动协作后再点名',
       allowModel: true,
     }
-  if (options.createTool && address && !options.solo && creationIdea(address.body))
+  if (options.createTool && address && !options.solo && management(address.body) === 'create')
     return {
       kind: 'check',
       reason: 'mention',
