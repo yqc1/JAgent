@@ -134,6 +134,8 @@ class EmployeeDirectoryTest {
             assertTrue(pending.cancel());
         }
         assertEquals(RunResult.Status.CANCELLED, pending.await().status());
+        thread.join(5000);
+        assertFalse(thread.isAlive(), "Approval worker still running");
         assertEquals(0, directory.read().revision());
     }
 

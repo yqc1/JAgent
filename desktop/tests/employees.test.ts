@@ -383,6 +383,27 @@ test('file work respects explicit mentions even when an action or filename resem
   assert.equal(employeeRoute(team, '请 @Git 日报助理 查看员工手册.md，密码：示例', hr).kind, 'check')
 })
 
+test('business names are not instructions to open a browser or create a colleague', () => {
+  const hr = { ...options, createTool: true }
+  for (const name of ['CRM 专员', 'ERP 助理', '业务系统顾问', '网页编辑', '电商网站专员']) {
+    const person = { ...weekly, name }
+    const team = { ...roster, people: [person, budget] }
+    for (const instruction of ['新建日报.md，再编辑第一行', '生成原始数据，交给编辑组后期处理']) {
+      for (const prefix of ['请 @' + name + ' ', '只派给 @' + name + ' @' + name + ' ']) {
+        const task = prefix + instruction
+        assert.deepEqual(employeeRoute(team, task, hr), { kind: 'model', staff: [person], solo: false }, task)
+        assert.equal(employeeRoute(team, task, { ...hr, auto: false }).kind, 'check', task)
+      }
+    }
+    const ask = (body: string) => employeeRoute(team, '请 @' + name + ' ' + body, hr)
+    assert.equal(ask('帮我创建一个网页员工').kind, 'web')
+    assert.equal(ask('创建一个员工 https://crm.example.invalid').kind, 'web')
+    assert.equal(ask('新建日报.md，客户名称：测试').kind, 'check')
+    assert.equal(ask('请创建一位周报助理').kind, 'check')
+    assert.equal(ask('创建一个员工，账号：DEMO，密码 FAKE').kind, 'check')
+  }
+})
+
 test('employee fields and chat share the same credential and login-link protections', () => {
   for (const input of [
     '账号：DEMO，密码 FAKE',

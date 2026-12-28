@@ -9,7 +9,7 @@ import {
 } from './employees.ts'
 import {
   isWebSetup,
-  mentionedEmployees,
+  resolveMentions,
   matchEmployees,
   website,
   type WebEmployee,
@@ -134,7 +134,8 @@ export function employeeRoute(
   const direct: Route = { kind: 'model', staff: [], solo: options.solo }
   const text = task.trim()
   if (!text) return direct
-  const web = roster && setup(text)
+  const address = roster && resolveMentions([...roster.entries, ...roster.people], text)
+  const web = roster && setup(address?.body ?? text)
   // Website setup already strips unsafe addresses, and never submits to a model.
   const prose = web ? text.replace(/https?:\/\/[^\s，,。；;、（）<>]+/gi, '') : text
   if (privateInput(prose)) return { kind: 'check', hint: '请先移除账号、密钥或登录凭据' }
@@ -145,7 +146,7 @@ export function employeeRoute(
     return { kind: 'check', hint: '请去掉登录信息，涉及业务系统可直接创建网页员工' }
   const idea = creationIdea(text)
   if (idea && !options.createTool) return { kind: 'person', idea, hint: '核对员工职责' }
-  const named = mentionedEmployees([...roster.entries, ...roster.people], text)
+  const named = address?.people
   const matches = named
     ? named.filter((e): e is WebEmployee => 'mode' in e)
     : matchEmployees(roster.entries, text)
@@ -168,6 +169,13 @@ export function employeeRoute(
       kind: 'check',
       reason: 'mention',
       hint: options.auto ? '员工已停用，请核对名称' : '请启用自动协作后再点名',
+      allowModel: true,
+    }
+  if (options.createTool && address && !options.solo && creationIdea(address.body))
+    return {
+      kind: 'check',
+      reason: 'mention',
+      hint: '仅主 Agent 可创建员工，请移除点名后再发送',
       allowModel: true,
     }
   // Only a request to the main agent can bring up a hiring proposal.

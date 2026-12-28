@@ -221,6 +221,12 @@ function withoutGreeting(text: string) {
 // undefined means no explicit mention. An empty result means someone was named
 // but could not be resolved. Resolve against the whole directory before eligibility.
 export function mentionedEmployees<T extends { name: string }>(rows: T[], task: string): T[] | undefined {
+  return resolveMentions(rows, task)?.people
+}
+
+// Keep the original message for delivery and privacy checks. Only the remaining
+// request describes the job, even when the employee is called “CRM 专员”.
+export function resolveMentions<T extends { name: string }>(rows: T[], task: string) {
   let rest = withoutGreeting(task.trim())
   if (!rest.startsWith('@')) return
   const matches: T[] = []
@@ -233,11 +239,11 @@ export function mentionedEmployees<T extends { name: string }>(rows: T[], task: 
       })
       .sort((a, b) => b.name.length - a.name.length)
     const found = candidates[0]
-    if (!found || candidates[1]?.name === found.name) return []
+    if (!found || candidates[1]?.name === found.name) return { people: [] as T[], body: task }
     if (!matches.includes(found)) matches.push(found)
     rest = rest.slice(1 + found.name.length).replace(/^[\s，,。:：、！!?？]+/, '')
   }
-  return matches
+  return { people: matches, body: rest }
 }
 
 // Resolve explicit names first. Friendly prefixes can be dropped, but never infer a write from a fuzzy match.
