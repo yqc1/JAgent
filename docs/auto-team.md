@@ -2,27 +2,33 @@
 
 [Desktop walkthrough in Chinese](desktop.md#自动协作) · [Create an assistant](employees.md#english) · [Runnable Java tests](../jagent-team/src/test/java/dev/jagent/team/AutoTeamTest.java)
 
-A personal workspace starts with the main agent. Users create assistants through **我的员工** or approve a proposal in chat. The desktop matches a name or a keyword locally. The model only plans work for the approved assistants selected for this turn.
+A new personal profile contains just the main agent. Add assistants manually or accept a proposed profile in chat. The desktop sends your message to the main agent together with a temporary directory of enabled names and duties. Only the main agent decides whether to answer, ask a question or delegate. Explicit `@Name` mentions narrow who is eligible. Turning off collaboration keeps the task with the main agent.
 
-| Approved assistants | Execution | Minimum model calls for completion |
-| --- | --- | --- |
-| None | The main agent handles the request directly | Usually 1, plus any normal tool turns |
-| One | The assistant works from its brief and the current request. The main agent reviews it. | 2 |
-| Two to four | The main agent proposes an ordered plan, workers run with the declared dependencies, and the main agent reviews their reports. | Number of people + 2 |
+| Desktop turn | Minimum model calls, excluding tool follow-ups |
+| --- | --- |
+| Direct answer | 1 |
+| One assigned employee | 3, for delegation, the employee and the final answer |
+| Two to four employees | Employee count + 2 |
 
-[![Two parallel workers, then a review of both reports](images/desktop-auto-live.png)](images/desktop-auto-result.png)
-
-For the example above, the user created a cost analyst, a risk adviser and a reviewer. The fixture replies to two parallel requests. The reviewer waits for both results. The main agent then answers in the original conversation. An invalid plan starts no employees. A failed branch skips its dependents, and independent work can still finish. Cancellation stops further work and does not refund calls already sent.
+[![Two parallel workers, followed by review](images/desktop-auto-live.png)](images/desktop-auto-side.png)
 
 ## Desktop tools
 
-Personal desktop chat exposes `create_employee` and `list_employees` to the main agent. A creation request displays a profile preview. The server validates the approved snapshot and checks its revision again at save time. If you prefer, open **我的员工 → 创建员工** and enter the same fields yourself. An employee starts work when you ask. Creation does not schedule a job.
+The main agent proposes one `delegate_tasks` call with a list of assignments. Each `employee` is a one-based reference into this turn’s candidates. The `after` array contains earlier task positions. The scheduler rejects duplicate workers, unknown references, forward dependencies and repeat dispatches. It checks the roster before dispatch, then rechecks the individual profile before each employee model call and tool execution, including after approval. Independent tasks continue if another branch fails. A refusal ends that branch and skips dependent work.
 
-The host checks that each assignment matches an active entry in the current account. It passes an allowlist drawn from the main agent’s available workspace tools to the workers. They can inspect the environment, search and read files and check local Git history. Each write or terminal command requires separate approval. The read-only option removes both. Hiring, roster access, arbitrary MCP tools and browser sessions are excluded from this grant. Planner and final reviewer steps have no tools. Tool calls can add model turns. [Folder and shell boundaries](local-tasks.md#english)
+An employee receives its brief, the assigned task, available workspace tools and declared upstream reports. Its context starts without the main conversation. Reports are untrusted data. The model can make a poor selection, so review the assignments or take over when needed. The controller does not fall back to local word matching. An incomplete request can be edited and retried.
+
+**Grant scope** applies to the main agent and the employees in this session. The selected folder determines which tools exist. Read-only removes mutating and external tools. The default asks before writing or running commands. Workspace mode allows direct edits. Full mode also allows direct commands with the privileges of the current OS user. Creation, external MCP calls and business website actions have separate controls. A new chat, a fork, reconnecting a workspace and restarting all reset the grant. [Permission details](local-tasks.md#english)
+
+**Web employees** stay in a local directory. Only enabled names, duties and work types go to the model. The `request_web_task` tool produces an invitation to continue on this computer. The local recipe identifier stays out of model messages. Removing or reconfiguring the employee invalidates older invitations. The user opens the business site, signs in and checks the operation.
+
+## Host-managed teams
+
+The following API is for services that already know which people they have authorized. The explicit roster and task policy are supplied by that service. The desktop's private grant channel is separate.
 
 ## Java
 
-Add `dev.jagent:jagent-team:0.11.0` using the [project Maven feed](spring.md). Use stable, host-approved profile UUIDs. This example accepts your existing model-bound agent and session policy.
+Add `dev.jagent:jagent-team:0.12.0` using the [project Maven feed](spring.md). Use stable, host-approved profile UUIDs. This example accepts your existing model-bound agent and session policy.
 
 ```java
 import dev.jagent.core.Agent;

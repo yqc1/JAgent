@@ -1,11 +1,8 @@
 // Called only by opted-in live tests. Uses fictional prompts, no local files or external tools.
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { modelWindow } from './model-window.mjs'
-import { requireDeepSeek } from './deepseek-checks.mjs'
+import { withTestProfile } from './deepseek-profile.mjs'
 
 export async function checkAutomaticChat(ui) {
   const { page, field, click } = ui
@@ -52,10 +49,39 @@ export async function checkAutomaticChat(ui) {
             if (m.text.includes('No such tool')) return 'unknown tool'
             return 'other'
           })
-        if (outcomes.length) console.log('Tool outcomes', outcomes)
+        const plan = history.messages
+          .flatMap((m) => m.calls ?? [])
+          .filter((c) => c.name === 'delegate_tasks')
+          .map((c) => JSON.parse(c.arguments).tasks)
+        if (outcomes.length)
+          console.log(
+            'DeepSeek · planning',
+            JSON.stringify({
+              outcomes,
+              plans: plan.map((rows) => rows.map((r) => [r.employee, r.after ?? []])),
+            }),
+          )
+        if (name === 'complex') {
+          assert.equal(plan.length, 1)
+          assert.equal(plan[0].length, 3)
+          assert.deepEqual(
+            plan[0].slice(0, 2).map((row) => row.after ?? []),
+            [[], []],
+          )
+          assert.deepEqual([...(plan[0][2].after ?? [])].sort(), [1, 2])
+        }
         const children = result.outputs.filter((o) => /^assistant\/auto\/t[1-4]$/.test(o.path))
         await page.locator('.agent-chat .result-copy').last().waitFor()
-        const shown = await page.locator('.auto-progress li[data-state="done"]').count()
+        if (children.length) {
+          const progress = page.locator('.auto-progress').last()
+          await progress.waitFor()
+          if (await progress.locator('summary').count()) await progress.locator('summary').click()
+          await progress
+            .locator('.crew-node[data-state="done"]')
+            .nth(children.length - 1)
+            .waitFor()
+        }
+        const shown = await page.locator('.auto-progress .crew-node[data-state="done"]').count()
         console.log(
           'DeepSeek ·',
           name,
@@ -79,12 +105,12 @@ export async function checkAutomaticChat(ui) {
   const greeting = await send('simple', '把“下周一开会”改写成一句礼貌的通知，限 20 个字。')
   assert.equal(greeting.calls, 1)
   assert.equal(greeting.count, 0)
-  // This opt-in test uses a dedicated profile. Never modify the example switch or existing staff.
+  // This opt-in test uses a dedicated profile. Never modify existing staff.
   const created = []
   const staff = [
-    ['一致性测试员', '核对重复扣减与乱序风险', '一致性设计'],
-    ['迁移测试员', '核对灰度切换与回退方案', '灰度切换'],
-    ['复核测试员', '收到前两位的结论后做交叉核对并列出验收点', '交叉核对'],
+    ['一致性测试员', '核对重复扣减与乱序风险'],
+    ['迁移测试员', '核对灰度切换与回退方案'],
+    ['复核测试员', '收到前两位的结论后做交叉核对并列出验收点'],
   ]
   await click('我的员工')
   assert.equal(
@@ -93,11 +119,10 @@ export async function checkAutomaticChat(ui) {
     'Live checks require an empty, dedicated employee directory',
   )
   try {
-    for (const [name, duty, terms] of staff) {
+    for (const [name, duty] of staff) {
       await click('创建员工')
       await field('员工名称').fill(name)
       await field('日常职责').fill(duty)
-      await field('接活关键词').fill(terms)
       await click('确认创建员工')
       await page.getByRole('dialog').waitFor({ state: 'hidden' })
       created.push(name)
@@ -122,15 +147,5 @@ export async function checkAutomaticChat(ui) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const profile = process.env.JAGENT_DS_PROFILE
-  if (!profile || !existsSync(join(profile, 'models.json')) || process.env.JAGENT_ALLOW_DEEPSEEK_TEST !== '1')
-    throw Error('Opt in with a dedicated DeepSeek profile')
-  process.env.JAGENT_TEST_SILENT = '1'
-  const ui = await modelWindow(profile, 'auto-team-live', true)
-  try {
-    await requireDeepSeek(ui)
-    await checkAutomaticChat(ui)
-  } finally {
-    await ui.close()
-  }
+  await withTestProfile('auto-team-live', checkAutomaticChat)
 }

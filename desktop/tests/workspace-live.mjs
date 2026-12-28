@@ -26,7 +26,7 @@ const entry = {
   maxTokens: 1024,
 }
 const runtime = async () => ui.get('runtime')
-async function send(text, allowHiring = false) {
+async function send(text, allowHiring = false, label = 'assigned Git task') {
   await requireDeepSeek(ui)
   const prior = new Set((await ui.get('runs')).map((r) => r.id))
   await ui.field('会话输入').fill(text)
@@ -42,7 +42,10 @@ async function send(text, allowHiring = false) {
         'Unexpected tool approval',
       )
       const args = JSON.parse(a.arguments)
-      assert(/git|提交/i.test(args.name + args.duty) && args.triggers.length, 'Missing Git employee')
+      assert(
+        /git|提交/i.test(args.name + args.duty) && !Object.hasOwn(args, 'triggers'),
+        'Missing Git employee',
+      )
       const card = ui.page.locator('.hire-review')
       await card.waitFor()
       const preview = await card.innerText()
@@ -67,7 +70,7 @@ async function send(text, allowHiring = false) {
       const names = history.messages.flatMap((m) => (m.calls ?? []).map((c) => c.name))
       console.log(
         'DeepSeek ·',
-        allowHiring ? 'hire' : 'assigned Git task',
+        allowHiring ? 'hire' : label,
         'calls',
         run.usage.modelCalls,
         'tools',
@@ -144,17 +147,32 @@ try {
   await ui.field('会话输入').waitFor()
   const selected = await runtime()
   assert(selected.workspace.repository && selected.workspace.git && !selected.workspace.write)
-  const phrase = saved.entries[0].triggers[0]
+  assert.equal(
+    (await ui.get('employeeDirectory', { namespace: selected.namespace })).entries[0].id,
+    saved.entries[0].id,
+  )
+  assert.equal(
+    await ui.page.getByRole('button', { name: '自动协作', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  assert.equal(saved.entries[0].automatic, true)
+  assert(!Object.hasOwn(saved.entries[0], 'triggers'))
+  const direct = await send(
+    '请用一句话解释“Git 日报”这个词的意思。只解释概念，无需查询或分派。',
+    false,
+    'same wording, unrelated intent',
+  )
+  assert(!direct.names.includes('delegate_tasks'), 'A definition question should not start a report')
+  await ui.click('新会话')
   const delivery = await send(
-    phrase +
-      '，请根据当前项目的本地提交整理今天的 Git 日报。列出每条提交的实际短哈希和内容。只读，不运行终端，不定时，不写文件。',
+    '帮我整理今天这个仓库里都改了什么，给同事看。请从当前项目历史中列出每一项的实际短哈希和内容，只读，不运行终端，不定时，不写文件。',
   )
   assert(delivery.names.includes('delegate_tasks'), 'The saved employee did not receive the task')
   assert(delivery.run.usage.toolCalls >= 2)
   assert(delivery.result.text.includes(short), 'Daily report omitted the actual hash')
   assert(delivery.result.text.includes('发票'), 'Daily report omitted the commit subject')
   console.log(
-    'PASS · real DeepSeek proposed an employee, persisted after approval, delegated by a saved trigger and reported the verified commit',
+    'PASS · real DeepSeek proposed an employee, persisted after approval, ignored a lexical match and delegated a paraphrased request with a verified commit',
   )
 } finally {
   try {

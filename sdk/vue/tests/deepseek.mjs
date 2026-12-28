@@ -1,11 +1,12 @@
 // Optional, paid, one prompt. The browser receives neither a model secret nor the local server token.
-// Run only against a dedicated configured DeepSeek practice profile and unpackaged desktop build.
+// Run only against a dedicated configured DeepSeek test profile and unpackaged desktop build.
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { modelWindow } from '../../../desktop/tests/model-window.mjs'
 import { requireDeepSeek } from '../../../desktop/tests/deepseek-checks.mjs'
-import { enterPractice } from '../../../desktop/tests/practice.mjs'
+import { officeFixture, selectOffice } from '../../../desktop/tests/office-fixture.mjs'
+import { temporaryDirectory } from '../../../desktop/scripts/temp.mjs'
 import { runHost } from './host.mjs'
 import { standalone } from './global.mjs'
 
@@ -17,6 +18,7 @@ process.env.JAGENT_TEST_SILENT = '1'
 const prompt =
   '仅处理以下虚构数据，不调用工具。两笔交通费分别为 186.50 元、42.00 元。请只输出一个 Markdown 表格，表头为“项目”和“合计（元）”，仅一行“交通费”及金额，保留两位小数。'
 const ui = await modelWindow(profile, 'web-sdk', true)
+const office = temporaryDirectory('vue-office')
 let requested = false,
   complete = false,
   currentId = '',
@@ -28,7 +30,7 @@ try {
     await ui.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((w) => !w.isVisible())),
   )
   alias = await requireDeepSeek(ui)
-  await enterPractice(ui, profile, existsSync(join(profile, 'practice', 'files', '行动清单.md')), false)
+  await selectOffice(ui, officeFixture(office.path), false)
   assert.equal(await requireDeepSeek(ui), alias)
   const runtime = await ui.get('runtime')
   assert.equal(runtime.localTasks.write, false)
@@ -135,5 +137,9 @@ try {
   })
 } finally {
   await ui.page.evaluate(() => window.endSDK?.()).catch(() => {})
-  await ui.close()
+  try {
+    await ui.close()
+  } finally {
+    office.close()
+  }
 }

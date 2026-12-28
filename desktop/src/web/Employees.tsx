@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { workKinds, isPractice, type WebEmployee, type WebMode } from '../../shared/web-employee'
+import { workKinds, type WebEmployee, type WebMode } from '../../shared/web-employee'
 import { TextEmployee } from './TextEmployee'
 import { useDesk } from '../controller'
 import { Button, Hit, Icon, Notice, Pill } from '../ui'
@@ -18,16 +18,14 @@ function Employee({ employee }: { employee: WebEmployee }) {
         <div className="stack tight grow">
           <h3 className="wrap">{employee.name}</h3>
           <small>
-            {kind.label} · {isPractice(employee) ? '离线练习' : '当前工作区'}
+            {kind.label} · {employee.automatic ? '按职责参与' : '仅本机使用'}
           </small>
         </div>
         <Button className="tonal small" icon="play" onClick={() => setModal({ kind: 'web', employee })}>
           交给他做
         </Button>
       </div>
-      <div className="web-phrase">
-        在会话里说 <b>“{employee.trigger}”</b>
-      </div>
+      <p className="employee-duty">{employee.duty}</p>
       <details>
         <summary>查看工作范围</summary>
         {source && (
@@ -49,7 +47,7 @@ function Employee({ employee }: { employee: WebEmployee }) {
           ))}
         {confirm ? (
           <div className="r gap8 wrap">
-            <small>移除后需重新示范。</small>
+            <small>移除后需重新配置。</small>
             <Button className="small" onClick={() => setConfirm(false)}>
               保留
             </Button>
@@ -75,11 +73,10 @@ function Employee({ employee }: { employee: WebEmployee }) {
                   kind: 'web',
                   mode: employee.mode,
                   replace: employee,
-                  practice: isPractice(employee),
                 })
               }
             >
-              重新示范
+              重新配置
             </Button>
             <Button className="textbtn small" onClick={() => setConfirm(true)}>
               移除员工
@@ -104,23 +101,20 @@ function ImportReview() {
         </Button>
       </Notice>
     )
-  const { entries, invalid, clashes, overflow } = recovery
+  const { entries, invalid, overflow } = recovery
   return (
     <Notice title="升级前的员工档案需要核对" tone="amber">
       <div className="stack gap10">
         <span>
-          有 {invalid + clashes + overflow} 项待处理。格式、名称或敏感信息异常 {invalid} 项，跨员工重复关键词{' '}
-          {clashes} 项，超出容量 {overflow} 项。
+          有 {invalid + overflow} 项待处理。格式、名称或敏感信息异常 {invalid} 项，超出容量 {overflow} 项。
         </span>
-        <span>
-          原始记录保留在本机。仅导入下方档案，重复关键词暂停使用，可在导入后重新设置。未通过检查的员工请重新创建。
-        </span>
+        <span>原始记录保留在本机。仅导入下方档案。未通过检查的员工请重新创建。</span>
         {entries.length > 0 && (
           <details>
             <summary>查看可导入的 {entries.length} 位员工</summary>
             {entries.map((e) => (
               <div className="wrap" key={e.id}>
-                {e.name} · {e.active ? e.triggers.join('、') || '仅点名时参与' : '停用'}
+                {e.name} · {e.active ? (e.automatic ? '按职责参与' : '仅点名时参与') : '停用'}
               </div>
             ))}
           </details>
@@ -153,8 +147,8 @@ function ImportReview() {
 export function Employees() {
   const { roster, setModal } = useDesk()
   const count = roster.people.length + roster.entries.length
-  function create(mode: WebMode, practice = false) {
-    setModal({ kind: 'web', mode, practice })
+  function create(mode: WebMode) {
+    setModal({ kind: 'web', mode })
   }
   return (
     <section className="library box-scroll web-team">
@@ -165,7 +159,7 @@ export function Employees() {
               <h1>我的员工</h1>
               {count > 0 && <Pill tone="purple">{count} 位</Pill>}
             </div>
-            <p>可以直接对主 Agent 说「帮我创建一位 Git 日报助理」，确认职责后加入。</p>
+            <p>告诉主 Agent 你的日常工作，确认员工档案后加入。也可以在这里直接创建。</p>
           </div>
           <Button
             className="primary"
@@ -193,14 +187,6 @@ export function Employees() {
               <h2>从业务系统创建网页员工</h2>
               <Pill tone="purple">预览</Pill>
             </div>
-            <Button
-              className="small tonal"
-              icon="play"
-              disabled={roster.damaged}
-              onClick={() => create('transfer', true)}
-            >
-              用示例试一遍
-            </Button>
           </div>
           <p>输入网址，自己登录，选择允许使用的字段。</p>
           <div className="web-kinds">
@@ -227,7 +213,10 @@ export function Employees() {
           </div>
           <div className="web-footnote">
             <Icon name="shield" />
-            <span>网页员工在本机处理，不发给模型。填入前请核对，部分网站会自动保存。</span>
+            <span>
+              可授权主 Agent
+              查看员工名称、职责和工作类型。网页记录留在本机，填入前请核对，部分网站会自动保存。
+            </span>
           </div>
         </div>
       </div>

@@ -5,6 +5,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [vue()],
   base: './',
   root: mode === 'tour' ? resolve('tour') : resolve('.'),
+  // Publish only the current gallery. Older checkouts can leave retired media alongside it.
+  publicDir: mode === 'tour' ? resolve('tour/public/site') : 'public',
   resolve: {
     alias: [
       { find: '@jagent/vue/style.css', replacement: resolve('src/style.css') },

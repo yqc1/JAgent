@@ -33,8 +33,8 @@ try {
     $cli = Join-Path $output 'JAgent-backend'
     foreach ($dir in @($inputDir, $preview, $cli)) { [IO.Directory]::CreateDirectory($dir) | Out-Null }
     $desktopJar = Join-Path $inputDir 'jagent-desktop.jar'
-    Copy-Item -LiteralPath 'jagent-desktop\target\jagent-desktop-0.11.0-all.jar' -Destination $desktopJar
-    Copy-Item -LiteralPath 'jagent-server\target\jagent-server-0.11.0-all.jar' -Destination (Join-Path $cli 'jagent.jar')
+    Copy-Item -LiteralPath 'jagent-desktop\target\jagent-desktop-0.12.0-all.jar' -Destination $desktopJar
+    Copy-Item -LiteralPath 'jagent-server\target\jagent-server-0.12.0-all.jar' -Destination (Join-Path $cli 'jagent.jar')
     Copy-Item -LiteralPath 'jagent.cmd','jagent' -Destination $cli
     & $java '-Djava.awt.headless=true' '-Dawt.useSystemAAFontSettings=on' -jar $desktopJar --snapshot $preview
     if ($LASTEXITCODE -ne 0) { throw 'Desktop verification failed' }
@@ -53,7 +53,7 @@ try {
     [IO.File]::WriteAllText($props, "main-class=dev.jagent.server.Main" + [Environment]::NewLine + "win-console=true")
     $modules = 'java.desktop,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.charsets,jdk.localedata,java.naming,java.logging,java.management,jdk.unsupported'
     $params = @('--type', 'app-image', '--name', 'JAgent', '--dest', $output,
-        '--app-version', '0.11.0', '--vendor', 'JAgent contributors',
+        '--app-version', '0.12.0', '--vendor', 'JAgent contributors',
         '--input', $inputDir, '--main-jar', 'jagent-desktop.jar', '--main-class', 'dev.jagent.desktop.Desktop',
         '--java-options', '-Dfile.encoding=UTF-8', '--add-launcher', "jagent-cli=$props",
         '--icon', $icon, '--add-modules', $modules, '--jlink-options',

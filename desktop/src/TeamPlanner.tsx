@@ -8,7 +8,7 @@ import {
   toggleCapability,
 } from '../../sdk/shared/plan'
 import type { Assignment, RecordReference, TeamStep, TeamPlan } from '../shared/contracts'
-import { changeAgent, exampleTeam, collaborationSample } from './plan-roles'
+import { changeAgent } from './plan-roles'
 import { api, useDesk } from './controller'
 import { Button, errorText, Face, Field, Modal, Notice, Pill, Select } from './ui'
 
@@ -228,9 +228,7 @@ export function TeamPlanner({ record, initialGoal }: { record?: RecordReference;
         goal: goal.trim(),
         model: model || undefined,
       })
-      const example =
-        runtime.personal && !runtime.localTasks && !record && !model && seed === collaborationSample
-      preview(example ? exampleTeam(result, library) : result)
+      preview(result)
     } catch (e) {
       show(errorText(e))
     } finally {
@@ -257,7 +255,7 @@ export function TeamPlanner({ record, initialGoal }: { record?: RecordReference;
   }
   return (
     <Modal
-      title={runtime.personal ? '示例分工' : '任务分工'}
+      title="任务分工"
       subtitle={record?.recordId}
       icon="spark"
       className="team-plan"

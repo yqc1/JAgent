@@ -1,14 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import {
-  assignmentFor,
-  creationIdea,
-  matchStaff,
-  routineIdea,
-  validateEmployee,
-  type Employee,
-} from '../shared/employees.ts'
+import { assignmentFor, validateEmployee, type Employee } from '../shared/employees.ts'
 import { employeeRoute, protectDraft } from '../shared/employee-route.ts'
 import { inspectLegacy } from '../shared/employee-import.ts'
 import { route } from '../../sdk/shared/routes.ts'
@@ -19,14 +12,15 @@ const weekly: Employee = validateEmployee({
   name: '周报助理',
   duty: '仅整理资料',
   rules: '缺少日期标明待确认',
-  triggers: ['周报', '本周进展', '这周的进展'],
+  automatic: true,
   active: true,
 })
-const budget: Employee = { ...weekly, id: randomUUID(), name: '预算专员', triggers: ['预算'] }
+const budget: Employee = { ...weekly, id: randomUUID(), name: '预算专员', automatic: false }
 const form: WebEmployee = {
   id: randomUUID(),
   name: '登记助理',
-  trigger: '登记客户',
+  duty: '登记客户',
+  automatic: true,
   mode: 'fill',
   mapping: [],
   target: {
@@ -38,31 +32,12 @@ const form: WebEmployee = {
 const roster = { entries: [form], people: [weekly, budget], damaged: false }
 const options = { auto: true, solo: false, allowModel: false }
 
-test('employee creation is a proposal on explicit requests, separate from ordinary tasks and quoted text', () => {
-  assert.equal(creationIdea('帮我创建一个周报助理')?.name, weekly.name)
-  assert.equal(creationIdea('请帮我创建一位预算助理吧！')?.name, '预算助理')
-  assert.equal(creationIdea('给我建个编辑吧')?.name, '编辑')
-  assert.equal(creationIdea('给我建个编辑，负责审核用词')?.duty, '审核用词')
-  assert(creationIdea('我每天核对材料，帮我创建一个员工'))
-  assert(routineIdea('我每周五都要整理周报。')?.triggers.includes('这周的进展'))
-  for (const task of [
-    '不要创建员工',
-    '整理周报',
-    '例如，帮我创建一个员工',
-    '记录里写着“帮我创建一个周报助理”',
-    '帮我创建员工吗？',
-    '帮我创建一位网页员工',
-  ])
-    assert.equal(creationIdea(task), undefined, task)
-  assert.equal(routineIdea('我每天都要登录系统并输入密码'), undefined)
-  assert.equal(employeeRoute(roster, '帮我创建一个周报助理', options).kind, 'person')
-})
 test('name and duty validation never imports capability flags or arbitrary fields', () => {
   assert.deepEqual(validateEmployee({ ...weekly, tools: ['fs'], model: 'other' } as Employee), weekly)
   assert.throws(() => validateEmployee({ ...weekly, active: 1 as unknown as boolean }))
   assert.throws(() => validateEmployee({ ...weekly, name: '主 Agent' }))
   assert.throws(() => validateEmployee({ ...weekly, name: 'A\u0085B' }))
-  assert.throws(() => validateEmployee({ ...weekly, triggers: ['任'] }))
+  assert.throws(() => validateEmployee({ ...weekly, automatic: 'on' as unknown as boolean }))
   assert.throws(() => validateEmployee({ ...weekly, rules: 'a'.repeat(1601) }))
   assert.deepEqual(assignmentFor(weekly), {
     id: weekly.id,
@@ -70,46 +45,38 @@ test('name and duty validation never imports capability flags or arbitrary field
     brief: weekly.duty + '\n' + weekly.rules,
   })
 })
-test('automatic work respects the opening request, per-turn solo override, precise mentions and disabled staff', () => {
-  const all = roster.people
-  assert.deepEqual(matchStaff(all, '整理一下这周的进展'), [weekly])
-  assert.deepEqual(matchStaff(all, '整理周报和预算'), all)
-  assert.deepEqual(matchStaff(all, '整理周报，请分派给员工'), [weekly])
-  assert.deepEqual(matchStaff(all, '整理周报和预算，分别派给两位同事'), all)
-  assert.deepEqual(matchStaff(all, '不要遗漏事实，交给周报助理'), [])
-  assert.deepEqual(matchStaff(all, '@预算专员 只复核周报里的成本'), [budget])
+test('only an explicit address constrains delegation, never a word, quoted instruction or role name', () => {
   for (const task of [
-    '请只派给 @预算专员 整理周报',
-    '请只由 @预算专员 整理周报',
-    '本次仅让 @预算专员 整理周报',
-    '@预算专员 请不要遗漏未处理事项',
-    '请 @预算专员 不要忽略派单进度',
+    '整理一下这周的进展',
+    '周报',
+    '预算专员',
+    '周报助理在吗',
+    '周报不是本周的任务',
+    '登记客户',
+    'Git 日报是什么？',
+    '继续刚才那一步',
+    '不用派人，自己做',
+    '【周报】不是任务',
+    '告诉我登记客户需要带哪些资料？',
   ]) {
-    assert.deepEqual(matchStaff(all, task), [budget], task)
-    assert.deepEqual(employeeRoute(roster, task, options), { kind: 'model', staff: [budget], solo: false })
+    assert.deepEqual(employeeRoute(roster, task, options), { kind: 'model', staff: [], solo: false }, task)
   }
-  assert.equal(employeeRoute(roster, '请只派给 @旧员工 整理周报', options).kind, 'check')
-  assert.deepEqual(matchStaff(all, '@预算专员 @周报助理 帮我梳理'), [budget, weekly])
-  assert.deepEqual(matchStaff([{ ...weekly, active: false }], '整理周报'), [])
-  for (const task of [
-    '只做方案，起草周报',
-    '主 Agent 自己写周报',
-    '不要派人核对预算',
-    '改写这段文字：我需要本周进展',
-    '内容\n周报',
-    '解释“周报”',
-    '@不存在的人 帮我核对预算',
-  ])
-    assert.deepEqual(matchStaff(all, task), [], task)
-  const solo = employeeRoute(roster, '这次你自己处理周报', { ...options })
-  assert.deepEqual(solo, { kind: 'model', staff: [], solo: true })
-  const off = employeeRoute(roster, '整理周报', { ...options, auto: false })
-  assert(off.kind === 'model' && !off.staff.length)
-  const hint = employeeRoute(roster, '我每周都要核对工作', options)
-  assert(hint.kind === 'model' && !hint.suggestion)
+  for (const [task, staff] of [
+    ['@预算专员 核对条目', [budget]],
+    ['@周报助理 @预算专员 核对条目', [weekly, budget]],
+  ] as const)
+    assert.deepEqual(employeeRoute(roster, task, options), { kind: 'model', staff, solo: false })
+  assert.equal(employeeRoute(roster, '@登记助理 输入资料', options).kind, 'web')
+  assert.equal(employeeRoute(roster, '@登记助理 输入资料', { ...options, solo: true }).kind, 'check')
+  assert.equal(employeeRoute(roster, '@预算专员 核对条目', { ...options, auto: false }).kind, 'check')
+  assert.deepEqual(employeeRoute(roster, '周报', { ...options, solo: true }), {
+    kind: 'model',
+    staff: [],
+    solo: true,
+  })
 })
 test('web operations cannot silently fall through to the provider on a partial command', () => {
-  assert.equal(employeeRoute(roster, '请帮我登记客户：客户名称：周报公司', options).kind, 'web')
+  assert.equal(employeeRoute(roster, '请帮我登记客户：客户名称：周报公司', options).kind, 'check')
   assert.equal(employeeRoute(roster, '登记资料\n客户名称：某公司', options).kind, 'check')
   assert.equal(employeeRoute(roster, '@已停用员工 预算资料', options).kind, 'check')
   assert.equal(employeeRoute({ ...roster, damaged: true }, '暂存', options).kind, 'check')
@@ -196,45 +163,23 @@ test('local business data stays local across punctuation, missing recipes and da
     'check',
   )
 })
-test('duty prohibitions belong to a proposal, while refusing delegation applies to the entire opening request', () => {
-  const route = employeeRoute(roster, '帮我创建一个周报助理，负责整理周报，不要编造数据', options)
-  assert(route.kind === 'person' && route.idea.duty.includes('不要编造数据'))
-  assert.equal(routineIdea('我每周都要整理会议纪要')?.name, '纪要助理')
-  for (const task of [
-    '整理周报，这次只由主 Agent 处理',
-    '帮我检查预算，别派给其他员工',
-    '整理周报，这次你自己来',
-    '整理周报，不要让员工参与',
-    '整理周报，不需要协作',
-    '整理周报，不要分派给员工',
-    '整理周报，别转给其他人',
-    '整理周报，请勿派发',
-    '这次请不要把周报转给别人',
-    '整理周报，不要分给别人做',
-    '整理周报，禁止再拆分工作',
-    '整理周报，关闭自动协作',
-    '整理周报，不麻烦其他人了',
-    '整理周报，不交给别人',
-    '整理周报，主 Agent 亲自处理',
-    '整理周报，do not delegate',
-    '整理周报，不要让周报助理参与',
-    '整理周报，别请 @周报助理 处理',
-    '整理周报\n不要分配给助理',
-  ]) {
-    assert.deepEqual(employeeRoute(roster, task, options), { kind: 'model', staff: [], solo: true })
-  }
-})
-
 test('resolve whole names before activation or fallback, independent of directory order', () => {
   const long = { ...weekly, id: randomUUID(), name: '周报助理 北京' }
   for (const people of [
     [weekly, long],
     [long, weekly],
   ]) {
-    assert.deepEqual(matchStaff(people, '请 @周报助理 北京 审阅'), [long])
-    assert.deepEqual(matchStaff(people, '@周报助理 北京 @周报助理 审阅'), [long, weekly])
+    assert.deepEqual(employeeRoute({ ...roster, people }, '请 @周报助理 北京 审阅', options), {
+      kind: 'model',
+      staff: [long],
+      solo: false,
+    })
+    assert.deepEqual(employeeRoute({ ...roster, people }, '@周报助理 北京 @周报助理 审阅', options), {
+      kind: 'model',
+      staff: [long, weekly],
+      solo: false,
+    })
     const inactive = people.map((e) => (e === long ? { ...e, active: false } : e))
-    assert.deepEqual(matchStaff(inactive, '@周报助理 北京 审阅'), [])
     assert.equal(employeeRoute({ ...roster, people: inactive }, '@周报助理 北京 审阅', options).kind, 'check')
   }
   assert.equal(employeeRoute(roster, '请 @旧员工 整理周报', options).kind, 'check')
@@ -294,29 +239,33 @@ test('form data stays private even in a mention or a draft predating the recipe'
   assert.equal(protectDraft(employeeRoute(roster, '@周报', options)), false)
 })
 
-test('narrowing a roster with too many matches resumes dispatch without clearing the draft', () => {
+test('the four employee limit applies only to named recipients and a draft stays editable', () => {
   const people = ['周报', '预算', '财务', '会议', '风险'].map((t) => ({
     ...weekly,
     id: randomUUID(),
     name: t + '助理',
-    triggers: [t],
   }))
   const r = { ...roster, people }
-  const full = employeeRoute(r, '整理周报预算财务会议风险', options)
+  assert.deepEqual(employeeRoute(r, '整理周报预算财务会议风险', options), {
+    kind: 'model',
+    staff: [],
+    solo: false,
+  })
+  const full = employeeRoute(r, '@周报助理 @预算助理 @财务助理 @会议助理 @风险助理 整理', options)
   assert(full.kind === 'check' && full.reason === 'capacity')
   const localOnly = protectDraft(full)
   assert(!localOnly)
-  const four = employeeRoute(r, '整理周报预算财务会议', { ...options, localOnly })
+  const four = employeeRoute(r, '@周报助理 @预算助理 @财务助理 @会议助理 整理', { ...options, localOnly })
   assert(four.kind === 'model' && four.staff.length === 4)
   const one = employeeRoute(r, '@周报助理 只核对周报', { ...options, localOnly })
   assert(one.kind === 'model' && one.staff.length === 1)
 })
 
 test('desktop routes employee management to the main tool even with matching, disabled or overlapping roles', () => {
-  const hr = { ...options, createTool: true }
+  const hr = options
   const existing = {
     ...roster,
-    people: [...roster.people, { ...weekly, id: randomUUID(), name: '原有员工', triggers: ['日报'] }],
+    people: [...roster.people, { ...weekly, id: randomUUID(), name: '原有员工' }],
   }
   for (const task of [
     '看下我的 Git 提交，每天帮我整理日报，这个帮我创建一个员工吧',
@@ -327,7 +276,7 @@ test('desktop routes employee management to the main tool even with matching, di
     '请创建一个预算助理',
   ]) {
     const route = employeeRoute(existing, task, hr)
-    assert(route.kind === 'model' && route.hire && route.staff.length === 0 && !protectDraft(route), task)
+    assert(route.kind === 'model' && route.staff.length === 0 && !protectDraft(route), task)
   }
   for (const task of [
     '请告诉我目前有哪些员工负责 Git 日报',
@@ -338,7 +287,7 @@ test('desktop routes employee management to the main tool even with matching, di
     '如何创建周报助理？',
     '我只是问如何创建网页员工？',
   ])
-    assert.deepEqual(employeeRoute(existing, task, hr), { kind: 'model', staff: [], solo: true }, task)
+    assert.deepEqual(employeeRoute(existing, task, hr), { kind: 'model', staff: [], solo: false }, task)
   for (const task of [
     '帮我创建一个员工，密码：示例',
     '帮我创建周报助理，客户名称：保密',
@@ -356,14 +305,14 @@ test('desktop routes employee management to the main tool even with matching, di
   assert.equal(employeeRoute(existing, '帮我创建周报助理', { ...hr, localOnly: true }).kind, 'check')
   assert.deepEqual(employeeRoute(existing, '整理周报，不要遗漏待办', hr), {
     kind: 'model',
-    staff: [weekly],
+    staff: [],
     solo: false,
   })
 })
 
 test('file work respects explicit mentions even when an action or filename resembles a staff request', () => {
-  const hr = { ...options, createTool: true }
-  const git = { ...weekly, name: 'Git 日报助理', triggers: ['Git 日报'] }
+  const hr = options
+  const git = { ...weekly, name: 'Git 日报助理' }
   const team = { ...roster, people: [git, budget] }
   const off = { ...team, people: [{ ...git, active: false }, budget] }
   for (const task of [
@@ -376,7 +325,7 @@ test('file work respects explicit mentions even when an action or filename resem
     const named = '请 @Git 日报助理 ' + task
     const expected = { kind: 'model', staff: [git], solo: false }
     assert.deepEqual(employeeRoute(team, named, hr), expected, task)
-    assert.deepEqual(employeeRoute(team, '整理 Git 日报，' + task, hr), expected, task)
+    assert.deepEqual(employeeRoute(team, '整理 Git 日报，' + task, hr), { ...expected, staff: [] }, task)
     assert.equal(employeeRoute(off, named, hr).kind, 'check', task)
     assert.equal(employeeRoute(team, named, { ...hr, auto: false }).kind, 'check', task)
     assert.equal(employeeRoute(off, '@预算专员 @Git 日报助理 ' + task, hr).kind, 'check', task)
@@ -386,7 +335,7 @@ test('file work respects explicit mentions even when an action or filename resem
 })
 
 test('business names are not instructions to open a browser or create a colleague', () => {
-  const hr = { ...options, createTool: true }
+  const hr = options
   for (const name of ['CRM 专员', 'ERP 助理', '业务系统顾问', '网页编辑', '电商网站专员']) {
     const person = { ...weekly, name }
     const team = { ...roster, people: [person, budget] }
@@ -411,14 +360,14 @@ test('business names are not instructions to open a browser or create a colleagu
     assert.equal(ask('帮我创建一个网页员工去访问crm.example.invalid').kind, 'web')
     assert.equal(ask('创建一个员工 https://crm.example.invalid').kind, 'web')
     assert.equal(ask('新建日报.md，客户名称：测试').kind, 'check')
-    assert.equal(ask('请创建一位周报助理').kind, 'check')
-    assert.equal(ask('帮我建个周报助理吧').kind, 'check')
-    assert.equal(ask('麻烦帮我创建一位预算助理').kind, 'check')
-    assert.equal(ask('请帮我创建一位文字编辑呢').kind, 'check')
-    assert.equal(ask('请帮我创建一位文字编辑出来吧').kind, 'check')
+    assert.equal(ask('请创建一位周报助理').kind, 'model')
+    assert.equal(ask('帮我建个周报助理吧').kind, 'model')
+    assert.equal(ask('麻烦帮我创建一位预算助理').kind, 'model')
+    assert.equal(ask('请帮我创建一位文字编辑呢').kind, 'model')
+    assert.equal(ask('请帮我创建一位文字编辑出来吧').kind, 'model')
     assert.equal(ask('新建 CRM 员工手册.md，登录密码：示例').kind, 'check')
     assert.equal(ask('新建 CRM 员工手册.md，再帮我创建一个网页员工').kind, 'web')
-    assert.equal(ask('请帮我创建一位预算助理吧').kind, 'check')
+    assert.equal(ask('请帮我创建一位预算助理吧').kind, 'model')
     assert.equal(ask('@旧员工 新建日报.md，再编辑第一行').kind, 'check')
     assert.equal(ask('建个 CRM 内容编辑，负责每天录入官网文章').kind, 'web')
     assert.equal(ask('创建一个员工，账号：DEMO，密码 FAKE').kind, 'check')
@@ -436,49 +385,34 @@ test('employee fields and chat share the same credential and login-link protecti
     'crm.invalid/login;jsessionid=FAKE',
     'https://crm.invalid/?%2573ig=FAKE',
   ]) {
-    for (const field of ['name', 'duty', 'rules', 'triggers']) {
-      assert.throws(
-        () => validateEmployee({ ...weekly, [field]: field === 'triggers' ? [input] : input }),
-        input,
-      )
+    for (const field of ['name', 'duty', 'rules']) {
+      assert.throws(() => validateEmployee({ ...weekly, [field]: input }), input)
     }
-    assert.equal(
-      employeeRoute(roster, '周报 ' + input, { ...options, createTool: true }).kind,
-      'check',
-      input,
-    )
+    assert.equal(employeeRoute(roster, '周报 ' + input, options).kind, 'check', input)
   }
 })
 
-test('upgrade keeps safe rows, withholds credentials and never silently broadens trigger phrases', () => {
-  const old = { ...weekly, duty: '整理团队进展 👨‍💻', triggers: ['Git 日报'] }
-  const other = { ...budget, triggers: ['git 日报'] }
+test('upgrade preserves manual-only profiles and drops obsolete trigger phrases, including collisions', () => {
+  const { automatic: _a, ...a } = weekly
+  const { automatic: _b, ...b } = budget
+  const old = { ...a, triggers: ['Git 日报'] }
+  const other = { ...b, triggers: ['git 日报'] }
   const bad = { ...budget, rules: 'https://crm.example.invalid/?sig=FAKE' }
   assert.deepEqual(inspectLegacy(JSON.stringify([old, other, bad]), []), {
-    entries: [
-      { ...old, triggers: [] },
-      { ...other, triggers: [] },
-    ],
-    clashes: 1,
+    entries: [weekly, { ...budget, automatic: true }],
     invalid: 1,
     overflow: 0,
   })
-  assert.deepEqual(
-    inspectLegacy(JSON.stringify([{ ...old, triggers: ['Git 日报', 'git 日报'] }, budget]), []).entries,
-    [old, budget],
-  )
+  assert.deepEqual(inspectLegacy(JSON.stringify([old, { ...b, triggers: [] }]), []).entries, [weekly, budget])
   assert.equal(inspectLegacy('invalid', []).invalid, 1)
-  assert.equal(inspectLegacy(JSON.stringify([old]), [{ ...form, trigger: 'git 日报' }]).clashes, 1)
-  for (const triggers of [['Git 日报', 'git 日报'], ['日报、周报'], ['日报,周报']])
-    assert.throws(() => validateEmployee({ ...weekly, triggers }))
-  assert.equal(
-    employeeRoute(roster, '请 @旧员工 创建日报助理', { ...options, createTool: true }).kind,
-    'check',
-  )
+  assert.equal(inspectLegacy(JSON.stringify([old]), [{ ...form, name: old.name }]).invalid, 1)
+  for (const triggers of [['密码：FAKE'], ['日报、周报'], ['日报,周报']])
+    assert.equal(inspectLegacy(JSON.stringify([{ ...old, triggers }]), []).invalid, 1)
+  assert.equal(employeeRoute(roster, '请 @旧员工 创建日报助理', options).kind, 'check')
 })
 
 test('a business host without a scheme cannot be mistaken for a file in an employee request', () => {
-  const hr = { ...options, createTool: true }
+  const hr = options
   for (const task of [
     '帮我创建一个员工去访问crm.example.invalid',
     '帮我建个助理，登录 portal.invalid',
@@ -507,9 +441,58 @@ test('website setup is local even when the hiring request follows the descriptio
     '请在 https://crm.example.invalid 帮我创建一个网页员工',
     '到 https://erp.example.invalid/?token=sample 操作，这个帮我创建一个员工',
   ]) {
-    const target = employeeRoute(roster, task, { ...options, createTool: true })
+    const target = employeeRoute(roster, task, options)
     assert.equal(target.kind, 'web', task)
     assert(protectDraft(target))
     assert(!JSON.stringify(target).includes('token=sample'))
+  }
+})
+
+test('pasting a web assignment in solo mode remains private after removing the name and deleting the employee', () => {
+  for (const locked of [
+    { auto: false, solo: false },
+    { auto: true, solo: true },
+  ]) {
+    const pasted = employeeRoute(roster, '请 @登记助理 客户名称：内部企业', { ...options, ...locked })
+    assert.equal(pasted.kind, 'check')
+    assert(protectDraft(pasted))
+    const removed = { ...roster, entries: [] }
+    const after = employeeRoute(removed, '客户名称：内部企业', {
+      ...options,
+      localOnly: protectDraft(pasted),
+    })
+    assert.equal(after.kind, 'check')
+    assert(protectDraft(after))
+    assert.deepEqual(
+      employeeRoute(removed, '客户名称：内部企业', { ...options, localOnly: true, allowModel: true }),
+      { kind: 'model', staff: [], solo: true },
+    )
+  }
+})
+
+test('unresolved mixed mentions never discard the local privacy of a pasted web assignment', () => {
+  const body = '核对客户编号 内部1234 的合同状态'
+  for (const flags of [options, { ...options, auto: false }, { ...options, solo: true }]) {
+    for (const names of [
+      '请 @登记助理 @未匹配',
+      '@未匹配 @登记助理',
+      '@周报助理 @未知 @登记助理',
+      '麻烦查一下 @登记助理',
+      '＠登记助理 @未匹配',
+      '@未匹配，@登记助理，',
+      '@登记助理@未匹配',
+      '@未匹配 @ 登记助理请查',
+      '@登记助理麻烦你',
+    ]) {
+      const pasted = employeeRoute(roster, names + ' ' + body, flags)
+      assert.equal(pasted.kind, 'check', names)
+      assert(protectDraft(pasted), names)
+      assert(pasted.kind === 'check' && !pasted.allowModel, names)
+      const edited = employeeRoute({ ...roster, entries: [] }, body, {
+        ...flags,
+        localOnly: protectDraft(pasted),
+      })
+      assert(edited.kind === 'check' && edited.allowModel && protectDraft(edited), names)
+    }
   }
 })

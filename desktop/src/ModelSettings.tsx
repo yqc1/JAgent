@@ -11,22 +11,7 @@ import {
   type Provider,
 } from '../shared/models'
 import { api, useDesk } from './controller'
-import {
-  Button,
-  Check,
-  Empty,
-  Face,
-  Field,
-  Hit,
-  IB,
-  Icon,
-  Modal,
-  Notice,
-  Pill,
-  Select,
-  cx,
-  errorText,
-} from './ui'
+import { Button, Check, Empty, Face, Field, Hit, IB, Icon, Modal, Pill, Select, cx, errorText } from './ui'
 import { ModelFields } from './ModelFields'
 
 const roles = Object.keys(assignments) as ProfileRole[]
@@ -72,41 +57,23 @@ function Bindings({ book, change }: { book: ModelBook; change: (book: ModelBook)
       </Field>
       <div className="divider" />
       <div className="stack gap10">
-        {roles
-          .filter((role) => role === 'assistant' || book.customerExample)
-          .map((role, i) => (
-            <div className="model-binding" key={role}>
-              <Face id={['atlas', 'lumen', 'echo', 'nova'][i]} size={36} />
-              <div className="stack tight">
-                <b>{assignments[role]}</b>
-                <small>{i > 0 ? '仅用于客户咨询示例' : '个人会话与本地任务'}</small>
-              </div>
-              <Select
-                label={assignments[role] + '的模型'}
-                describe={describe}
-                value={book.bindings[role] ?? ''}
-                items={[['', '跟随默认 · ' + (fallback ? nameFor(fallback) : '')], ...choices]}
-                change={(value) => change({ ...book, bindings: { ...book.bindings, [role]: value } })}
-              />
+        {roles.map((role) => (
+          <div className="model-binding" key={role}>
+            <Face id="atlas" size={36} />
+            <div className="stack tight">
+              <b>{assignments[role]}</b>
+              <small>个人会话与本地任务</small>
             </div>
-          ))}
+            <Select
+              label={assignments[role] + '的模型'}
+              describe={describe}
+              value={book.bindings[role] ?? ''}
+              items={[['', '跟随默认 · ' + (fallback ? nameFor(fallback) : '')], ...choices]}
+              change={(value) => change({ ...book, bindings: { ...book.bindings, [role]: value } })}
+            />
+          </div>
+        ))}
       </div>
-      <div className="stack gap6">
-        <Check
-          label="启用客户咨询示例"
-          checked={!!book.customerExample}
-          change={(customerExample) => change({ ...book, customerExample })}
-        >
-          启用客户咨询示例
-        </Check>
-        <small>保存后加载演示面板和三个示例角色。关闭后隐藏这些入口，旧任务记录仍保留。</small>
-      </div>
-      {book.customerExample && (
-        <Notice icon="flow" title="内置协作示例 · 客户咨询">
-          日常对话只发给主
-          Agent。三个示例角色不读取工作目录。事实梳理与核对信息并行执行，汇总撰写会收到两项产出。请仅选择能接收这些业务数据的服务。
-        </Notice>
-      )}
     </div>
   )
 }
@@ -203,11 +170,7 @@ export function ModelSettings() {
       setBusy('')
     }
   }
-  const title = book.entries.length
-    ? '保存并应用'
-    : runtime.requiresKey
-      ? '清除密钥并重新设置'
-      : '保存并返回示例'
+  const title = book.entries.length ? '保存并应用' : runtime.requiresKey ? '清除密钥并重新设置' : '保存设置'
   return (
     <Modal
       title="模型与服务"
@@ -410,7 +373,7 @@ export function ModelSettings() {
               <small>
                 {runtime.requiresKey
                   ? '清除后需要重新配置 API Key 才能打开工作台。'
-                  : '测试连接会发送一条短消息。保存时会检查配置，应用后可返回离线示例。'}
+                  : '测试连接会发送一条短消息。保存时会检查配置。'}
               </small>
             </div>
           )}

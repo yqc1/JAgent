@@ -1,9 +1,7 @@
 import { app, dialog, shell, type BrowserWindow } from 'electron'
-import { join, resolve } from 'node:path'
 import { realpath, stat } from 'node:fs/promises'
 import type { LocalKind, LocalRequest } from '../shared/local'
 import { LocalChoices } from './local-access'
-import { java, bundledJar } from './runtime'
 
 export class LocalDialogs {
   private readonly choices: LocalChoices
@@ -14,18 +12,7 @@ export class LocalDialogs {
   reset() {
     this.choices.reset()
   }
-  async choose(win: BrowserWindow, kind: LocalKind | 'example') {
-    if (kind === 'example') {
-      const source = app.isPackaged
-        ? join(process.resourcesPath, 'daily')
-        : resolve(__dirname, '../../../examples/daily')
-      return this.choices.example(source, [
-        java(),
-        '-cp',
-        bundledJar(),
-        'dev.jagent.server.examples.ExpenseMcp',
-      ])
-    }
+  async choose(win: BrowserWindow, kind: LocalKind) {
     if (!['files', 'skills', 'mcp'].includes(kind)) throw Error('选择类型无效')
     const manifest = kind === 'mcp'
     const result = await dialog.showOpenDialog(win, {

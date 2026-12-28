@@ -105,9 +105,6 @@
   max-width: 560px;
   line-height: 1.7;
 }
-.ja .practice-prompts {
-  justify-content: center;
-}
 .ja .library .local-search-row {
   justify-content: flex-end;
 }
@@ -222,15 +219,10 @@
   }
 }
 
-.ja .repo-hint,
 .ja .hiring-receipt {
   color: var(--muted);
   font-size: 13px;
   flex-wrap: wrap;
-}
-.ja .repo-hint {
-  justify-content: center;
-  margin-bottom: -8px;
 }
 .ja .hiring-receipt {
   border: 1px solid var(--line);

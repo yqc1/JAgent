@@ -6,18 +6,14 @@ const descriptions: Record<string, [string, string, Capability['risk']]> = {
   search_files: ['搜索文件', '查找工作目录内包含指定文字的文件和行号。', 'READ'],
   read_file: ['读取文件', '读取工作目录内大小不超过 1 MiB 的 UTF-8 文本。', 'READ'],
   git_log: ['查看 Git 提交', '按本地日期查看当前仓库的提交编号、作者和标题。', 'READ'],
-  write_file: ['新建文件', '确认内容后新建文件，已有文件不会被覆盖。', 'WRITE'],
+  write_file: ['新建文件', '在工作目录新建文件，已有文件不会被覆盖。', 'WRITE'],
   edit_file: ['修改文件', '核对替换前后的内容，仅替换一次精确匹配。', 'WRITE'],
-  bash: ['运行 Bash', '核对命令后从工作目录运行 Bash，可访问目录外的文件或联网。', 'EXECUTE'],
-  powershell: [
-    '运行 PowerShell',
-    '核对命令后从工作目录运行 PowerShell，可访问目录外的文件或联网。',
-    'EXECUTE',
-  ],
+  bash: ['运行 Bash', '从工作目录运行 Bash，可访问目录外的文件或联网。', 'EXECUTE'],
+  powershell: ['运行 PowerShell', '从工作目录运行 PowerShell，可访问目录外的文件或联网。', 'EXECUTE'],
   list_employees: ['查看员工名册', '仅主 Agent 可用。查看本账号创建的本地员工姓名和启用状态。', 'READ'],
   create_employee: [
     '创建员工',
-    '仅主 Agent 可用。根据描述提出姓名、职责、关键词和要求，经你确认后保存。',
+    '仅主 Agent 可用。根据描述提出名称、职责和工作要求，经你确认后保存。',
     'WRITE',
   ],
 }

@@ -1,0 +1,799 @@
+.ja .crew-symbols {
+  display: block;
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ja .crew-avatar {
+  display: block;
+  flex: none;
+  filter: drop-shadow(0 2px 5px #5646c32c);
+}
+.ja .crew-avatar[data-person='3'] use {
+  filter: hue-rotate(-42deg);
+}
+.ja .crew-avatar[data-person='4'] use {
+  filter: hue-rotate(-60deg);
+}
+.ja .crew {
+  --mist: light-dark(#f8f9ff, #1c2032);
+  --orb-glow: light-dark(#967bf35c, #8063f34f);
+  --mist-line: light-dark(#dcdffa, #47425d);
+  min-width: 0;
+  color: var(--text);
+}
+.ja .crew .mission {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 20px;
+  border: 1px solid var(--mist-line);
+  box-shadow:
+    0 7px 22px #24156809,
+    inset 0 1px 1px light-dark(#fff, #ffffff10);
+  background: var(--mist);
+}
+.ja .crew .mission::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(ellipse at 49% 33%, light-dark(#c6b9ff90, #634cbc64), transparent 43%),
+    radial-gradient(ellipse at 7% 57%, light-dark(#d3f3ffab, #1369a638), transparent 46%),
+    radial-gradient(ellipse at 91% 45%, light-dark(#ffe0e6b5, #8339624a), transparent 39%),
+    linear-gradient(
+      115deg,
+      light-dark(#edf5ffab, #27315280),
+      transparent 49%,
+      light-dark(#fff8f969, #241d3b90)
+    );
+}
+.ja .crew .mission::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-size: 13px 13px;
+  background-position: 50% 44%;
+  background-image: radial-gradient(var(--mist-line) 0.84px, transparent 0.94px);
+  mask-image: linear-gradient(transparent 8%, #000 40%, #000 55%, transparent 86%);
+}
+.ja .crew .flight-head {
+  padding: 14px 16px 0 19px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ja .crew .flight-head b {
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--action);
+}
+.ja .crew .flight-head b svg {
+  width: 16px;
+  height: 16px;
+}
+.ja .crew .crew-details {
+  gap: 3px;
+  padding: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ja .crew .crew-details svg {
+  height: 13px;
+  width: 13px;
+  display: block;
+}
+.ja .crew .constellation {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 0 8px 18px;
+  isolation: isolate;
+}
+.ja .crew .cables {
+  position: absolute;
+  width: 100%;
+  height: 103px;
+  top: 1px;
+  left: 0;
+  z-index: -1;
+}
+.ja .crew .pulse-flow {
+  animation: crew-surge 4s linear infinite;
+  filter: drop-shadow(0 0 5px #8775fb);
+}
+@keyframes crew-surge {
+  to {
+    stroke-dashoffset: -85;
+  }
+}
+.ja .crew .crew-node {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px 5px;
+  align-self: stretch;
+  justify-content: flex-start;
+  position: relative;
+  text-align: center;
+}
+.ja .crew button.crew-node:hover {
+  background: transparent;
+  color: var(--action);
+}
+.ja .crew .crew-node strong {
+  font-size: 14px;
+  font-weight: 630;
+  line-height: 1.6;
+}
+.ja .crew .crew-node small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ja .crew .node-b small {
+  color: var(--action);
+}
+.ja .crew .orb-shell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100px;
+  width: 100%;
+  transition: transform 0.3s ease;
+  isolation: isolate;
+}
+.ja .crew .crew-node:hover .orb-shell {
+  transform: translateY(-4px) scale(1.06);
+}
+.ja .crew .orb-shell:after {
+  content: '';
+  position: absolute;
+  top: 81%;
+  width: 56px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--pool);
+  filter: blur(7px);
+  z-index: -1;
+}
+.ja .crew .node-a {
+  --pool: #23a5f569;
+  --light-ring: light-dark(#57b9ebaa, #78ccffac);
+}
+.ja .crew .node-b {
+  --pool: #fe7e8c64;
+  --light-ring: light-dark(#ffaca9cc, #ffa5aea6);
+}
+.ja .crew .node-main {
+  --pool: #7958f780;
+  --light-ring: light-dark(#b6adff, #9a8aff);
+}
+.ja .crew .orb-shell:before {
+  content: '';
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  z-index: -1;
+  border: 1px solid light-dark(#ffffffbd, #ffffff30);
+  background: radial-gradient(
+    ellipse at 49% 34%,
+    light-dark(#ffffffda, #ffffff24),
+    light-dark(#ffffff8c, #ffffff09)
+  );
+  box-shadow:
+    0 3px 15px -6px var(--light-ring),
+    0 0 0 5px light-dark(#ffffff38, #ffffff06);
+}
+.ja .crew .node-main .orb-shell:before {
+  width: 82px;
+  height: 82px;
+  box-shadow:
+    0 2px 16px 7px var(--orb-glow),
+    0 0 0 5px light-dark(#ffffff35, #ffffff08);
+}
+.ja .crew .orb-shell > svg {
+  width: 62px;
+  height: 62px;
+  position: relative;
+  filter: drop-shadow(0 2px 6px var(--pool));
+  animation: crew-float 4s ease-in-out infinite;
+}
+.ja .crew .node-b .orb-shell > svg {
+  animation-delay: -2s;
+}
+.ja .crew .node-main .orb-shell > svg {
+  width: 76px;
+  height: 76px;
+  animation: crew-orb 14s ease-in-out infinite alternate;
+}
+@keyframes crew-float {
+  0%,
+  100% {
+    transform: translateY(2px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes crew-orb {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(38deg);
+  }
+}
+.ja .crew .ring,
+.ja .crew .dust {
+  position: absolute;
+  display: block;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  border: 1px solid var(--mist-line);
+  transform: rotate(16deg);
+  animation: crew-turn 17s linear infinite;
+}
+.ja .crew .dust {
+  width: 126px;
+  height: 126px;
+  border: 1px dashed var(--mist-line);
+  opacity: 0.68;
+  animation-direction: reverse;
+  animation-duration: 29s;
+}
+.ja .crew .ring::after,
+.ja .crew .ring::before,
+.ja .crew .dust::after {
+  position: absolute;
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: light-dark(#8c6dff, #c9bfff);
+  box-shadow: 0 0 6px 1px var(--orb-glow);
+  border-radius: 50%;
+  top: 50%;
+  left: -3px;
+}
+.ja .crew .ring::before {
+  left: auto;
+  right: -3px;
+  background: light-dark(#fff, #aeccff);
+}
+.ja .crew .dust::after {
+  background: light-dark(#7474ed, #d1c5ff);
+  top: -3px;
+  left: 50%;
+}
+@keyframes crew-turn {
+  to {
+    transform: rotate(376deg);
+  }
+}
+.ja .crew .agent-flag {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: calc(50% + 16px);
+  top: 64px;
+  width: 19px;
+  height: 19px;
+  border: 2px solid var(--surface);
+  color: white;
+  border-radius: 50%;
+  background: #0eac88;
+  box-shadow: 0 2px 6px #4c60ab27;
+}
+.ja .crew .agent-flag svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+.ja .crew .flight-note {
+  padding: 10px 15px 10px 19px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  border-top: 1px solid var(--mist-line);
+}
+.ja .crew .progress-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ja .crew .stage-status {
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  flex: none;
+  background: var(--action);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--tint);
+}
+.ja .crew .flight-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ja .crew .flight-actions button {
+  font-size: 12.5px;
+  padding: 6px 10px;
+}
+
+.ja .conversation-space {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  container: room / inline-size;
+  position: relative;
+  --sheet: light-dark(#fff, #14151b);
+  --ink: light-dark(#161930, #f0efff);
+  --lavender: light-dark(#efedff, #302953);
+}
+.ja .conversation-space .conversation {
+  background: var(--sheet);
+  color: var(--ink);
+  min-height: 0;
+}
+.ja .conversation-space .chat-limit {
+  max-width: 806px;
+}
+.ja .conversation-space .user-bubble {
+  background: var(--lavender);
+  color: var(--ink);
+  padding: 11px 17px;
+  line-height: 1.7;
+  max-width: min(90%, 640px);
+  font-size: 14.5px;
+  border-radius: 20px 20px 5px 20px;
+  font-family: var(--sans);
+  box-shadow: inset 0 0 0 0.5px #735aea08;
+}
+.ja .conversation-space .chat-dock {
+  background: var(--sheet);
+  border: 0;
+}
+.ja .conversation-space .agent-chat {
+  color: var(--ink);
+  gap: 10px;
+}
+.ja .conversation-space .answer-actions {
+  gap: 9px;
+}
+.ja .conversation-space .answer-actions > .ib:not(:focus-visible) {
+  opacity: 0.64;
+}
+.ja .conversation-space .answer-actions:hover > .ib {
+  opacity: 1;
+}
+.ja .conversation-space .agent-chat .jagent-prose {
+  color: var(--body);
+  line-height: 1.8;
+}
+.ja .conversation-space .chat-reader .chat-limit {
+  gap: 22px;
+}
+.ja .conversation-space .chat-identity {
+  padding: 0;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.ja .conversation-space .chat-greeting {
+  gap: 10px;
+}
+.ja .conversation-space .chat-identity::after {
+  display: none;
+}
+.ja .conversation-space .prompt-box {
+  border-radius: 19px;
+  background: var(--surface);
+  padding: 15px 14px 11px;
+  gap: 8px;
+  border-color: light-dark(#d9dbec, #41435b);
+  box-shadow:
+    0 7px 26px #1505470a,
+    0 2px 7px #15054709,
+    0 -2px 12px #7861ed05;
+}
+.ja .conversation-space .prompt-box:focus-within {
+  border-color: var(--action);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--purple) 10%, transparent),
+    0 7px 26px #1505470c;
+}
+.ja .conversation-space .chat-dock .prompt-box .jinput {
+  min-height: 39px;
+  line-height: 1.65;
+  padding: 0 3px;
+}
+.ja .conversation-space .chat-step {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.ja .conversation-space .chat-step .run-pane > .split:first-child {
+  min-height: 32px;
+}
+.ja .conversation-space .chat-folder {
+  background: transparent;
+  border-color: transparent;
+}
+.ja .conversation-space .chat-folder:hover {
+  background: var(--field);
+}
+.ja .conversation-space .chat-add {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  flex: none;
+}
+.ja .conversation-space .chat-shortcut {
+  display: none;
+}
+.ja .conversation-space .chat-dock .chat-send:enabled {
+  background: light-dark(#22253b, #eceafa);
+  color: light-dark(white, #22253b);
+}
+.ja .conversation-space .chat-dock .chat-send:enabled:hover {
+  background: var(--action);
+  color: var(--onAction);
+}
+.ja .web-handoff {
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  flex-wrap: wrap;
+}
+.ja .web-handoff .stack {
+  flex-basis: 200px;
+}
+.ja .crew.auto-progress {
+  container: mission / inline-size;
+}
+.ja .crew summary {
+  list-style: none;
+}
+.ja .crew .crew-brief {
+  display: flex;
+  width: 100%;
+  padding: 12px 14px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  color: var(--text);
+  font-size: 13px;
+  background: linear-gradient(102deg, var(--mist), var(--surface));
+  border: 1px solid var(--mist-line);
+  border-radius: 15px;
+}
+.ja .crew .crew-brief span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.ja .crew .crew-brief > svg:first-child {
+  color: var(--action);
+}
+.ja .crew .crew-brief:hover {
+  border-color: var(--action);
+}
+.ja .crew details[open] > .crew-brief {
+  margin-bottom: 8px;
+}
+.ja .crew details[open] > .crew-brief > svg:last-child {
+  transform: rotate(180deg);
+}
+.ja .crew .crew-node {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 14px;
+  z-index: 0;
+}
+.ja .crew .crew-node .clip {
+  max-width: 100%;
+  min-width: 0;
+}
+.ja .crew .crew-node[aria-pressed='true'] strong,
+.ja .crew .crew-node[data-state='running'] small {
+  color: var(--action);
+}
+.ja .crew .crew-node:not([data-state='running']) small {
+  color: var(--muted);
+}
+.ja .crew .node-main :is(.ring, .dust) {
+  mask-image: linear-gradient(#000 80%, transparent 100%);
+}
+.ja .crew .constellation[data-count='1'] .cables {
+  width: 72%;
+  left: 14%;
+}
+.ja .crew .constellation:is([data-count='3'], [data-count='4']) .cables {
+  width: 116%;
+  left: -8%;
+}
+.ja .crew .agent-flag[data-state='running'] {
+  background: var(--action);
+}
+.ja .crew .agent-flag:is([data-state='waiting'], [data-state='skipped'], [data-state='stopped']) {
+  background: #777891;
+}
+.ja .crew .agent-flag:is([data-state='failed'], [data-state='denied']) {
+  background: #c03e57;
+}
+.ja .crew[data-live='false'] :is(.ring, .dust, .orb-shell svg, .pulse-flow) {
+  animation: none;
+}
+.ja .crew[data-live='false'] .pulse-flow {
+  opacity: 0.5;
+}
+.ja .crew .flight-actions button,
+.ja .crew .crew-details,
+.ja .crew .crew-panel-title button {
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.ja .crew .flight-actions button:hover,
+.ja .crew .crew-details:hover,
+.ja .crew .crew-panel-title button:hover {
+  background: var(--field);
+  color: var(--action);
+}
+.ja .crew .flight-actions .crew-stop {
+  color: var(--red);
+}
+.ja .crew .flight-actions .crew-stop:hover {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, var(--surface));
+}
+.ja .crew .flight-actions .crew-read {
+  color: var(--action);
+  background: var(--tint);
+  gap: 5px;
+}
+.ja .crew .crew-more {
+  margin: 0 12px 12px;
+  padding: 12px;
+  border: 1px solid var(--mist-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 91%, transparent);
+}
+.ja .crew .crew-tabs {
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.ja .crew .crew-tabs button {
+  white-space: nowrap;
+  max-width: 100%;
+  display: block;
+  font-size: 13px;
+  background: var(--field);
+  color: var(--body);
+  padding: 6px 10px;
+  border-radius: 9px;
+}
+.ja .crew .crew-tabs [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--action);
+}
+.ja .crew .crew-detail {
+  font-size: 13px;
+  color: var(--body);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ja .crew .crew-detail p {
+  margin-top: 5px;
+}
+.ja .crew .crew-result {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 9px;
+}
+.ja .crew .crew-result pre {
+  margin: 6px 0 0;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.8;
+  overflow: auto;
+  max-height: 32vh;
+}
+.ja .crew-outlet:empty,
+.ja .crew-scrim {
+  display: none;
+}
+.ja .crew-outlet {
+  display: flex;
+  width: clamp(249px, 29cqi, 348px);
+  flex: none;
+  min-height: 0;
+}
+.ja .crew-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: linear-gradient(var(--mist), var(--surface));
+  border-left: 1px solid var(--line);
+}
+.ja .crew-panel .crew-scroll {
+  min-height: 0;
+  flex: 1;
+}
+.ja .crew-panel .crew-panel-title {
+  padding: 15px 12px 2px 19px;
+}
+.ja .crew-panel .crew-lead {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  background: radial-gradient(ellipse at 50% 40%, var(--orb-glow), transparent 64%);
+  padding: 13px 12px 22px;
+}
+.ja .crew-panel .crew-lead .ring {
+  transform: scaleX(1.4) scaleY(0.7) rotate(27deg);
+  animation: none;
+}
+.ja .crew-panel .crew-list {
+  list-style: none;
+  margin: 6px 12px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.ja .crew-panel .crew-list li > button {
+  border-radius: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 7px;
+  gap: 11px;
+  white-space: normal;
+  font-size: 13px;
+}
+.ja .crew-panel .crew-list li > button:hover {
+  background: var(--field);
+}
+.ja .crew-panel .crew-list li > button .stack {
+  min-width: 0;
+}
+.ja .crew-panel .crew-list li[data-state='running'] small {
+  color: var(--action);
+}
+.ja .crew-panel .crew-more {
+  margin: 3px;
+}
+.ja .crew-panel .crew-tabs {
+  display: none;
+}
+.ja .crew-panel-bottom {
+  display: grid;
+  padding: 16px;
+  gap: 12px;
+}
+.ja .crew-panel-bottom .flight-actions button {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+@container room (width < 925px) {
+  .ja .conversation-space .chat-dock,
+  .ja .conversation-space .chat-reader {
+    padding-inline: clamp(15px, 4cqi, 38px);
+  }
+}
+@container room (width < 751px) {
+  .ja .crew-outlet:not(:empty) {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(85%, 320px);
+    z-index: 6;
+    box-shadow: -18px 0 44px #20104c16;
+  }
+  .ja .conversation-space:has(.crew-outlet:not(:empty)) .crew-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: #13153424;
+    z-index: 5;
+  }
+}
+@container chat-input (width < 675px) {
+  .ja .conversation-space .prompt-tools {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .ja .conversation-space .prompt-tools .chat-folder {
+    min-width: 28px;
+    width: 29px;
+    padding-inline: 5px;
+  }
+  .ja .conversation-space .prompt-tools .chat-folder :is(span, svg:last-child) {
+    display: none;
+  }
+  .ja .conversation-space .prompt-tools .chat-model {
+    max-width: 25%;
+  }
+}
+@container mission (width < 560px) {
+  .ja .crew .orb-shell {
+    scale: 0.78;
+    height: 88px;
+  }
+  .ja .crew .cables {
+    height: 90px;
+  }
+  .ja .crew .crew-node strong {
+    font-size: 13px;
+  }
+  .ja .crew .flight-head {
+    padding: 9px 9px 0 13px;
+  }
+  .ja .crew .flight-note {
+    flex-wrap: wrap;
+    padding: 8px 10px 8px 15px;
+    gap: 3px;
+  }
+}
+@container mission (width < 398px) {
+  .ja .crew .constellation:is([data-count='3'], [data-count='4']) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+  }
+  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .crew-node {
+    flex-direction: row;
+    gap: 7px;
+    padding: 1px 7px;
+  }
+  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .orb-shell {
+    scale: 0.54;
+    width: 48px;
+    height: 52px;
+    display: flex;
+    justify-content: center;
+  }
+  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .crew-node small {
+    margin-left: auto;
+    flex: none;
+  }
+  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .crew-node.node-main {
+    order: -1;
+  }
+  .ja .crew .constellation:is([data-count='3'], [data-count='4']) :is(.cables, .agent-flag, .ring, .dust) {
+    display: none;
+  }
+  .ja .crew .flight-head > .r {
+    gap: 1px;
+  }
+  .ja .crew .crew-details {
+    padding-inline: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ja .crew :is(.ring, .dust, .pulse-flow, .orb-shell, .orb-shell svg) {
+    animation: none !important;
+    transition: none;
+  }
+}

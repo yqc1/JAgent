@@ -1,54 +1,95 @@
-// Opt-in provider checks. Only the bundled synthetic files are allowed in the practice directory.
+// Only the test harness can prepare and select this isolated office workspace.
 import assert from 'node:assert/strict'
 import { readAnswer } from './answer.mjs'
-import { existsSync, readFileSync, readdirSync, realpathSync, lstatSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  lstatSync,
+  mkdirSync,
+  copyFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { project } from '../scripts/paths.mjs'
+import { project, desktop, jar } from '../scripts/paths.mjs'
 import { runTools } from './coordination.mjs'
-
-function verifySources(root, allowOutput) {
+function verifySources(root) {
   for (const folder of ['files', 'skills']) {
     const sample = join(project, 'examples', 'daily', folder)
     const live = join(root, folder)
     assert.equal(realpathSync(live), resolve(live))
     const list = (path) => readdirSync(path, { recursive: true }).sort()
     const expected = list(sample)
-    if (folder === 'files' && allowOutput) expected.push('行动清单.md')
-    assert.deepEqual(list(live), expected.sort(), 'Practice only supports the supplied sample data')
+    assert.deepEqual(list(live), expected.sort(), 'Office test only supports the supplied sample data')
     for (const name of list(sample)) {
       const file = join(live, name)
       assert(!lstatSync(file).isSymbolicLink())
       if (lstatSync(file).isFile())
-        assert(readFileSync(file).equals(readFileSync(join(sample, name))), 'Practice files have changed')
+        assert(readFileSync(file).equals(readFileSync(join(sample, name))), 'Office test files have changed')
     }
   }
 }
 
-export async function enterPractice(ui, profile, alreadyCreated = false, write = true, roles = false) {
-  const { page, dialog, field, get, click, snap } = ui
-  const runtime = await get('runtime')
-  assert(runtime.personal && !runtime.localTasks)
-  if (!(await field('会话输入').isVisible())) await click('新会话', page.locator('aside.rail'))
+export function officeFixture(root) {
+  const workspace = join(root, 'office')
+  for (const name of [
+    'files/会议纪要.md',
+    'files/交接记录.md',
+    'files/差旅报销.csv',
+    'skills/expense-check/SKILL.md',
+    'skills/meeting-actions/SKILL.md',
+  ]) {
+    const dest = join(workspace, name)
+    mkdirSync(dirname(dest), { recursive: true })
+    copyFileSync(join(desktop, '..', 'examples', 'daily', name), dest)
+  }
+  const files = realpathSync.native(join(workspace, 'files'))
+  const travel = join(workspace, 'selected.json')
+  const tool = process.platform === 'win32' ? 'java.exe' : 'java'
+  const java = process.env.JAGENT_JAVA_HOME || process.env.JAVA_HOME
+  writeFileSync(
+    travel,
+    JSON.stringify({
+      mcp: {
+        travel: [java ? join(java, 'bin', tool) : tool, '-cp', jar, 'dev.jagent.server.examples.ExpenseMcp'],
+      },
+    }),
+  )
+
+  verifySources(workspace)
+  return { workspace, files, travel }
+}
+export async function selectOffice(ui, { workspace, files, travel }, write) {
+  const { click, field, dialog, snap, get } = ui
   await click('本地任务')
-  await click('载入练习示例', dialog)
+  await ui.app.evaluate(
+    ({ dialog }, paths) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [paths.shift()] })
+      dialog.showMessageBox = async (_win, options) => {
+        if (!options.detail.includes('ExpenseMcp') && !options.detail.includes('当前会话'))
+          throw Error('Missing selected MCP details')
+        return { response: 1 }
+      }
+    },
+    [files, join(workspace, 'skills'), travel],
+  )
+  for (const action of ['选择目录', '选择技能', '选择配置']) await click(action, dialog)
   await dialog.getByText('MCP 服务 · travel', { exact: true }).waitFor()
-  assert.equal(await field('允许申请修改文件').isChecked(), false)
-  if (roles) await field('加入练习角色').check({ force: true })
-  if (write) await field('允许申请修改文件').check({ force: true })
-  await snap('setup')
-  const root = join(profile, 'practice')
-  verifySources(root, alreadyCreated)
+  await field('允许申请运行终端命令').uncheck({ force: true })
+  await field('允许申请修改文件').setChecked(write, { force: true })
+  if (write) await snap('setup')
   await click('进入工作区', dialog)
   await dialog.waitFor({ state: 'hidden' })
-  const access = await get('runtime')
-  assert.equal(access.localTasks.path, join(root, 'files'))
-  assert(access.localTasks.practice && access.localTasks.write === write)
-  assert.deepEqual(access.localTasks.servers, ['travel'])
-  if (!(await field('会话输入').isVisible())) await click('新会话', page.locator('aside.rail'))
   await field('会话输入').waitFor()
-  await snap('home')
-  return access
+  const state = await get('runtime')
+  assert.equal(state.localTasks.write, write)
+  assert.equal(state.localTasks.path, files)
+  assert.deepEqual(state.localTasks.servers, ['travel'])
+
+  assert(!state.workspace.shells.length)
+  return state
 }
 
 async function runWithApproval(ui, task, tool, name, validate) {

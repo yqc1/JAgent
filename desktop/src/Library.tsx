@@ -187,23 +187,9 @@ export function Library() {
 }
 
 export function Inbox() {
-  const {
-    pending,
-    approvals,
-    board,
-    supply,
-    library,
-    inspect,
-    openRun,
-    setModal,
-    boards,
-    switchBoard,
-    go,
-    label,
-  } = useDesk()
-  const intent = board.data.intent
+  const { pending, approvals, board, library, inspect, openRun, boards, switchBoard, go, label } = useDesk()
   const other = boards.filter((b) => b.id !== board.id && b.pending)
-  const count = pending.length + approvals.length + (intent ? 1 : 0)
+  const count = pending.length + approvals.length
   return (
     <div className="library box-scroll">
       <div className="page-limit narrow stack gap20">
@@ -234,20 +220,6 @@ export function Inbox() {
             <Icon name="right" />
           </Hit>
         ))}
-        {intent && (
-          <Hit className="desk-item" onClick={() => setModal({ kind: 'confirmPlan', intent })}>
-            <span className="square amber">
-              <Icon name="box" />
-            </span>
-            <div className="stack tight grow">
-              <b>核对模拟补货申请</b>
-              <small>
-                {supply?.sku ?? board.title} · {board.data.quantity} 件
-              </small>
-            </div>
-            <Icon name="right" />
-          </Hit>
-        )}
         {pending.map((t) => (
           <Hit key={t.id} className="desk-item" onClick={() => inspect(t.id)}>
             <Face id={t.spec.agent} roles={library.roles} size={38} />

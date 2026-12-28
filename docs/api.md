@@ -114,7 +114,7 @@ data: {"sequence":12,"timestamp":1700000000000,"runId":"example","path":"lead/re
 - 最近 4096 条事件保留在内存。重连设置 `Last-Event-ID: 12` 从第 13 条开始。若游标落后太远，先收到 gap 事件及首个可用序号，随后收到缓存内容。断开 SSE 不会自动取消任务。
 - 原生浏览器 EventSource 无法直接设置 Authorization。浏览器宿主请使用支持请求头的流式客户端，或在桌面进程内通过 Backend 接入。不要把令牌放在 URL 里。
 
-## 团队复核与演练
+## 团队复核与宿主命令
 
 在 `POST /plans` 中指定宿主提供的业务预设。局部重做的预览路由为 `GET /boards/{id}/tasks/{taskId}/impact`，确认仍走 `POST /boards/{id}/commands`。详见[分支重做](rework.md)。`GET /boards/{id}` 中的 `projections.review` 是业务预设生成的只读视图，展示单据、可追溯来源与项目决定。
 
@@ -122,4 +122,4 @@ data: {"sequence":12,"timestamp":1700000000000,"runId":"example","path":"lead/re
 
 `view.reworkable` 只列出可以申请预览的来源。服务端在预览与提交时分别验证实际依赖、权限、证据版本和变更范围。`projections.review.changes` 含 `field`、`label`、`unit`、`before`（宿主草稿基准）、`after`（建议值）及 `previous`（上一份交付的建议值）。`staleTasks` 表示已经变化的来源，`retained` 和 `recomputed` 给出本版沿用与更新的任务。
 
-桌面演练的 `stock-review` 和 `evidence-review` 使用固定样例。创建后可按已有工作区编号、本地规划方式生成分工。离线宿主提供 `host.delay` 模拟采购回执变化，`host.practice` 从已验收状态再次演练。这些命令仅接收空对象，不能用于通用业务写入。其他宿主必须在服务端重新验证单据权限。
+独立 Java 测试宿主的 `stock-review` 和 `evidence-review` 使用固定样例。创建后可按已有工作区编号、本地规划方式生成分工。离线宿主提供 `host.delay` 模拟采购回执变化，`host.practice` 从已验收状态重新开始。这些命令仅接收空对象，不能用于通用业务写入。其他宿主必须在服务端重新验证单据权限。

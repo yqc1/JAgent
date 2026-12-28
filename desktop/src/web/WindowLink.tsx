@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { trainingSites, type PageKind } from '../../shared/web-employee'
+import { type PageKind } from '../../shared/web-employee'
 import type { WebSession } from './session'
 import { Button, Icon } from '../ui'
 
@@ -18,7 +18,7 @@ export function WindowLink({
   const opened = session.opened[kind] === start
   const [replacing, confirm] = useState(false)
   function reopen() {
-    if (opened && start !== trainingSites[kind] && !replacing) {
+    if (opened && !replacing) {
       confirm(true)
       return
     }

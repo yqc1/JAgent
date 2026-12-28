@@ -1,44 +1,17 @@
-// Opt-in, paid. The existing single-provider profile stays in Electron. New boards use a disposable state root.
+// Optional DeepSeek API check for integrations which submit plans directly.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { temporaryDirectory } from '../scripts/temp.mjs'
-import { modelWindow } from './model-window.mjs'
+import { withTestProfile } from './deepseek-profile.mjs'
 import { requireDeepSeek } from './deepseek-checks.mjs'
-
-const profile = process.env.JAGENT_DS_PROFILE
-if (!profile || !existsSync(join(profile, 'models.json')) || process.env.JAGENT_ALLOW_DEEPSEEK_TEST !== '1')
-  throw Error('Opt in with a dedicated DeepSeek profile')
-process.env.JAGENT_TEST_SILENT = '1'
-const space = temporaryDirectory('team-delivery')
-let ui
-try {
-  ui = await modelWindow(profile, 'team-delivery', true)
-  const { app, page, get } = ui
+await withTestProfile('team-delivery', async (ui) => {
+  const { get } = ui
   const alias = await requireDeepSeek(ui)
-  assert(!(await get('runtime')).localTasks)
-  // Only this hidden test process has a different workspace directory. No provider file is copied.
-  await app.evaluate(({ app, BrowserWindow }, dir) => {
-    if (app.isPackaged || BrowserWindow.getAllWindows().some((w) => w.isVisible()))
-      throw Error('Expected hidden development runtime')
-    app.setPath('userData', dir)
-  }, space.path)
-  await page.evaluate(async () => {
-    const local = await window.jagent.connect('demo')
-    if (!local?.canRestore) throw Error('Startup profile cannot be restored')
-    await window.jagent.connect('startup')
-  })
-  assert.equal(await requireDeepSeek(ui), alias)
   const catalog = await get('boards')
-  assert.equal(catalog.boards.length, 0)
   assert.deepEqual(catalog.planners, [alias])
   assert(catalog.library.roles.every((r) => r.models.length === 1 && r.models[0] === alias))
-  const runtime = await get('runtime')
-  assert(existsSync(join(space.path, 'workspaces', runtime.namespace)))
   const goal =
-    '虚构书店的客服交接演练，严格分两步。第一位专员记录测试书名，第二位专员引用前置交付中的完整书名，提交给负责人复核。无需查询任何资料。'
+    '书店的客服交接，严格分两步。第一位专员记录测试书名，第二位专员引用前置交付中的完整书名，提交给负责人复核。无需查询任何资料。'
   const plan = await get('plan', { goal, model: alias })
   assert.equal(plan.steps.length, 2)
   assert.deepEqual(plan.steps[1].spec.deps, [plan.steps[0].id])
@@ -103,10 +76,4 @@ try {
     'PASS · DeepSeek Flash, isolated planner, two actual executions, dependency delivery and final human review',
     JSON.stringify(usage),
   )
-} finally {
-  try {
-    await ui?.close()
-  } finally {
-    space.close()
-  }
-}
+})

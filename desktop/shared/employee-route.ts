@@ -1,17 +1,10 @@
 import { hasCredential, unsafeLink } from './employee-privacy.ts'
-import {
-  creationIdea,
-  hireRequest,
-  requestsSolo,
-  matchStaff,
-  routineIdea,
-  type Employee,
-  type EmployeeIdea,
-} from './employees.ts'
+import type { Employee } from './employees.ts'
+const hireRequest =
+  /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。，,；;！？!?]{0,60}?(?:员工(?!手册|文档)|助理|助手|专员|顾问|分析师|(?<!再|并|后|交给|继续|进行)编辑(?=$|出来|[\s，,。；;！？!?吧把呀啊呢])|秘书)/
 import {
   isWebSetup,
   resolveMentions,
-  matchEmployees,
   website,
   type WebEmployee,
   type WebMode,
@@ -21,10 +14,9 @@ import {
 type Roster = { entries: WebEmployee[]; people: Employee[]; damaged: boolean }
 type WebsiteIdea = { mode: WebMode; addresses: Partial<Record<PageKind, string>> }
 type Route =
-  | { kind: 'person'; idea: EmployeeIdea; hint: string }
   | { kind: 'web'; employee?: WebEmployee; setup?: WebsiteIdea; hint: string }
-  | { kind: 'check'; hint: string; allowModel?: boolean; reason?: 'mention' | 'capacity' }
-  | { kind: 'model'; staff: Employee[]; solo: boolean; hire?: EmployeeIdea; suggestion?: EmployeeIdea }
+  | { kind: 'check'; hint: string; allowModel?: boolean; reason?: 'mention' | 'web-mention' | 'capacity' }
+  | { kind: 'model'; staff: Employee[]; solo: boolean }
 
 // Ignore staff words that are part of a document title when inferring intent.
 // Never strip file names from the delivered message or privacy checks.
@@ -99,33 +91,6 @@ function appearsToContainForm(rows: WebEmployee[], task: string) {
 const hiring =
   /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。]{0,60}(?:员工|助理|助手|专员|顾问|分析师|编辑|秘书)/
 
-// Keep management at the main agent even if an existing employee matches the duty.
-function management(text: string) {
-  const request = withoutDocuments(text.split(/\n/, 1)[0]).replace(
-    /“[^“”]*”|「[^「」]*」|"[^"]*"|《[^《》]*》/g,
-    '',
-  )
-  const match = hireRequest.exec(request)
-  if (match) {
-    const prefix = request.slice(0, match.index)
-    if (
-      /(?:不要|不用|不想|别|勿|无需|拒绝|不能|禁止|不必|不需要|取消)(?:再|现在|直接|先|你|帮我|给我|替我|去|\s){0,8}$/.test(
-        prefix,
-      ) ||
-      /^(?:比如|例如|假设|解释|介绍|什么是)|(?:怎么|如何|怎样)(?:创建|新建|添加)/.test(request) ||
-      /(?:吗|么)[？?]?$/.test(request)
-    )
-      return 'main'
-    return 'create'
-  }
-  if (
-    /(?:员工|助理|助手|专员|同事)(?:名册|名单|列表|清单|目录|档案)|(?:哪些|哪个|几位|多少|几个|什么|列出|查看|列举|查询|看看|已有|现有|所有|当前|有无|有没有).{0,20}(?:员工|助理|助手|专员)|(?:员工|助理|助手|专员).{0,24}(?:是谁|有哪些|有谁|多少|几位|几个|哪位)|(?:停用|启用|移除|编辑|删除|修改|更改|更新|改名).{0,18}(?:员工|助理|助手|专员)/.test(
-      request,
-    )
-  )
-    return 'main'
-}
-
 function privateInput(text: string) {
   if (hasCredential(text)) return true
   return (
@@ -135,13 +100,28 @@ function privateInput(text: string) {
 }
 
 export function protectDraft(route: Route) {
-  return route.kind === 'web' || route.kind === 'person' || (route.kind === 'check' && !route.reason)
+  return route.kind === 'web' || (route.kind === 'check' && (!route.reason || route.reason === 'web-mention'))
+}
+
+// Assignment needs an unambiguous name list. Draft privacy still applies if a
+// second name is unknown, a pasted instruction has a prefix or the list is malformed.
+function mentionsWebsite(entries: WebEmployee[], text: string) {
+  if (!entries.length || !/[@＠]/.test(text)) return false
+  // Tolerate full-width @, spaces and a missing delimiter after a pasted name.
+  // A valid, resolved leading name is stripped by the caller.
+  return text
+    .split(/[@＠]/)
+    .slice(1)
+    .some((part) => {
+      const start = part.trimStart()
+      return entries.some(({ name }) => start.startsWith(name))
+    })
 }
 
 export function employeeRoute(
   roster: Roster | undefined,
   task: string,
-  options: { auto: boolean; solo: boolean; allowModel: boolean; localOnly?: boolean; createTool?: boolean },
+  options: { auto: boolean; solo: boolean; allowModel: boolean; localOnly?: boolean },
 ): Route {
   const direct: Route = { kind: 'model', staff: [], solo: options.solo }
   const text = task.trim()
@@ -156,59 +136,39 @@ export function employeeRoute(
   if (!roster) return direct
   if (hiring.test(text) && /登录|登陆/.test(text))
     return { kind: 'check', hint: '请去掉登录信息，涉及业务系统可直接创建网页员工' }
-  const idea = creationIdea(text)
-  if (idea && !options.createTool) return { kind: 'person', idea, hint: '核对员工职责' }
+  // Local checks are limited to data protection and explicit addressing. No staff search is run on prose.
   const named = address?.people
-  const matches = named
-    ? named.filter((e): e is WebEmployee => 'mode' in e)
-    : matchEmployees(roster.entries, text)
-  if (matches.length && named && named.length !== matches.length)
+  if (mentionsWebsite(roster.entries, address?.people.length ? address.body : text))
+    return { kind: 'check', reason: 'web-mention', hint: '这条消息包含网页员工，请只在开头点名一位网页员工' }
+  if (named?.length === 1 && 'mode' in named[0]) {
+    if (options.solo || !options.auto)
+      return {
+        kind: 'check',
+        reason: 'web-mention',
+        hint: '当前为独立处理。请先开启协作或在我的员工里打开业务窗口。',
+      }
+    return { kind: 'web', employee: named[0], hint: '在本机交给' + named[0].name }
+  }
+  if (named?.some((e) => 'mode' in e))
     return { kind: 'check', hint: '网页任务仅在本机处理，请单独点名一位网页员工' }
-  if (matches.length > 1) return { kind: 'check', hint: '多位网页员工匹配，请用 @员工名称 点名' }
-  if (matches.length === 1) return { kind: 'web', employee: matches[0], hint: '交给' + matches[0].name }
-  // An explicit override is valid for this unchanged note only. Never forward it to employees.
+  // An explicit exception for the unchanged message never enables delegation.
   if (options.allowModel) return { ...direct, solo: true }
   if (roster.damaged) return { kind: 'check', hint: '员工档案无法读取，请检查发送内容', allowModel: true }
   if (appearsToContainForm(roster.entries, text))
-    return { kind: 'check', allowModel: true, hint: '像是网页表单，未匹配接活用语' }
+    return { kind: 'check', allowModel: true, hint: '可能包含业务表单数据，请在本机打开对应网页员工' }
   if (options.localOnly)
     return { kind: 'check', allowModel: true, hint: '这份草稿原本只在本机处理，请核对发送范围' }
-  if (named && !named.length)
-    return { kind: 'check', reason: 'mention', hint: '未匹配员工，请核对名称', allowModel: true }
-  // A direct mention outranks keyword guesses. File tasks like “新建日报，再编辑” are not hiring requests.
-  if (named && !options.solo && (!options.auto || named.some((p) => 'active' in p && !p.active)))
+  if (!named) return direct
+  if (!named.length)
+    return { kind: 'check', reason: 'mention', hint: '未找到点名的员工，请核对名称', allowModel: true }
+  if (named.length > 4)
+    return { kind: 'check', reason: 'capacity', hint: '一次最多点名 4 位员工，请缩小范围。' }
+  if (options.solo || !options.auto || named.some((e) => 'active' in e && !e.active))
     return {
       kind: 'check',
       reason: 'mention',
-      hint: options.auto ? '员工已停用，请核对名称' : '请启用自动协作后再点名',
+      hint: !options.auto || options.solo ? '当前为独立处理，请移除点名或开启协作' : '点名的员工已停用',
       allowModel: true,
     }
-  if (options.createTool && address && !options.solo && management(address.body) === 'create')
-    return {
-      kind: 'check',
-      reason: 'mention',
-      hint: '仅主 Agent 可创建员工，请移除点名后再发送',
-      allowModel: true,
-    }
-  // Only a request to the main agent can bring up a hiring proposal.
-  if (options.createTool && !named) {
-    const intent = management(text)
-    if (intent === 'main') return { ...direct, solo: true }
-    if (intent === 'create' || idea)
-      return { ...direct, hire: idea ?? { name: '', duty: '', triggers: [], rules: '' } }
-  }
-  if (requestsSolo(text)) return { ...direct, solo: true }
-  const staff = options.auto && !options.solo ? matchStaff(roster.people, text) : []
-  if (staff.length > 4)
-    return { kind: 'check', reason: 'capacity', hint: '匹配到超过 4 位员工，请缩小范围或用 @ 点名' }
-  if (staff.length) return { ...direct, staff }
-  const suggestion = routineIdea(text)
-  if (
-    !suggestion ||
-    roster.people.some(
-      (e) => e.name === suggestion.name || e.triggers.some((k) => suggestion.triggers.includes(k)),
-    )
-  )
-    return direct
-  return { ...direct, suggestion }
+  return { ...direct, staff: named.filter((e): e is Employee => 'active' in e) }
 }

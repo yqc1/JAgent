@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { officeFixture, selectOffice } from './office-fixture.mjs'
 import { desktop } from '../scripts/paths.mjs'
 import { temporaryDirectory } from '../scripts/temp.mjs'
 import { modelWindow } from './model-window.mjs'
@@ -12,15 +13,15 @@ import { coordinate, reassignWriter } from './coordination.mjs'
 
 const temp = temporaryDirectory('office')
 const profile = join(temp.path, 'profile')
-const practice = join(profile, 'practice', 'files')
-const changed = join(practice, '交接记录.md')
-const report = join(practice, '待办清单.md')
+const office = officeFixture(temp.path)
+const changed = join(office.files, '交接记录.md')
+const report = join(office.files, '待办清单.md')
 const draft =
   '# 行动清单 · 海风\n- [ ] 2027-01-04 小夏 整理演示清单\n- [ ] 2027-01-06 阿澈 复核发票附件\n待确认内测日期'
 const requests = []
 const errors = []
 let rejectFirstSummary = true
-const server = createServer(async (req, res) => {
+const server = createServer({ keepAliveTimeout: 60000 }, async (req, res) => {
   let raw = ''
   for await (const bytes of req) raw += bytes.toString()
   const body = JSON.parse(raw)
@@ -129,25 +130,8 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
 let ui
 const read = (file) => readFileSync(file, 'utf8')
-async function practiceWorkspace(write) {
-  const { click, field, dialog, snap, get } = ui
-  await click('本地任务')
-  await click('载入练习示例', dialog)
-  await dialog.getByText('MCP 服务 · travel', { exact: true }).waitFor()
-  assert(!(await field('允许申请修改文件').isChecked()))
-  assert(!(await field('加入练习角色').isChecked()))
-  if (write) {
-    await field('允许申请修改文件').check({ force: true })
-    await field('加入练习角色').check({ force: true })
-  }
-  if (write) await snap('setup')
-  await click('进入工作区', dialog)
-  await dialog.waitFor({ state: 'hidden' })
-  await field('会话输入').waitFor()
-  const state = await get('runtime')
-  assert.equal(state.localTasks.write, write)
-  assert.equal(state.localTasks.path, practice)
-  assert.deepEqual(state.localTasks.servers, ['travel'])
+async function selectedWorkspace(write) {
+  const state = await selectOffice(ui, office, write)
   const tempConfigs = readdirSync(join(profile, 'inference', 'tasks'), { recursive: true }).filter((f) =>
     f.endsWith('local.json'),
   )
@@ -161,9 +145,14 @@ async function leave() {
   await ui.field('会话输入').waitFor()
   assert(!(await ui.get('runtime')).localTasks)
 }
-async function run(task, tool, allow, expected, snap) {
+async function run(task, tool, allow, expected, snap, full = false) {
   const { page, click, field, get, lastRun } = ui
   await click('新会话', page.locator('aside.rail'))
+  if (full) {
+    await click('访问权限 · 请求批准')
+    await page.getByRole('menuitemradio').filter({ hasText: '完全访问' }).click()
+    await page.getByRole('button', { name: '访问权限 · 完全访问', exact: true }).waitFor()
+  }
   await field('会话输入').fill(task)
   await click('运行')
   await page
@@ -224,17 +213,17 @@ try {
   assert(plain.tools.some((t) => t.id === 'read_file'))
   assert(plain.tools.some((t) => t.id === 'write_file'))
   assert(!plain.tools.some((t) => t.id === 'create_employee'))
-  const access = await practiceWorkspace(true)
+  const access = await selectedWorkspace(true)
   assert.notEqual(access.namespace, before.namespace)
   const { library } = await get('boards')
   const assistant = library.roles.find((r) => r.id === 'assistant')
   assert.deepEqual(assistant.skills, ['expense-check', 'meeting-actions'])
   assert.equal(library.tools.find((t) => t.id === 'travel_total').risk, 'EXTERNAL')
   assert(!assistant.defaultTools.includes('travel_total'))
-  assert.deepEqual(library.roles.map((r) => r.id).sort(), ['assistant', 'researcher', 'writer'])
+  assert.deepEqual(library.roles.map((r) => r.id).sort(), ['assistant'])
   assert(library.roles.every((r) => r.tools.includes('write_file') && r.tools.includes('workspace_info')))
   assert(library.roles.every((r) => !r.tools.includes('create_employee') && !r.tools.includes('bash')))
-  assert(!library.roles.find((r) => r.id === 'writer').tools.includes('travel_total'))
+  assert(assistant.tools.includes('travel_total'))
   await snap('home')
   await click('Agent 与技能', page.locator('aside.rail'))
   await page.locator('.library-tab button').filter({ hasText: '技能' }).click()
@@ -245,7 +234,7 @@ try {
   await page.locator('.library-card').getByText('travel_total', { exact: true }).first().waitFor()
   await snap('tools')
   console.log(
-    'PASS · desktop loads practice files, scoped roles, two skills and an independent Java MCP service',
+    'PASS · desktop loads user-selected files, scoped role, two skills and an independent Java MCP service',
   )
   const batch = await run('读取待办', 'write_file', true, '清单已写入', 'write')
   assert.equal(batch.result.usage.toolCalls, 5)
@@ -265,7 +254,7 @@ try {
   await leave()
   assert.equal((await get('runtime')).namespace, before.namespace)
   assert.equal((await get('sessions')).length, 0)
-  const ro = await practiceWorkspace(false)
+  const ro = await selectedWorkspace(false)
   assert.notEqual(ro.namespace, access.namespace)
   assert.deepEqual(
     (await get('boards')).library.roles.map((r) => r.id),
@@ -274,7 +263,7 @@ try {
   assert(!(await get('workers')).some((w) => w.tools.includes('write_file') || w.tools.includes('edit_file')))
   assert.equal((await get('sessions')).length, 0)
   await leave()
-  const again = await practiceWorkspace(true)
+  const again = await selectedWorkspace(true)
   assert.equal(again.namespace, access.namespace)
   assert(read(changed).includes('演示方式为线上。'))
   assert.equal((await get('sessions')).length, 5)
@@ -283,7 +272,7 @@ try {
   await reassignWriter(ui, team.id)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS · constrained three-role dispatch, broadcast, live task Q&A, owner decision, gated delivery, return, revision, reassign without tools and current attachment',
+    'PASS · constrained three-task dispatch, broadcast, live task Q&A, owner decision, gated delivery, return, revision, reassign without tools and current attachment',
   )
   await click('新会话', page.locator('aside.rail'))
   await leave()
@@ -311,6 +300,12 @@ try {
       let times = 0
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [paths.shift()] })
       dialog.showMessageBox = async (_win, options) => {
+        if (
+          options.message.includes('完全访问') &&
+          options.detail.includes('当前会话') &&
+          options.detail.includes('MCP')
+        )
+          return { response: 1 }
         if (!options.detail.includes('local-mcp.mjs') || !options.detail.includes('workspace'))
           throw Error('missing launch context')
         return { response: times++ === 0 ? 0 : 1 }
@@ -329,7 +324,11 @@ try {
   const status = () => JSON.parse(read(receipt))
   assert(status().running && status().envIsolated && status().ready)
   assert.equal((await get('boards')).library.skills[0].id, 'check')
-  const order = await run('查订单', 'store_order_get', true, '待收货')
+  const scoped = (await get('runtime')).workspace
+  const full = scoped.write && scoped.shells.length > 0
+  if (process.platform === 'win32') assert(full)
+  const order = await run('查订单', 'store_order_get', true, '待收货', undefined, full)
+  if (full) console.log('PASS · full terminal access still requires independent MCP tool confirmation')
   assert.equal(JSON.parse(order.result.text).order, 'DEMO-62')
   await leave()
   for (let i = 0; i < 65 && status().running; i++) await delay(100)

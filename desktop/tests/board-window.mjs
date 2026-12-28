@@ -1,3 +1,4 @@
+import { withBoardService } from './board-service.mjs'
 import { fixtureApp } from './fixture-app.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,14 +11,33 @@ const data = temp.path
 process.once('exit', () => temp.close())
 const executablePath = resolveElectron()
 const screenshots = join(desktop, 'test-results')
-const env = { ...process.env, JAGENT_TEST: '1', JAGENT_DATA_DIR: data }
-delete env.JAGENT_CONFIG
-delete env.JAGENT_DESKTOP_PORT
-delete env.JAGENT_TOKEN
-delete env.ELECTRON_RUN_AS_NODE
+export async function withBoards(test) {
+  await withBoardService((host) => test({ ...host, launch: (run) => launch(host, run) }))
+}
 export const errors = []
-export async function launch(test) {
-  const app = await electron.launch({ executablePath, args: [fixtureApp], env, timeout: 30000 })
+async function launch(host, test) {
+  const env = {
+    ...process.env,
+    JAGENT_TEST: '1',
+    JAGENT_DATA_DIR: data,
+    JAGENT_DESKTOP_PORT: host.port,
+    JAGENT_TOKEN: host.token,
+  }
+  for (const key of [
+    'JAGENT_CONFIG',
+    'ELECTRON_RUN_AS_NODE',
+    'DEEPSEEK_API_KEY',
+    'OPENAI_API_KEY',
+    'ANTHROPIC_API_KEY',
+    'JAGENT_API_KEY',
+  ])
+    delete env[key]
+  const app = await electron.launch({
+    executablePath,
+    args: ['--disable-gpu', fixtureApp],
+    env,
+    timeout: 30000,
+  })
   const page = await app.firstWindow({ timeout: 20000 })
   page.setDefaultTimeout(11000)
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -53,7 +73,7 @@ export async function launch(test) {
   }
   try {
     await page.waitForSelector('.shell', { timeout: 20000 })
-    await test(page, size, snap)
+    await test(page, size, snap, app)
   } catch (error) {
     console.error('UI errors', errors)
     console.error('Visible content', (await page.locator('body').innerText()).slice(-1100))

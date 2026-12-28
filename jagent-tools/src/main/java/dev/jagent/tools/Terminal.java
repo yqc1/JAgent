@@ -7,7 +7,7 @@ import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 
-/** Exact-script, one-use approval. The executable and starting directory are chosen by the host. */
+/** Commands require individual approval unless the desktop host has granted this turn full access. */
 public final class Terminal implements Tool {
     public enum Shell { BASH, POWERSHELL }
     private final LocalPath folder;
@@ -36,6 +36,22 @@ public final class Terminal implements Tool {
     }
 
     @Override public Spec spec() { return spec; }
+
+    /** A turn-local wrapper. Keep the validated command, executable, working directory and runtime checks. */
+    public Tool forApprovedTurn() {
+        var approved = new Spec(spec.name(), spec.description().replace("User approval required every time.",
+                "Already approved for this turn."), spec.schema(), spec.risk());
+        return new Tool() {
+            @Override public Spec spec() { return approved; }
+            @Override public Prepared prepare(JsonNode arguments) throws IOException {
+                var prepared = Terminal.this.prepare(arguments);
+                return new Prepared(prepared.preview(), false, prepared.handler());
+            }
+            @Override public String invoke(JsonNode args, RunContext context) {
+                return Terminal.this.invoke(args, context);
+            }
+        };
+    }
 
     @Override public Prepared prepare(JsonNode arguments) throws IOException {
         String command = arguments.path("command").textValue();

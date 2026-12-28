@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { temporaryDirectory } from '../scripts/temp.mjs'
 import { modelWindow } from './model-window.mjs'
-import { enterPractice, meeting, expense } from './practice.mjs'
+import { officeFixture, selectOffice, meeting, expense } from './office-fixture.mjs'
 import { coordinate } from './coordination.mjs'
 import { readOnlyChecks, requireDeepSeek } from './deepseek-checks.mjs'
 import { extensionChecks } from './deepseek-extensions.mjs'
@@ -40,13 +40,7 @@ try {
       records.reduce((sum, r) => sum + r.usage.modelCalls, 0),
     )
   } else {
-    const access = await enterPractice(
-      client,
-      profile,
-      false,
-      mode !== '--readonly-only',
-      !mode || mode === '--team-only',
-    )
+    const access = await selectOffice(client, officeFixture(temp.path), mode !== '--readonly-only')
     await requireDeepSeek(client)
     if (mode === '--readonly-only') {
       await readOnlyChecks(client)

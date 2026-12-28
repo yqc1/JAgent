@@ -124,21 +124,21 @@ result.stock = {
   approved: snapshot(stock.approved),
 }
 writeFileSync(join(root, 'tour/recording.gen.json'), JSON.stringify(result))
-mkdirSync(join(root, 'tour/public'), { recursive: true })
-copyFileSync(join(root, 'node_modules/vue/LICENSE'), join(root, 'tour/public/vue-license.txt'))
-copyFileSync(join(root, 'LICENSE'), join(root, 'tour/public/license.txt'))
+const site = join(root, 'tour/public/site')
+mkdirSync(site, { recursive: true })
+copyFileSync(join(root, 'node_modules/vue/LICENSE'), join(site, 'vue-license.txt'))
+copyFileSync(join(root, 'LICENSE'), join(site, 'license.txt'))
 console.log('Verified 9 Java traces · 8 travel reviews and a supplier delay affecting 2 of 3 tasks')
 
 for (const name of [
-  'desktop-auto-team',
-  'desktop-web-review',
-  'desktop-workbench',
-  'desktop-permissions',
-  'desktop-changes',
-  'desktop-impact',
-  'desktop-evidence',
-  'desktop-delay',
+  'desktop-auto-live',
+  'desktop-auto-side',
+  'desktop-auto-result',
+  'desktop-hiring',
+  'desktop-web-handoff',
+  'desktop-start',
+  'desktop-session-access',
 ]) {
-  copyFileSync(join(repo, 'docs/images/' + name + '.png'), join(root, 'tour/public/' + name + '.png'))
+  copyFileSync(join(repo, 'docs/images/' + name + '.png'), join(site, name + '.png'))
 }
-copyFileSync(join(repo, 'desktop/assets/brand-64.png'), join(root, 'tour/public/brand.png'))
+copyFileSync(join(repo, 'desktop/assets/brand-64.png'), join(site, 'brand.png'))

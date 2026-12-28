@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { useDesk, type Overlay } from '../controller'
 import { Button, Check, Field, Icon, Modal, Notice, Pill, Select } from '../ui'
 import {
-  isPractice,
-  trainingSites,
+  containsWebAddress,
   website,
   workKinds,
   type FieldShape,
@@ -32,12 +31,12 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
   const previousEmployee = config.replace
   const [employee, setEmployee] = useState(config.employee)
   const [mode, pick] = useState<WebMode>(config.mode ?? 'transfer')
-  const [practice, setPractice] = useState(!!config.practice)
   const [name, rename] = useState<string>(previousEmployee?.name ?? workKinds[mode].name)
-  const [trigger, setTrigger] = useState<string>(previousEmployee?.trigger ?? workKinds[mode].trigger)
+  const [duty, setDuty] = useState<string>(previousEmployee?.duty ?? workKinds[mode].desc)
+  const [automatic, setAutomatic] = useState(previousEmployee?.automatic ?? true)
   const [urls, updateUrls] = useState({
-    source: config.addresses?.source ?? ((!practice && previousEmployee?.source?.start) || ''),
-    target: config.addresses?.target ?? ((!practice && previousEmployee?.target?.start) || ''),
+    source: config.addresses?.source ?? previousEmployee?.source?.start ?? '',
+    target: config.addresses?.target ?? previousEmployee?.target?.start ?? '',
   })
   const [step, setStep] = useState<'setup' | PageKind | 'confirm'>('setup')
   const [scan, updateScan] = useState<WebPage>()
@@ -51,7 +50,7 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
   const fill = mode !== 'read'
   const first = read ? 'source' : 'target'
   const fields = (scan?.fields ?? []).filter((f) => selected.includes(f.label))
-  const url = (kind: PageKind) => (practice ? trainingSites[kind] : website(urls[kind]))
+  const url = (kind: PageKind) => website(urls[kind])
   const mapped = mode === 'transfer' && step === 'target'
   const ready =
     fields.length > 0 && fields.length <= 12 && (!mapped || fields.every((f) => links[f.label] >= 0))
@@ -63,10 +62,7 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
   }
   function cancel() {
     if (busy) return
-    if (
-      (employee?.target && (finished || (!!session.opened.target && !isPractice(employee)))) ||
-      (!employee && step !== 'setup')
-    ) {
+    if ((employee?.target && (finished || !!session.opened.target)) || (!employee && step !== 'setup')) {
       askRemove('discard')
       return
     }
@@ -86,31 +82,29 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
     const start = url(kind)
     const result = await session.scan(kind, start)
     updateScan({ start, fingerprint: result.fingerprint, fields: result.fields })
-    setSelected(practice ? result.fields.map((f) => f.label) : [])
+    setSelected([])
     const mapping: Record<string, number> = Object.create(null)
     if (kind === 'target' && previous)
       for (const field of result.fields) {
-        const from = practice && field.label === '跟进备注' ? '跟进事项' : field.label
-        mapping[field.label] = previous.fields.findIndex((f) => f.label === from)
+        mapping[field.label] = previous.fields.findIndex((f) => f.label === field.label)
       }
     setLinks(mapping)
   }
-  async function visit(kind: PageKind, previous?: WebPage) {
+  async function visit(kind: PageKind) {
     const start = url(kind)
     await session.open(kind, start)
     updateScan(undefined)
     setStep(kind)
-    if (practice) await recognize(kind, previous)
   }
   function begin() {
-    if (!name.trim() || !trigger.trim()) throw Error('请填写员工名称和接活用语。')
+    if (!name.trim() || !duty.trim()) throw Error('请填写员工名称和日常职责。')
+    if (containsWebAddress(name) || containsWebAddress(duty))
+      throw Error('名称和职责中请勿填写网址，请使用下方的系统网址。')
     if (
-      roster.entries.some(
-        (e) => e.id !== previousEmployee?.id && (e.name === name.trim() || e.trigger === trigger.trim()),
-      ) ||
-      roster.people.some((e) => e.name === name.trim() || e.triggers.includes(trigger.trim()))
+      roster.entries.some((e) => e.id !== previousEmployee?.id && e.name === name.trim()) ||
+      roster.people.some((e) => e.name === name.trim())
     )
-      throw Error('这个名称或接活用语已被使用，请换一个。')
+      throw Error('这个名称已被使用，请换一个。')
     if (read) url('source')
     if (fill) url('target')
     return visit(first)
@@ -121,7 +115,7 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
     if (step === 'source') {
       saveSource(page)
       if (fill) {
-        await visit('target', page)
+        await visit('target')
         return
       }
     } else saveTarget(page)
@@ -132,7 +126,8 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
       {
         id: previousEmployee?.id ?? crypto.randomUUID(),
         name,
-        trigger,
+        duty,
+        automatic,
         mode,
         source,
         target,
@@ -222,7 +217,7 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
           <span className="grow">
             {removePrompt === 'reset'
               ? '将关闭当前窗口。请先在业务系统中保存未完成的内容。'
-              : '关闭练习或业务窗口，放弃这份设置？'}
+              : '关闭业务窗口，放弃这份设置？'}
           </span>
           <Button onClick={() => askRemove(false)}>继续设置</Button>
           <Button className="danger" onClick={removePrompt === 'reset' ? setup : () => setModal(null)}>
@@ -232,26 +227,15 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
       )
     return (
       <>
-        {step === 'setup' ? (
-          <Button
-            className="ghost"
-            disabled={busy}
-            onClick={() => {
-              setPractice(!practice)
-              fail('')
-            }}
-          >
-            {practice ? '改用自己的系统' : '用离线示例'}
-          </Button>
-        ) : (
-          <Button className="ghost" disabled={busy} onClick={() => (practice ? setup() : askRemove('reset'))}>
+        {step !== 'setup' && (
+          <Button className="ghost" disabled={busy} onClick={() => askRemove('reset')}>
             重新设置
           </Button>
         )}
         <span className="grow" />
         {step === 'setup' ? (
           <Button className="primary" icon="right" onClick={() => run(begin)} disabled={busy}>
-            {practice ? '开始练习' : '打开业务窗口'}
+            打开业务窗口
           </Button>
         ) : step === 'confirm' ? (
           <Button className="primary" icon="check" disabled={busy} onClick={() => run(create)}>
@@ -274,7 +258,6 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
       className="web-dialog"
       title={heading}
       icon={workKinds[mode].icon}
-      subtitle={practice ? '离线练习' : undefined}
       close={cancel}
       footer={footer()}
     >
@@ -308,7 +291,7 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
                 change={(key) => {
                   pick(key)
                   rename(workKinds[key].name)
-                  setTrigger(workKinds[key].trigger)
+                  if (duty === workKinds[mode].desc) setDuty(workKinds[key].desc)
                   fail('')
                 }}
               />
@@ -324,59 +307,46 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
                   onChange={(e) => rename(e.target.value)}
                 />
               </Field>
-              <Field label="接活用语" id="web-command" hint="在会话里用这句话开头，自动交给他。">
+              <Field label="日常职责" id="web-duty">
                 <input
-                  id="web-command"
+                  id="web-duty"
                   className="jinput"
                   disabled={busy}
-                  maxLength={40}
-                  value={trigger}
-                  onChange={(e) => setTrigger(e.target.value)}
+                  maxLength={240}
+                  value={duty}
+                  onChange={(e) => setDuty(e.target.value)}
                 />
               </Field>
             </div>
-            {practice ? (
-              <Notice title="用练习页面走一遍" icon="play">
-                示例包含订单列表与客户跟进表，不需要登录，不会联系外部系统。
-              </Notice>
-            ) : (
-              <>
-                {read && address('source')}
-                {fill && address('target')}
-                <small>
-                  仅填写可信系统的 HTTPS
-                  入口，仅打开和保存域名与端口。请自行登录并进入业务页面。支持同源登录、标准表格和有标签的表单。
-                </small>
-              </>
-            )}
+            <Check
+              label="允许主 Agent 按职责安排工作"
+              checked={automatic}
+              change={setAutomatic}
+              disabled={busy}
+            >
+              允许主 Agent 按职责安排工作
+            </Check>
+            <small>开启后，所选模型会收到名称、职责和工作类型。登录状态、网页字段和数据保留在本机。</small>
+            {read && address('source')}
+            {fill && address('target')}
+            <small>
+              仅填写可信系统的 HTTPS
+              入口，仅打开和保存域名与端口。请自行登录并进入业务页面。支持同源登录、标准表格和有标签的表单。
+            </small>
           </>
         )}
         {(step === 'source' || step === 'target') && (
           <>
-            {!practice ? (
-              <WindowLink
-                session={session}
-                kind={step}
-                start={url(step)}
-                onReopen={() => {
-                  updateScan(undefined)
-                  setSelected([])
-                  setLinks({})
-                }}
-              />
-            ) : (
-              <div className="split">
-                <small>练习系统 · {step === 'source' ? '今日订单' : '新建客户跟进'}</small>
-                <Button
-                  className="small ghost"
-                  disabled={busy}
-                  icon="eye"
-                  onClick={() => session.show(step, url(step))}
-                >
-                  查看练习网页
-                </Button>
-              </div>
-            )}
+            <WindowLink
+              session={session}
+              kind={step}
+              start={url(step)}
+              onReopen={() => {
+                updateScan(undefined)
+                setSelected([])
+                setLinks({})
+              }}
+            />
             {!scan ? (
               <Notice title="请在独立窗口自己登录" icon="lock">
                 打开{step === 'source' ? '要查询的单张列表' : '待填写的空白表单'}
@@ -395,15 +365,13 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
                       ? '仅能读取当前页选中的列，最多 50 行。'
                       : '只填空白字段，不点击提交。网页可能自行保存输入。'}
                   </small>
-                  {!practice && (
-                    <Button
-                      className="small"
-                      disabled={busy}
-                      onClick={() => run(() => recognize(step, source))}
-                    >
-                      重新识别
-                    </Button>
-                  )}
+                  <Button
+                    className="small"
+                    disabled={busy}
+                    onClick={() => run(() => recognize(step, source))}
+                  >
+                    重新识别
+                  </Button>
                 </div>
               </>
             )}
@@ -417,7 +385,9 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
               </span>
               <div className="stack tight">
                 <h2 className="wrap">{name}</h2>
-                <small className="wrap">当你说“{trigger}”时自动接手</small>
+                <small className="wrap">
+                  {duty} · {automatic ? '按职责参与' : '仅本机使用'}
+                </small>
               </div>
             </div>
             {source && (
@@ -453,7 +423,7 @@ export function EmployeeDialog({ config }: { config: WebDialog }) {
               </div>
             )}
             <Notice icon="lock" title="仅保存工作设置">
-              在本机保存名称、接活用语、系统入口和字段规则。不保存登录信息和业务记录。后续使用时需要自己登录。
+              系统入口和字段规则保存在本机。每次使用时由你登录并核对业务内容。
             </Notice>
           </>
         )}

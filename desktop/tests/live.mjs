@@ -230,10 +230,9 @@ try {
     delivery.result.usage,
   )
   await click('偏好设置')
-  await click('返回离线示例', dialog)
-  await page.locator('[data-node="T-03"]').waitFor()
-  await click('偏好设置')
-  await click('返回启动配置', dialog)
+  assert.equal(await dialog.getByText('返回离线示例').count(), 0)
+  await click('完成', dialog)
+  await page.reload()
   await page.locator('[data-node="T-01"]').waitFor()
   await page
     .getByRole('button', { name: /服务台 · 英文回复/ })

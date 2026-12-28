@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict'
 import { personalWindow } from './personal-window.mjs'
 
-const sourceURL = 'https://orders.jagent.invalid/'
-const targetURL = 'https://desk.jagent.invalid/'
+import { fixturePage } from './web-fixture.ts'
+const sourceURL = 'https://orders.example.com/'
+const targetURL = 'https://desk.example.com/'
+// No user-facing seed data or testing routes in the shipped browser.
+async function attach(ui) {
+  await ui.app.evaluate(
+    ({ app }, pages) => {
+      app.on('session-created', (session) => {
+        session.protocol.handle('https', (request) => {
+          if (!Object.hasOwn(pages, request.url)) throw Error('Unexpected fixture URL')
+          return new Response(pages[request.url], {
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+            },
+          })
+        })
+      })
+    },
+    { [sourceURL]: fixturePage('source'), [targetURL]: fixturePage('target') },
+  )
+}
+async function authorize(field, click, source) {
+  await click(source ? '识别表头' : '识别表单')
+  const labels = source
+    ? ['订单编号', '客户名称', '来源渠道', '跟进事项', '当前状态']
+    : ['客户名称', '来源渠道', '跟进备注']
+  for (const label of labels) await field('使用' + label).check({ force: true })
+}
 function sites({ app }) {
   const find = (url) => app.windows().find((w) => w.url() === url)
   const target = () => find(targetURL)
@@ -45,14 +72,19 @@ async function menus({ field, page, resize, button, click }) {
   if (!(await button('我的员工').count())) await click('展开侧栏')
   await click('我的员工')
   assert.equal(await page.locator('.web-member').count(), 0)
-  await click('用示例试一遍')
+  await page.locator('.web-kind.transfer').click()
   await field('工作类型').click()
   await page.keyboard.press('Escape')
-  await button('开始练习').waitFor()
+  await button('打开业务窗口').waitFor()
   assert(!(await field('工作类型').evaluate((el) => el.matches(':open'))))
   assert.equal(await field('工作类型').inputValue(), 'transfer')
-  await click('开始练习')
+  await field('来源系统网址').fill(sourceURL)
+  await field('目标系统网址').fill(targetURL)
+  await click('打开业务窗口')
+  await authorize(field, click, true)
   await click('继续设置目标')
+  await authorize(field, click, false)
+  await field('跟进备注的来源').selectOption('3')
   assert.equal(await field('跟进备注的来源').inputValue(), '3')
   await click('核对工作范围')
   assert.equal(await page.locator('.web-member').count(), 0)
@@ -113,21 +145,25 @@ async function flows(ui) {
   await dialog.waitFor({ state: 'hidden' })
   await ui.resize(1192, 774)
   await click('新会话')
-  await chat.fill('请帮我登记订单跟进')
+  await chat.fill('请 @订单跟进助理 处理记录')
   await page.getByText(/仅在本机处理/).waitFor()
   assert.equal(await field('会话模型').count(), 0)
   await click('运行')
+  await click('打开来源系统')
   await click('读取授权列')
   await field('选择记录').selectOption('2')
+  await click('打开目标系统')
   await click('预览填入')
   await click('停止本次')
+  await click('关闭业务窗口')
   await dialog.waitFor({ state: 'hidden' })
-  assert.equal(await chat.inputValue(), '请帮我登记订单跟进')
+  assert.equal(await chat.inputValue(), '请 @订单跟进助理 处理记录')
   await chat.fill('')
   await click('我的员工')
   await page.locator('.web-kind.read').click()
-  await click('用离线示例')
-  await click('开始练习')
+  await field('来源系统网址').fill(sourceURL)
+  await click('打开业务窗口')
+  await authorize(field, click, true)
   await click('核对工作范围')
   await click('确认创建员工')
   await click('读取授权列')
@@ -141,8 +177,9 @@ async function flows(ui) {
   await field('目标系统网址').fill('http://desk.jagent.invalid/')
   await click('打开业务窗口')
   await dialog.getByRole('alert').waitFor()
-  await click('用离线示例')
-  await click('开始练习')
+  await field('目标系统网址').fill(targetURL)
+  await click('打开业务窗口')
+  await authorize(field, click, false)
   await click('核对工作范围')
   await click('确认创建员工')
   await click('读取网页选项')
@@ -153,24 +190,28 @@ async function flows(ui) {
     '展会',
     '官网',
   ])
-  await click('填入示例资料')
+  await field('客户名称').fill('青屿咖啡')
+  await field('来源渠道').selectOption({ label: '门店' })
+  await field('跟进备注').fill('周五回访')
   await click('预览填入')
   await click('返回修改')
   assert.deepEqual(await values(), ['', '', ''])
   await click('停止本次')
+  await click('关闭业务窗口')
   const localDraft = page.locator('aside .draft-thread').filter({ hasText: '本机草稿' })
   await localDraft.click()
   assert.equal(await chat.inputValue(), beforeHiring)
   await click('运行')
-  await click('停止本次')
+  await button('改为发给会话模型').waitFor()
   await chat.fill('')
   await click('新会话')
   await chat.fill('登记资料\n客户名称：青屿咖啡')
   await click('运行')
   await button('改为发给会话模型').waitFor()
   assert.equal(calls.length, 0)
-  await chat.fill('登记客户\n客户名称：青屿咖啡\n来源渠道：门店\n跟进备注：周五回访')
+  await chat.fill('@客户登记助理\n客户名称：青屿咖啡\n来源渠道：门店\n跟进备注：周五回访')
   await click('运行')
+  await click('打开目标系统')
   await click('预览填入')
   await click('确认填入')
   await button('结束本次').waitFor()
@@ -207,7 +248,7 @@ async function guards(ui) {
   assert.equal(await field('工作类型').inputValue(), 'read')
   assert.equal(await field('来源系统网址').inputValue(), sourceURL)
   await field('员工名称').fill('状态统计')
-  await field('接活用语').fill('按状态统计')
+  await field('日常职责').fill('按客户登记状态统计')
   await click('打开业务窗口')
   await click('重新设置')
   await button('关闭并重设').waitFor()
@@ -225,20 +266,33 @@ async function guards(ui) {
   await click('我的员工')
   const member = page.locator('.web-member').filter({ hasText: '状态统计' })
   await member.locator('summary').click()
-  await member.getByRole('button', { name: '重新示范' }).click()
+  await member.getByRole('button', { name: '重新配置' }).click()
   await field('员工名称').fill('不保存此修改')
-  await click('开始练习')
+  await click('打开业务窗口')
   await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click()
   await click('放弃')
   assert.equal(await member.count(), 1)
-  await member.getByRole('button', { name: '重新示范' }).click()
+  await member.getByRole('button', { name: '重新配置' }).click()
+  const ids = () =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('web-employees:'))
+      return JSON.parse(localStorage.getItem(key)).map((e) => e.id)
+    })
+  const oldIds = await ids()
   await field('员工名称').fill('新的状态统计')
-  await click('开始练习')
+  await click('打开业务窗口')
+  await click('识别表头')
+  await field('使用当前状态').check({ force: true })
   await click('核对工作范围')
   await click('确认更新员工')
   await click('停止本次')
   assert.equal(await page.locator('.web-member').count(), 3)
   await member.getByText('新的状态统计', { exact: true }).waitFor()
+  assert.equal(
+    (await ids()).filter((id) => oldIds.includes(id)).length,
+    2,
+    'editing one recipe invalidates only its old receipt',
+  )
   const web = (method, input) =>
     page.evaluate(([method, input]) => window.jagent.web(method, input), [method, input])
   await assert.rejects(web('open', { kind: 'source', start: 'https://not-practice.invalid/' }))
@@ -427,12 +481,12 @@ async function guards(ui) {
   // Stopping a web task keeps a local draft. Removing its employee may not turn it into a prompt.
   await click('新会话')
   const chat = field('会话输入')
-  const text = '登记客户\n客户名称：青屿咖啡'
+  const text = '@客户登记助理\n客户名称：青屿咖啡'
   await chat.fill(text)
   await click('运行')
   await click('停止本次')
   await click('我的员工')
-  const removed = page.locator('.web-member').filter({ hasText: '登记客户' })
+  const removed = page.locator('.web-member').filter({ hasText: '客户登记助理' })
   await removed.locator('summary').click()
   await removed.getByRole('button', { name: '移除员工' }).click()
   await removed.getByRole('button', { name: '确认移除' }).click()
@@ -458,6 +512,14 @@ async function guards(ui) {
 }
 
 await personalWindow(async (ui) => {
-  await flows(ui)
-  await guards(await ui.reopen())
+  try {
+    await attach(ui)
+    await flows(ui)
+    ui = await ui.reopen()
+    await attach(ui)
+    await guards(ui)
+  } catch (e) {
+    await ui.snap('web-fail').catch(() => {})
+    throw e
+  }
 })

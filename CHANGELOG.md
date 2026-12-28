@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0
+
+- Start with one main agent. Create assistants in chat with approval or through **我的员工**. The personal desktop starts empty. Old trigger phrases no longer dispatch work.
+- Let the main agent choose assistants based on the conversation and enabled responsibilities. Follow up to four assignments in chat or a side panel. Take over, stop, or review completed reports without rerunning them.
+- Choose read-only, ask first, workspace edits or full access next to **+**. Elevation requires native confirmation and only covers the current chat and its assigned assistants. New chats, forks and restarts start with approval requests. Terminal commands may affect files outside the selected directory and use the network.
+- Employee creation, MCP calls and web form filling retain separate approval. A rejected assignment skips downstream work. Unrelated branches can finish. A disabled or changed profile cannot use a pending approval.
+- Keep web handoffs on this device. The model can suggest an opted-in web assistant using a short description. Website fields, login state and credentials stay out of that description. Reconfiguring the assistant invalidates prior handoffs.
+- See [Windows setup](docs/en.md), [chat permissions](docs/local-tasks.md), [delegation](docs/auto-team.md) and [release checks](docs/verification.md).
+
 ## 0.11.0
 
 - Tell the main agent about a job and review its `create_employee` proposal in chat. A confirmed profile is saved to your account on this computer. Ask who is available with `list_employees`. A daily report is started by a message. Creating an employee does not schedule unattended work.

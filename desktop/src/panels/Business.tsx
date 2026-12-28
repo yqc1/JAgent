@@ -5,7 +5,6 @@ import { api, useDesk } from '../controller'
 import { riskNames } from '../model'
 import { Button, cx, Empty, Field, Hit, IB, Icon, Modal, Notice, Pill, Select } from '../ui'
 import { RunPane } from '../Runs'
-import { Replenishment } from './Replenishment'
 import { panelBody } from './registry'
 import type { Activity } from './activity'
 
@@ -59,41 +58,33 @@ function StepStatus({
 }
 
 export function Business() {
-  const { board, panel, panels, showPanel, supply } = useDesk()
-  const builtIn = panel === 'plan' && board.template === 'retail'
-  const title = builtIn ? '库存补货' : panels.find((p) => p.id === panel)?.title
+  const { panel, panels, showPanel } = useDesk()
+  const title = panels.find((p) => p.id === panel)?.title
   const options: [string, string][] = panels.map((p) => [p.id, p.title])
-  if (board.template === 'retail') options.unshift(['plan', '补货申请'])
   return (
     <div className="bizPage box-scroll">
       <div className="biz-limit">
         <div className="split bizHead">
           <div className="r gap12">
             <span className="square purple">
-              <Icon name={builtIn ? 'box' : 'panel'} size={25} />
+              <Icon name="panel" size={25} />
             </span>
             <div className="stack tight">
               <h1>{title || '业务面板'}</h1>
-              <small>
-                {builtIn
-                  ? supply
-                    ? supply.warehouse + ' · 联合计划组'
-                    : '正在等待业务数据'
-                  : panels.find((p) => p.id === panel)?.description}
-              </small>
+              <small>{panels.find((p) => p.id === panel)?.description}</small>
             </div>
           </div>
           {options.length > 1 && (
             <Select label="切换业务面板" value={panel} change={showPanel} items={options} />
           )}
         </div>
-        {builtIn ? <Replenishment /> : <Operation key={panel} id={panel} />}
+        <Operation key={panel} id={panel} />
       </div>
     </div>
   )
 }
 function Operation({ id }: { id: string }) {
-  const { runtime, report, refreshRuns, openRun, demo } = useDesk()
+  const { runtime, report, refreshRuns, openRun } = useDesk()
   const [view, setView] = useState<PanelView>()
   const [selected, setSelected] = useState('')
   const [fields, setFields] = useState<Fields>({})
@@ -215,7 +206,7 @@ function Operation({ id }: { id: string }) {
           <Pill icon="plugin" tone="purple">
             {spec.id}
           </Pill>
-          <small>{demo ? '离线样例 · 数据在进程内生效' : runtime.name}</small>
+          <small>{runtime.name}</small>
         </div>
         <IB icon="refresh" label="刷新业务数据" onClick={() => load(false)} disabled={active} />
       </div>

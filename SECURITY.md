@@ -13,7 +13,7 @@ JAgent is a trusted local development toolkit. The CLI and demo bind to loopback
 
 The main agent and assigned employees in personal desktop chat can read the active folder and its Git history. Paths, text, requests, tool results and selected briefs can reach the configured model. Keep secrets outside that folder. Name filters cannot identify every sensitive file. The default folder belongs to this profile. Selecting an external folder does not reauthorize it on restart.
 
-File changes and shell requests are confirmed individually. **Bash and PowerShell run with your OS privileges, without process isolation.** A command can access other directories, use the network or launch other processes. Inspect the entire script, binary and working directory. Disable terminal access on untrusted tasks. Cancellation and timeouts make a best effort to stop descendants and cannot undo earlier effects. Use a separate OS user or isolated machine when you need a security boundary.
+By default, file changes and shell requests are confirmed individually. Workspace mode allows direct file edits. Full access additionally permits commands after a native confirmation. These choices cover the current chat and its delegated workers only. New chats, forks, workspace changes and restarts reset the choice. A change applies to the next send. Stop an active run to interrupt it. Hiring, MCP requests and business websites have separate checks. **Bash and PowerShell run with your OS privileges, without process isolation.** A command can access other directories, use the network or launch other processes. Inspect the entire script, binary and working directory. Disable terminal access on untrusted tasks. Cancellation and timeouts make a best effort to stop descendants and cannot undo earlier effects. Use a separate OS user or isolated machine when you need a security boundary.
 
 A desktop creation tool cannot write until its proposal is approved. The trusted host checks the roster revision, and checks the active identity and brief before dispatch. Do not expose host credentials or employee-directory operations to untrusted clients. Rejecting a proposal has no effect on earlier approved changes.
 
@@ -43,7 +43,7 @@ JAgent 用于受信任的本地开发环境。提供模型和文件访问前，�
 - 文件会话以明文 JSON 保存用户输入、回答、工具参数和工具结果。事件里可能包含审批参数、路径和模型文本。存储在访问受控的独立目录，按需清除。CLI 和服务配置只引用环境变量名。桌面手动输入的模型凭据由系统安全存储加密后保留，仍应保护当前系统账户，防止其他本机程序访问。禁止把密钥放入项目配置、任务、MCP 启动参数、技能或提示词。
 - Electron 主进程通过子进程输入管道向本机 Java 服务传递临时令牌。渲染进程只拿到约定的操作接口。React 面板扩展与主应用具有相同的前端权限，打包前应审查其源码。不要装载未知来源的扩展或分发含凭据的工作区。
 - 任务板、收件记录、交付内容、命令回执、历史会话和本地模板可能包含敏感数据，应用不提供磁盘加密。请把状态目录放在工具工作区之外，限制同一目录只有一个服务写入。任务通信范围控制传给 Agent 的上下文，工作区所有者可以读取完整历史。
-- 桌面主 Agent 和已确认的本地员工默认可以读取当前工作目录、查询环境和 Git，写入与终端命令需逐次确认。退出后回到本账号的「工作文件」。外部目录、技能与 MCP 服务仅对当前连接生效。Bash 和 PowerShell 按当前系统账户权限运行，可访问目录之外的文件和网络。请核对完整命令。只读选项会同时关闭终端。读取的文件、技能与工具结果可能发送至当前模型。工作目录以外的独立技能和 MCP 配置也应来自可信来源。MCP 进程具备当前用户的本机权限，逐次确认只约束 JAgent 发起的工具调用，不会隔离进程自身的行为。避免在启动参数中传递隐私信息。
+- 桌面主 Agent 和已确认的本地员工默认可以读取当前工作目录、查询环境和 Git，写入与终端命令默认逐次确认。工作区自动允许直接使用文件写入工具，完全访问还允许直接运行命令。提升权限需在系统对话框确认，仅限本会话主 Agent 和受派员工，下一次发送时生效。新会话、分支、切换目录或重启时恢复默认。已执行的任务不会因改档自动停止。创建员工、MCP 工具调用、网页填入独立确认。退出后回到本账号的「工作文件」。外部目录、技能与 MCP 服务仅对当前连接生效。Bash 和 PowerShell 按当前系统账户权限运行，可访问目录之外的文件和网络。请核对完整命令。只读选项会同时关闭终端。读取的文件、技能与工具结果可能发送至当前模型。工作目录以外的独立技能和 MCP 配置也应来自可信来源。MCP 进程具备当前用户的本机权限，逐次确认只约束 JAgent 发起的工具调用，不会隔离进程自身的行为。避免在启动参数中传递隐私信息。
 - 指派时确认敏感能力只影响本次可选工具范围。执行阶段仍按服务端策略审批。恢复和重试前核对外部业务记录，在写入端实现鉴权、数据版本校验和幂等。
 - 取消和失败只回滚对话提交。已发送的请求、已写文件和其他外部副作用不自动撤销。第三方扩展需响应中断并调用 `context.check()`。
 

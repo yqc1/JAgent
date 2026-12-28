@@ -1,3 +1,4 @@
+import { webProfiles } from '../shared/web-employee'
 import {
   app,
   BrowserWindow,
@@ -20,6 +21,7 @@ import { identity, loginRequired } from './login-policy'
 import { keyed, checkProfile, type AccessState } from '../shared/access'
 import type { IdentityAction } from '../shared/identity'
 
+import { permissions, type PermissionLevel } from '../shared/permissions'
 import { LocalDialogs } from './local-dialogs'
 import { WebWindows } from './web-windows'
 import type { LocalKind, LocalRequest } from '../shared/local'
@@ -122,6 +124,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
 }
 
 function unsubscribeAll() {
+  service?.grants?.reset()
   webpages.reset()
   for (const controller of subscriptions.values()) controller.abort()
   subscriptions.clear()
@@ -236,7 +239,49 @@ function installModels() {
     if (!folder) throw Error('未连接本地任务目录')
     return local.reveal(folder)
   })
-  ipcMain.handle('local:choose', async (event, kind: LocalKind | 'example') => {
+  ipcMain.handle(
+    'local:permission',
+    async (event, namespace: string, session: string, level?: PermissionLevel) => {
+      const win = authorize(event)
+      const profile = workspace()
+      const target = service
+      const scope = target?.info.workspace
+      if (
+        !target?.grants ||
+        !target.info.personal ||
+        !target.authority ||
+        !scope ||
+        namespace !== target.info.namespace
+      )
+        throw Error('请先连接个人工作区。')
+      if (level === undefined) return target.grants.get(session)
+      const changed = await target.grants.change(session, level, async () => {
+        const full = level === 'full'
+        const reply = await dialog.showMessageBox(win, {
+          type: full ? 'warning' : 'question',
+          title: 'JAgent · 当前会话的访问权限',
+          message: full ? '允许完全访问这台电脑？' : '切换到“' + permissions[level].name + '”？',
+          detail: [
+            full
+              ? '命令将以你的系统账号运行，可以修改或删除工作目录外的文件、访问网络，且不会再逐条请求批准。'
+              : permissions[level].description,
+            '适用于当前会话的主 Agent 和受派员工。从下一次发送开始生效，正在执行的任务保持原权限。',
+            '创建员工、MCP 工具和业务提交仍须单独确认。新会话、切换工作区或重启后恢复默认。',
+            '工作目录　' + scope.path,
+            '会话　' + session,
+          ].join('\n\n'),
+          buttons: ['取消', full ? '允许完全访问' : '确认切换'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true,
+        })
+        return reply.response === 1 && !quitting && target === service && active === profile && trusted(event)
+      })
+      if (target !== service || active !== profile) throw Error('连接已变化，请重新打开会话。')
+      return changed
+    },
+  )
+  ipcMain.handle('local:choose', async (event, kind: LocalKind) => {
     const win = authorize(event)
     const { local } = workspace()
     if (!service?.info.personal) throw Error('请先启用个人模型')
@@ -387,7 +432,25 @@ function installApi() {
       if (active !== p || !p.ready || target !== service) throw Error('此会话已结束')
       return snapshot
     }
-    const result = await request(target.root, target.token, route(method, payload))
+    const outgoing = route(method, payload)
+    let authority: string | undefined
+    if (method === 'start' && target.grants && target.info.personal) {
+      if (target !== service || switching) throw Error('会话已过期，请重新发送。')
+      const body = outgoing[1] as Methods['start'][0]
+      if (body.worker === 'assistant' && body.session && !body.record) {
+        const level = target.grants.forRun(body.session, (payload as Methods['start'][0]).displayedAccess)
+        const web =
+          level !== 'read' && body.autoTeam && !body.employees
+            ? webProfiles((payload as Methods['start'][0]).webEmployees ?? [])
+            : []
+        if (level !== 'ask' || web.length) {
+          if (!target.authority) throw Error('未授权的工作区。')
+          authority = target.authority
+          outgoing[1] = { ...body, desktopAccess: level, ...(web.length ? { webEmployees: web } : {}) }
+        }
+      }
+    }
+    const result = await request(target.root, target.token, outgoing, authority)
     if (active !== p || !p.ready) throw Error('此会话已结束')
     if (method === 'health' && target.info.localModel) {
       return { ...result, inference: (await p.models.ready()) ? 'ready' : 'unavailable' }
@@ -424,14 +487,12 @@ function installApi() {
     main?.setBackgroundColor(mode === 'light' ? '#fafafa' : '#101116')
   })
   ipcMain.handle('jagent:connect', async (event, kind: ConnectionKind) => {
-    if (!trusted(event) || !main || switching || !['demo', 'config', 'restart', 'startup'].includes(kind))
-      return null
+    if (!trusted(event) || !main || switching || !['config', 'restart', 'startup'].includes(kind)) return null
     const p = workspace()
     const { models } = p
     switching = true
     try {
       if (kind === 'startup' && (!hasStartup || !service?.info.canRestore)) return null
-      // Restart the current connection, including a demo opened from a configured startup.
       const personalRestart = kind === 'restart' && !!service?.info.personal
       const restore =
         kind === 'startup' || (kind === 'restart' && (!service || service.info.mode === 'external'))
@@ -571,7 +632,7 @@ function createWindow() {
               && !document.querySelector('.shell')
               && await denied(()=>window.jagent.call('runtime'))
               && await denied(()=>window.jagent.modelBook())
-              && await denied(()=>window.jagent.connect('demo'))
+              && await denied(()=>window.jagent.connect('restart'))
           }
           await new Promise(resolve=>setTimeout(resolve,100))
         }

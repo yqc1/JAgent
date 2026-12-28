@@ -1,4 +1,23 @@
-import { hasLoginLink } from './web-employee.ts'
+// Keep chat and saved website recipes in sync on session identifiers, including
+// servlet URL rewriting. Also check escaped names before any model routing.
+export function hasLoginLink(value: string) {
+  let link = value
+  for (let i = 0; i < 3; i++) {
+    if (
+      /(?:https?:)?\/\/[^/\s]*@|[?&#;](?:key|sig|sid|sso|jwt|sso[-_]?ticket|auth)(?:=|%|:)|[?&#/;](?:j?session(?:[-_]?id)?|(?:api|access|private|secret)[-_]?key|(?:refresh|access|auth|id|api|bearer|csrf|session)?[-_]?token|magic[-_]?link|password|passwd|ticket|(?:oauth|auth)?[-_]?code|assertion|samlresponse|client[-_]?secret|signature|x-amz-signature)(?:[=/:;?&#]|%|$)/i.test(
+        link,
+      )
+    )
+      return true
+    if (!/%[0-9a-f]{2}/i.test(link)) break
+    try {
+      link = decodeURIComponent(link)
+    } catch {
+      return true
+    }
+  }
+  return false
+}
 
 export function unsafeLink(text: string) {
   // Users often paste a bare internal host (with no https:// prefix).

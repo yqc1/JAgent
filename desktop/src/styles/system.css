@@ -102,13 +102,6 @@
 .ja .ib.round {
   border-radius: 999px;
 }
-.ja .btn.focus-demo,
-.ja .jinput.focus-demo {
-  box-shadow: var(--halo);
-  border-color: var(--action);
-  outline: 1px solid var(--purple);
-  outline-offset: 1px;
-}
 .ja .dot {
   width: 6px;
   height: 6px;

@@ -11,7 +11,9 @@ export async function personalWindow(run, reply) {
   const data = temporaryDirectory('personal')
   const calls = []
   const errors = []
-  const server = createServer(async (req, res) => {
+  // Keep the loopback provider available across the native permission dialog.
+  // Node's short idle cutoff can collide with the next Java tool result.
+  const server = createServer({ keepAliveTimeout: 60000 }, async (req, res) => {
     try {
       assert.equal(req.url, '/v1/chat/completions')
       assert(!req.headers.authorization)

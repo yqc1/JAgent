@@ -2,7 +2,6 @@ import { useState } from 'react'
 import {
   draftValues,
   employeeMessage,
-  isPractice,
   mappedValues,
   sameRecord,
   summarize,
@@ -88,7 +87,6 @@ export function WebRun({ employee, session, original, complete, finished, close,
   const { setModal } = useDesk()
   const { source, target, mode, mapping } = employee
   const { busy, error, run, fail } = session
-  const practice = isPractice(employee)
   const [options, updateOptions] = useState<{ handle: string; items: Map<string, string[]> }>()
   const [sheet, setSheet] = useState<Sheet>()
   const [index, pick] = useState(-1)
@@ -98,11 +96,10 @@ export function WebRun({ employee, session, original, complete, finished, close,
   })
   const chosen = sheet?.rows[index]
   const ready = target && values.length === target.fields.length && values.every((v) => v.trim())
-  const canRead = !!source && (practice || session.opened.source === source.start)
-  const canFill = !!target && (practice || session.opened.target === target.start)
+  const canRead = !!source && session.opened.source === source.start
+  const canFill = !!target && session.opened.target === target.start
   const kind = workKinds[mode]
   async function scan(place: PageKind, page: WebPage) {
-    if (practice && session.opened[place] !== page.start) await session.open(place, page.start)
     return session.scan(place, page.start, page)
   }
   const dropdowns = target?.fields.filter((f) => f.type === 'select') ?? []
@@ -233,7 +230,7 @@ export function WebRun({ employee, session, original, complete, finished, close,
     <Modal
       className="web-dialog"
       title={employee.name}
-      subtitle={practice ? '离线练习' : kind.label}
+      subtitle={kind.label}
       icon={kind.icon}
       close={close}
       footer={footer()}
@@ -267,10 +264,8 @@ export function WebRun({ employee, session, original, complete, finished, close,
               ))}
             </div>
             {finished ? (
-              <Notice title={practice ? '练习结束，看看填写结果' : '请接手检查原网页'} icon="check">
-                {practice
-                  ? '这是练习系统，已禁用提交。'
-                  : '请在业务窗口核对并自行决定是否提交，网页也可能自动保存输入。'}
+              <Notice title="请接手检查原网页" icon="check">
+                请在业务窗口核对并自行决定是否提交，网页也可能自动保存输入。
               </Notice>
             ) : (
               <Notice tone="amber" title="仅填入空白字段，不点击提交" icon="shield">
@@ -282,10 +277,10 @@ export function WebRun({ employee, session, original, complete, finished, close,
           <>
             {source && (
               <>
-                {!practice && <WindowLink kind="source" session={session} start={source.start} />}
+                <WindowLink kind="source" session={session} start={source.start} />
                 {!sheet ? (
                   <div className="stack gap10">
-                    <h2>{practice ? '读取练习订单' : '请先登录并打开列表页'}</h2>
+                    <h2>请先登录并打开列表页</h2>
                     <small>只读下列字段，最多 50 行。读取的内容仅在本次操作中使用。</small>
                     <div className="r gap6 wrap">
                       {source.fields.map((f) => (
@@ -340,7 +335,7 @@ export function WebRun({ employee, session, original, complete, finished, close,
             )}
             {target && (!source || chosen) && (
               <>
-                {!practice && <WindowLink kind="target" session={session} start={target.start} />}
+                <WindowLink kind="target" session={session} start={target.start} />
                 {!source && (
                   <>
                     <div className="split gap10">
@@ -348,21 +343,6 @@ export function WebRun({ employee, session, original, complete, finished, close,
                       {!!dropdowns.length && (
                         <Button className="small" disabled={busy || !canFill} onClick={() => run(getOptions)}>
                           {options ? '更新网页选项' : '读取网页选项'}
-                        </Button>
-                      )}
-                      {practice && values.every((v) => !v) && (
-                        <Button
-                          className="small tonal"
-                          onClick={() =>
-                            setValues(
-                              draftValues(
-                                target.fields,
-                                '客户名称：春山书店；来源渠道：展会；跟进备注：周五确认到货时间',
-                              ),
-                            )
-                          }
-                        >
-                          填入示例资料
                         </Button>
                       )}
                     </div>
@@ -414,15 +394,11 @@ export function WebRun({ employee, session, original, complete, finished, close,
                         )
                       })}
                     </div>
-                    <small>
-                      下次在会话里说“{employee.trigger}”，另起一行按“{target.fields[0].label}
-                      ：内容”的格式提供资料。
-                    </small>
+                    <small>请在这里填写本次业务数据，输入内容只在本机处理。</small>
                   </>
                 )}
                 <small>
-                  {!practice && '请在目标窗口打开空白表单。'}
-                  预览不写入。网页内会比对同表单的其他控件，防止填错单据。
+                  请在目标窗口打开空白表单。 预览不写入。网页内会比对同表单的其他控件，防止填错单据。
                 </small>
               </>
             )}

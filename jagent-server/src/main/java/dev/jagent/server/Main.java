@@ -66,7 +66,8 @@ public final class Main {
             switch (command) {
                 case "serve" -> {
                     if (state != null) backend.collaboration(dev.jagent.team.board.BoardStore.directory(state.resolve("boards")));
-                    serve(backend, Integer.parseInt(flags.getOrDefault("--port", "7071")), flags.containsKey("--managed"));
+                    serve(backend, Integer.parseInt(flags.getOrDefault("--port", "7071")), flags.containsKey("--managed"),
+                            flags.containsKey("--desktop-grants"));
                 }
                 case "list" -> System.out.println(Json.write(backend.workers()));
                 case "panels" -> System.out.println(Json.write(flags.containsKey("--panel")
@@ -101,7 +102,7 @@ public final class Main {
         for (int i = 1; i < args.length; i++) {
             String name = args[i];
             String value = switch (name) {
-                case "--trace", "--json", "--demo", "--managed" -> "true";
+                case "--trace", "--json", "--demo", "--managed", "--desktop-grants" -> "true";
                 case "--state", "--config", "--worker", "--session", "--port", "--task", "--panel", "--action", "--input" -> {
                     if (++i == args.length) throw new IllegalArgumentException("Missing value for " + name);
                     yield args[i];
@@ -134,9 +135,14 @@ public final class Main {
         }
     }
 
-    private static void serve(Backend backend, int port, boolean managed) throws Exception {
-        String token = managed ? new java.io.BufferedReader(new java.io.InputStreamReader(
-                System.in, java.nio.charset.StandardCharsets.US_ASCII)).readLine() : System.getenv("JAGENT_TOKEN");
+    private static void serve(Backend backend, int port, boolean managed, boolean desktopGrants) throws Exception {
+        if (desktopGrants && !managed) throw new IllegalArgumentException("Desktop grants require a managed connection");
+        var pipe = new java.io.BufferedReader(new java.io.InputStreamReader(
+                System.in, java.nio.charset.StandardCharsets.US_ASCII));
+        String token = managed ? pipe.readLine() : System.getenv("JAGENT_TOKEN");
+        String authority = desktopGrants ? pipe.readLine() : null;
+        if (desktopGrants && (authority == null || authority.isBlank()))
+            throw new IllegalArgumentException("Missing desktop authority");
         if (managed && (token == null || token.isBlank())) throw new IllegalArgumentException("Missing desktop handshake");
         boolean generated = token == null || token.isBlank();
         if (generated) {
@@ -144,7 +150,7 @@ public final class Main {
             new SecureRandom().nextBytes(random);
             token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
         }
-        try (var api = new LocalApi(backend, port, token)) {
+        try (var api = new LocalApi(backend, port, token, authority)) {
             api.start();
             System.out.println("JAgent API http://127.0.0.1:" + api.port() + "/v1");
             if (generated) System.err.println("Local bearer token (keep private): " + token);
@@ -155,7 +161,7 @@ public final class Main {
             }));
             if (managed) {
                 // A desktop parent's pipe closes even on abnormal exit.
-                while (System.in.read() != -1) { }
+                while (pipe.read() != -1) { }
             } else done.await();
         }
     }

@@ -111,9 +111,6 @@ writeFileSync(
 )
 // Explicitly ship the production host and the renderer, never the separately bundled test harness.
 for (const folder of ['host', 'view']) copyTree(join(desktop, 'dist', folder), join(app, 'dist', folder))
-for (const source of ['files', 'skills']) {
-  copyTree(join(project, 'examples', 'daily', source), join(resources, 'daily', source))
-}
 copyFileSync(jar, join(resources, 'jagent.jar'))
 copyFileSync(join(project, 'LICENSE'), join(image, 'LICENSE-JAgent.txt'))
 copyFileSync(join(project, 'SECURITY.md'), join(image, 'SECURITY.md'))
@@ -152,15 +149,8 @@ checked(jlink, [
   '--output',
   runtime,
 ])
-const demo = checked(join(runtime, 'bin', 'java.exe'), [
-  '-jar',
-  join(resources, 'jagent.jar'),
-  'demo',
-  '--worker',
-  'lead',
-  '--json',
-])
-if (JSON.parse(demo).status !== 'SUCCEEDED') throw Error('Bundled Java demo did not finish.')
+const help = checked(join(runtime, 'bin', 'java.exe'), ['-jar', join(resources, 'jagent.jar'), '--help'])
+if (!help.includes('JAgent') || !help.includes('--config')) throw Error('Bundled Java CLI did not start.')
 
 const archive = join(output, id + '.zip')
 console.log('Creating portable archive…')
@@ -171,11 +161,10 @@ checked(jarTool, ['--create', '--no-manifest', '--file', archive, '-C', output, 
 const entries = new Set(
   checked(jarTool, ['-J-Dstdout.encoding=UTF-8', '--list', '--file', archive]).split(/\r?\n/),
 )
-const practice = join('resources', 'daily', 'files')
-const samples = readdirSync(join(project, 'examples', 'daily', 'files'))
-for (const name of samples) {
-  if (!entries.has('JAgent/resources/daily/files/' + name)) throw Error('Missing UTF-8 ZIP entry: ' + name)
-}
+if ([...entries].some((name) => name.startsWith('JAgent/resources/daily/')))
+  throw Error('Personal workspaces must start without sample files.')
+const verifyFiles = ['resources/jagent.jar', 'resources/app/dist/host/main.cjs', 'README.md']
+for (const name of verifyFiles) if (!entries.has('JAgent/' + name)) throw Error('Missing ZIP entry: ' + name)
 const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
 writeFileSync(archive + '.sha256', digest + '  ' + id + '.zip\n')
 const unpack = temporaryDirectory('release')
@@ -198,10 +187,9 @@ try {
     // Do not load PowerShell 7 modules into the Windows PowerShell 5.1 process.
     { PSModulePath: join(powerShell, 'Modules'), JAGENT_VERIFY_ZIP: archive },
   )
-  for (const name of samples) {
-    const actual = readFileSync(join(unpack.path, 'JAgent', practice, name))
-    if (!actual.equals(readFileSync(join(image, practice, name))))
-      throw Error('Changed practice file: ' + name)
+  for (const name of verifyFiles) {
+    const actual = readFileSync(join(unpack.path, 'JAgent', name))
+    if (!actual.equals(readFileSync(join(image, name)))) throw Error('Changed release file: ' + name)
   }
   const test = join(unpack.path, 'JAgent', 'JAgent.exe')
   const smoke = checked(test, ['--verify-desktop'], unpack.path, 40000)

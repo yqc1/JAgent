@@ -51,7 +51,7 @@ test('metadata and agent routing edits do not run a paid probe', () => {
   const updated = {
     ...book({ ...entry, name: 'New title' }),
     autoStart: false,
-    bindings: { facts: entry.id },
+    bindings: { assistant: entry.id },
   }
   assert.equal(checkProfile(updated, book(), false).verify, false)
   assert.equal(checkProfile(book({ ...entry, model: 'different' }), book(), false).verify, true)

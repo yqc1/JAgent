@@ -2,7 +2,6 @@ import { BrowserWindow, ipcMain, session, type IpcMainInvokeEvent } from 'electr
 import { createHash, randomUUID } from 'node:crypto'
 import {
   checkFields,
-  trainingSites,
   website,
   type WebMethods,
   type PageKind,
@@ -10,7 +9,6 @@ import {
   type FieldShape,
 } from '../shared/web-employee'
 import { operatePage, pageErrors, type PageCommand } from './web-controls'
-import { practicePage } from './web-practice'
 
 type Approval = { id: string; expires: number; fields: FieldShape[]; values: string[] }
 interface Site {
@@ -67,9 +65,6 @@ export class WebWindows {
     const { kind } = input
     if (kind !== 'source' && kind !== 'target') throw Error('请选择来源或目标页面。')
     const start = website(input.start)
-    const practice = start === trainingSites[kind]
-    if (!practice && (this.hidden || Object.values(trainingSites).includes(start)))
-      throw Error('请使用对应的练习系统。')
     const origin = new URL(start).origin
     for (const [id, old] of this.sites) if (old.kind === kind) this.close(id)
     const id = randomUUID()
@@ -78,21 +73,10 @@ export class WebWindows {
     scope.setPermissionCheckHandler(() => false)
     scope.on('will-download', (event) => event.preventDefault())
     scope.setDevicePermissionHandler(() => false)
-    if (practice) {
-      scope.protocol.handle('https', (req) =>
-        req.url === start
-          ? new Response(practicePage(kind), { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
-          : new Response('', { status: 404 }),
-      )
-    }
     scope.webRequest.onBeforeRequest((request, done) => {
       const url = request.url
       const target = request.resourceType === 'mainFrame' || request.resourceType === 'subFrame'
-      const allow = practice
-        ? url === start
-        : target
-          ? sameOrigin(url, origin)
-          : /^(?:https|wss|data|blob):/.test(url)
+      const allow = target ? sameOrigin(url, origin) : /^(?:https|wss|data|blob):/.test(url)
       done({ cancel: !allow })
     })
     const win = new BrowserWindow({
@@ -140,7 +124,6 @@ export class WebWindows {
     win.on('closed', () => {
       this.sites.delete(id)
       this.discard(site)
-      if (practice) scope.protocol.unhandle('https')
       void scope.clearStorageData().catch(() => {})
       void scope.closeAllConnections().catch(() => {})
     })
@@ -153,7 +136,7 @@ export class WebWindows {
       }
       if (parent.isDestroyed() || this.find(id) !== site || !sameOrigin(wc.getURL(), origin))
         throw Error(changed)
-      if (!this.hidden && !practice) win.show()
+      if (!this.hidden) win.show()
       return id
     } catch {
       this.close(id)

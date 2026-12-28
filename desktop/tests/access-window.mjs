@@ -102,15 +102,15 @@ export async function locked(page, stage) {
       () => api.call('employeeDirectory', { namespace: 'none' }),
       () => api.call('saveEmployees', { namespace: 'none', snapshot: { revision: 0, entries: [] } }),
       () => api.call('boards'),
-      () => api.connect('demo'),
+      () => api.sessionAccess('other', 'chat', 'full'),
       () => api.connect('config'),
       () => api.connect('restart'),
       () => api.connect('startup'),
-      () => api.pickLocal('example'),
+      () => api.pickLocal('files'),
       () => api.openLocal(null),
       () => api.showLocal(),
       () => api.pickModelFile('server'),
-      () => api.web('open', { kind: 'source', start: 'https://orders.jagent.invalid/' }),
+      () => api.web('open', { kind: 'source', start: 'https://orders.example.com/' }),
     ]
     if (s === 'login')
       attempts.push(

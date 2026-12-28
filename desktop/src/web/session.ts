@@ -56,7 +56,7 @@ export function useWebSession() {
     const result = await api.web('scan', { handle: id })
     if (expected) {
       if (result.fingerprint !== expected.fingerprint)
-        throw Error('页面与示范时不同。请打开原页面，若系统已改版，请重新示范。')
+        throw Error('页面与配置时不同。请打开原页面，若系统已改版，请重新配置。')
       checkFields(expected.fields, result.fields)
     }
     return { ...result, handle: id }

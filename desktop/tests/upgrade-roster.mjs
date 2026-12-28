@@ -43,8 +43,7 @@ await personalWindow(async (initial) => {
   assert.deepEqual(snapshot, {
     revision: 1,
     entries: [
-      { ...weekly, triggers: ['周报'] },
-      { ...cost, triggers: ['费用'] },
+      ...[weekly, cost].map(({ triggers, ...person }) => ({ ...person, automatic: triggers.length > 0 })),
     ],
   })
   assert.equal(await page.evaluate((key) => localStorage.getItem(key), storage), raw)

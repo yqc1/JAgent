@@ -1,32 +1,16 @@
 import { useEffect, useState } from 'react'
 import { api, useDesk } from './controller'
-import {
-  Button,
-  Empty,
-  Face,
-  Field,
-  Hit,
-  Icon,
-  KV,
-  Modal,
-  Notice,
-  Options,
-  Pill,
-  Select,
-  State,
-  time,
-} from './ui'
+import { Button, Empty, Face, Field, Hit, Icon, KV, Modal, Notice, Options, Pill, State, time } from './ui'
 import { taskBy } from './model'
 import { EmployeeForm } from './web/TextEmployee'
 import { EmployeeDialog } from './web/EmployeeDialog'
 import { TeamPlanner } from './TeamPlanner'
 import { Account } from './Account'
-import { ExercisePicker, ReworkDialog, artifactText } from './Review'
+import { ReworkDialog, artifactText } from './Review'
 import { AssignmentDialog } from './Assignment'
 import { RunDialog } from './Runs'
 import { ModelSettings } from './ModelSettings'
 import { LocalTasks } from './LocalTasks'
-import { ConfirmPlan } from './panels/Replenishment'
 
 export function Dialogs() {
   const { modal } = useDesk()
@@ -36,8 +20,6 @@ export function Dialogs() {
       return <EmployeeForm config={modal} />
     case 'web':
       return <EmployeeDialog config={modal} />
-    case 'examples':
-      return <ExercisePicker />
     case 'rework':
       return <ReworkDialog task={modal.task} />
     case 'teamPlan':
@@ -48,8 +30,6 @@ export function Dialogs() {
       return <AssignmentDialog modal={modal} />
     case 'run':
       return <RunDialog id={modal.id} />
-    case 'confirmPlan':
-      return <ConfirmPlan intent={modal.intent} />
     case 'artifact':
       return <ArtifactDialog id={modal.id} />
     case 'review':
@@ -72,25 +52,8 @@ export function Dialogs() {
 }
 
 function NewTask() {
-  const {
-    demo,
-    presets,
-    setModal,
-    enter,
-    report,
-    openChat,
-    workers,
-    assignment,
-    board,
-    review,
-    runtime,
-    page,
-    library,
-  } = useDesk()
+  const { setModal, enter, report, openChat, workers, assignment, board, review, runtime } = useDesk()
   const [name, setName] = useState('')
-  const [template, setTemplate] = useState<'blank' | 'retail'>('blank')
-  const choices = presets.retail ?? []
-  const [preset, setPreset] = useState(choices[0]?.id ?? '')
   const [saving, setSaving] = useState(false)
   async function create() {
     if (!name.trim() || saving) return
@@ -99,8 +62,7 @@ function NewTask() {
       const next = await api.call('create', {
         id: crypto.randomUUID(),
         title: name.trim(),
-        template,
-        preset: template === 'retail' && preset ? preset : undefined,
+        template: 'blank',
       })
       enter(next)
     } catch (e) {
@@ -140,47 +102,7 @@ function NewTask() {
             }}
           />
         </Field>
-        {demo && (
-          <Options
-            label="创建方式"
-            value={template}
-            items={[
-              ['blank', '空白协作', 'hub'],
-              ['retail', '补货示例', 'box'],
-            ]}
-            change={setTemplate}
-          />
-        )}
-        {template === 'retail' && choices.length > 0 && (
-          <Field id="preset-record" label="补货商品" hint="库存、采购单和出库明细来自当前服务。">
-            <Select
-              id="preset-record"
-              label="补货商品"
-              value={preset}
-              change={setPreset}
-              items={choices.map((choice) => [choice.id, choice.label])}
-            />
-          </Field>
-        )}
         <div className="divider" />
-        {runtime.personal &&
-          !runtime.localTasks &&
-          page === 'chat' &&
-          library.roles.some((r) => r.id === 'facts') &&
-          !review && (
-            <Hit
-              className="desk-item"
-              icon="flow"
-              aria-label="手动分工"
-              onClick={() => setModal({ kind: 'teamPlan' })}
-            >
-              <span className="stack tight grow">
-                <b>手动分工</b>
-                <small>客户咨询示例 · 带入会话草稿，在当前看板上调整分工和权限</small>
-              </span>
-              <Icon name="right" />
-            </Hit>
-          )}
         {!review && (
           <Hit className="desk-item" onClick={() => assignment()} icon="userplus">
             <span className="stack tight grow">
@@ -416,7 +338,7 @@ function BackendDetails() {
               <small>
                 {health.inference === 'ready'
                   ? '切换工作区或关闭窗口时释放模型。'
-                  : '可先切换至离线示例，再选择「返回启动配置」重新加载模型。'}
+                  : '请检查模型配置后重新连接。'}
               </small>
             </>
           ) : (
@@ -433,9 +355,9 @@ function BackendDetails() {
 }
 
 function Settings() {
-  const { runtime, setModal, mode, setMode, connect, working, demo } = useDesk()
+  const { runtime, setModal, mode, setMode, connect, working } = useDesk()
   const [busy, setBusy] = useState(false)
-  async function select(kind: 'config' | 'demo' | 'startup') {
+  async function select(kind: 'config' | 'startup') {
     setBusy(true)
     try {
       await connect(kind)
@@ -481,14 +403,7 @@ function Settings() {
               本地任务
             </Button>
           )}
-          {demo ? (
-            <Notice title="离线示例使用本地规则" icon="info">
-              内置库存与售后记录是示例数据。可试用 /ask 问题、/send T-01 消息，或用 /ask-peer T-02 问题
-              等待另一个执行任务回复。可在「模型与服务」中连接模型。
-            </Notice>
-          ) : (
-            <small>当前模型、工具和可访问的目录由本机服务提供。</small>
-          )}
+          <small>当前模型、工具和可访问的目录由本机服务提供。</small>
           <div className="r wrap">
             <Button icon="folder" disabled={busy || working} onClick={() => select('config')}>
               加载配置文件
@@ -496,11 +411,6 @@ function Settings() {
             {runtime.canRestore && (
               <Button icon="refresh" disabled={busy || working} onClick={() => select('startup')}>
                 返回启动配置
-              </Button>
-            )}
-            {runtime.mode !== 'demo' && (
-              <Button icon="monitor" disabled={busy || working} onClick={() => select('demo')}>
-                返回离线示例
               </Button>
             )}
           </div>

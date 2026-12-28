@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { changeAgent, exampleTeam, collaborationSample } from '../src/plan-roles.ts'
+import { changeAgent } from '../src/plan-roles.ts'
 
 const step = {
   id: 'T-03',
@@ -56,15 +56,4 @@ test('reassigning a preview uses the new model and only original, authorized, ve
   assert.equal(changeAgent(custom, library, 'policy').spec.prompt, 'custom')
   assert.deepEqual(changeAgent(custom, library, 'policy').spec.tools, [])
   for (const key of ['missing', 'reply', 'facts']) assert.equal(changeAgent(step, library, key), step)
-})
-test('the customer exercise never replaces an edited goal or selects an unavailable role', () => {
-  for (const goal of [collaborationSample, collaborationSample + ' Additional requirements']) {
-    const plan = { goal, steps: [step, step, step] }
-    assert.equal(exampleTeam(plan, library), plan)
-  }
-  const plan = { goal: 'analyze our meeting', steps: [step, step, step] }
-  assert.equal(
-    exampleTeam(plan, { ...library, roles: library.roles.map((role) => ({ ...role, models: ['A'] })) }),
-    plan,
-  )
 })

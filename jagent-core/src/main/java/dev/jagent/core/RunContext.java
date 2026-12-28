@@ -13,12 +13,37 @@ public final class RunContext {
     private final int depth;
     private final List<Message> history;
     private List<Message> turn;
+    private final Runnable assignmentGuard;
+
+    /** A denied assignment cannot satisfy a dependency, even if the model would reply with text. */
+    public static final class ToolDeniedException extends IllegalStateException {
+        private ToolDeniedException() { super("Tool denied by policy or user"); }
+    }
 
     RunContext(RunHandle run, String path, int depth, List<Message> history) {
+        this(run, path, depth, history, null);
+    }
+
+    private RunContext(RunHandle run, String path, int depth, List<Message> history, Runnable assignmentGuard) {
+        this.assignmentGuard = assignmentGuard;
         this.run = run;
         this.path = path;
         this.depth = depth;
         this.history = history;
+    }
+
+    /** Restrict one employee branch. Approval does not freeze the employee's membership. */
+    public RunContext forAssignment(Runnable guard) {
+        Objects.requireNonNull(guard);
+        Runnable previous = assignmentGuard;
+        return new RunContext(run, path, depth, history, previous == null ? guard : () -> {
+            previous.run();
+            guard.run();
+        });
+    }
+
+    private void verifyAssignment() {
+        if (assignmentGuard != null) assignmentGuard.run();
     }
 
     public String runId() { return run.id(); }
@@ -38,7 +63,7 @@ public final class RunContext {
     public String child(String name, Worker worker, String task) throws Exception {
         check();
         if (depth >= limits().depth()) run.limit("Delegation depth exceeded");
-        return new RunContext(run, path + "/" + Names.check(name), depth + 1, List.of()).invoke(worker, task);
+        return new RunContext(run, path + "/" + Names.check(name), depth + 1, List.of(), assignmentGuard).invoke(worker, task);
     }
 
     /** Public task labels and dependencies for progress views. No prompts, arguments or outputs. */
@@ -84,6 +109,7 @@ public final class RunContext {
         run.models.acquire();
         try {
             check();
+            verifyAssignment();
             run.reserve(true);
             emit(MODEL_STARTED, Map.of("messages", request.messages().size()));
             var streamed = new java.util.concurrent.atomic.AtomicBoolean();
@@ -132,6 +158,7 @@ public final class RunContext {
         String value;
         String status = "ok";
         try {
+            verifyAssignment();
             if (tool == null) throw new IllegalArgumentException("No such tool");
             var args = Json.parse(call.arguments());
             if (!args.isObject()) throw new IllegalArgumentException("Arguments must be an object");
@@ -144,6 +171,7 @@ public final class RunContext {
                     || run.ask(path, spec, Json.write(args), prepared.preview()));
             check();
             if (allowed) {
+                verifyAssignment();
                 value = Objects.requireNonNull(prepared.handler().invoke(args, this), "Tool returned null");
             } else {
                 status = "denied";
@@ -160,7 +188,8 @@ public final class RunContext {
         int max = limits().toolResultChars();
         if (value.length() > max) value = value.substring(0, max - 16) + "\n...[truncated]";
         emit(TOOL_FINISHED, Map.of("id", call.id(), "tool", call.name(), "status", status, "characters", value.length()));
-        if (strict && !"ok".equals(status)) throw new IllegalStateException(value);
+        if (assignmentGuard != null && "denied".equals(status)) throw new ToolDeniedException();
+        if ((strict || assignmentGuard != null) && !"ok".equals(status)) throw new IllegalStateException(value);
         return value;
     }
 

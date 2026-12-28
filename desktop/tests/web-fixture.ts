@@ -1,12 +1,12 @@
 import type { PageKind } from '../shared/web-employee'
 
-// Served only from a memory-only session for the reserved .invalid practice addresses.
-export function practicePage(kind: PageKind) {
+// Installed only by Playwright on an isolated Electron test process.
+export function fixturePage(kind: PageKind) {
   const from = kind === 'source'
   const content = from
     ? `
- <h1>今日订单</h1>
- <p>订单中心 · 4 条示例记录</p>
+ <h1>今日订单明细</h1>
+ <p>订单中心 · 4 条记录</p>
  <table><thead><tr><th>订单编号</th><th>客户名称</th><th>来源渠道</th><th>跟进事项</th><th>当前状态</th></tr></thead>
  <tbody>
  <tr><td>SO-0101</td><td>春山书店</td><td>展会</td><td>周五前确认到货时间</td><td>待确认</td></tr>
@@ -38,5 +38,5 @@ export function practicePage(kind: PageKind) {
  label{display:block;margin:17px 0 6px}input,select,textarea{display:block;width:100%;border:1px solid #dcdfe9;border-radius:9px;padding:10px;font:inherit;background:#f8f9fc}
  button{margin:20px 12px 0 0;padding:9px 18px;font:inherit;background:#eeeaff;color:#5f43c2;border:0;border-radius:10px}
  button:disabled{background:#eff1f6;color:#777f97}
- </style></head><body><header>JAgent　/　离线练习系统</header><main><section>${content}</section><p>本页仅用于练习，不保存或提交任何业务数据。</p></main></body></html>`
+ </style></head><body><header>本地自动化测试系统</header><main><section>${content}</section></main></body></html>`
 }

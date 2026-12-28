@@ -57,7 +57,12 @@ export async function coordinate(ui, expectRejection = false) {
   }
   async function assign(i, { role, title, goal, prompt, tools, skills = [], deps = [], review = 'me' }) {
     await click('指派 Agent', mast)
-    await dialog.locator('.role-tile').filter({ hasText: role }).click()
+    const choice = dialog.locator('.role-tile').filter({ hasText: role })
+    if (await choice.count()) await choice.first().click()
+    else {
+      assert.equal(await dialog.locator('.role-tile').count(), 1)
+      await dialog.locator('.role-tile').first().click()
+    }
     await field('任务名称').fill(title)
     await field('本次目标').fill(goal)
     await field('工具调用上限（次）').fill(String(tools.length + 1))
@@ -94,7 +99,7 @@ export async function coordinate(ui, expectRejection = false) {
     tools: ['ask_peer', 'team_send'],
   })
   await assign(2, {
-    role: '资料核对',
+    role: '主 Agent',
     title: '查阅例会纪要',
     goal: '查阅会议纪要并直接回复 T-01 的问题。',
     prompt:
@@ -104,7 +109,7 @@ export async function coordinate(ui, expectRejection = false) {
     review: 'none',
   })
   await assign(3, {
-    role: '文稿整理',
+    role: '主 Agent',
     title: '拟定交接摘要',
     goal: '根据两个前置交付拟定简短的内部交接摘要，列出两项待办、负责人和 ISO 日期。',
     prompt:
@@ -262,7 +267,7 @@ export async function reassignWriter(ui, id) {
   const writer = (b) => b.tasks.find((t) => t.id === 'T-03')
   const previous = writer(before)
   assert.equal(previous.status, 'done')
-  assert.equal(previous.spec.agent, 'writer')
+  assert.equal(previous.spec.agent, 'assistant')
   const old = before.files.filter((file) => file.by.id === previous.id)
   assert.equal(old.length, 2)
   await page.locator('aside.rail .thread').filter({ hasText: before.title }).click()

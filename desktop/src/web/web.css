@@ -406,7 +406,6 @@
 }
 
 .ja .web-start,
-.ja .staff-routing,
 .ja .employee-tip {
   display: flex;
   justify-content: space-between;
@@ -438,7 +437,6 @@
   overflow-wrap: anywhere;
   margin-top: 12px;
 }
-.ja .staff-routing,
 .ja .web-solo {
   color: var(--muted);
   font-size: 13px;
@@ -466,12 +464,6 @@
 .ja .web-member .stack {
   min-width: 0;
 }
-.ja .web-member .stack h3,
-.ja .staff-routing .pill {
+.ja .web-member .stack h3 {
   overflow-wrap: anywhere;
-}
-@media (max-width: 620px) {
-  .ja .staff-routing {
-    gap: 3px;
-  }
 }

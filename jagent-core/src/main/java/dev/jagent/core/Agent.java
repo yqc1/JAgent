@@ -55,7 +55,12 @@ public final class Agent implements Worker {
 
     @Override
     public String execute(String task, RunContext context) throws Exception {
-        return respond(task, context, List.of());
+        return respond(task, context, List.of(), null);
+    }
+
+    /** Supply transient, untrusted data for this decision without adding it to the saved conversation. */
+    public String executeWithData(String task, RunContext context, com.fasterxml.jackson.databind.JsonNode data) throws Exception {
+        return respond(task, context, List.of(), Objects.requireNonNull(data));
     }
 
     /**
@@ -65,10 +70,11 @@ public final class Agent implements Worker {
      */
     public String executeWithTool(String task, RunContext context, Tool operation,
                                   com.fasterxml.jackson.databind.JsonNode arguments) throws Exception {
-        return respond(task, context, context.callForTurn(operation, arguments));
+        return respond(task, context, context.callForTurn(operation, arguments), null);
     }
 
-    private String respond(String task, RunContext context, List<Message> initial) throws Exception {
+    private String respond(String task, RunContext context, List<Message> initial,
+                           com.fasterxml.jackson.databind.JsonNode data) throws Exception {
         var previous = modelHistory(context.history());
         var selected = List.copyOf(history.select(previous));
         if (!selected.equals(previous)) {
@@ -77,9 +83,11 @@ public final class Agent implements Worker {
         var messages = new ArrayList<>(selected);
         // The provider did not request the host operation. Give it a single structured user input,
         // never a fabricated provider tool call (which may require provider-specific state).
-        messages.add(initial.isEmpty() ? Message.user(task) : Message.user(Json.write(Map.of(
-                "request", task, "operation", initial.getFirst().calls().getFirst().name(),
-                "result", initial.getLast().text()))));
+        String input = task;
+        if (data != null) input = Json.write(Map.of("request", task, "context", data));
+        if (!initial.isEmpty()) input = Json.write(Map.of("request", task,
+                "operation", initial.getFirst().calls().getFirst().name(), "result", initial.getLast().text()));
+        messages.add(Message.user(input));
         for (int step = 0; step < maxSteps; step++) {
             var request = new Model.Request(effectiveInstructions, messages, specs);
             var answer = context.complete(model, request).message();
@@ -134,6 +142,11 @@ public final class Agent implements Worker {
 
         public Builder name(String name) { this.name = Names.check(name); return this; }
         public Builder model(Model model) { this.model = Objects.requireNonNull(model); return this; }
+
+        /** Adapt a host-selected model while retaining the original definition and its other consumers. */
+        public Builder decorateModel(java.util.function.UnaryOperator<Model> adapter) {
+            return model(adapter.apply(Objects.requireNonNull(model, "Configure a model before decorating it")));
+        }
 
         public Builder instructions(String text) {
             this.instructions = Objects.requireNonNull(text);

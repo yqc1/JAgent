@@ -1,5 +1,6 @@
 // Opt-in only. The standard run sends one short connectivity check and one short chat message.
 import assert from 'node:assert/strict'
+import { checkAutomaticChat } from './auto-team-live.mjs'
 import { readAnswer } from './answer.mjs'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -55,30 +56,7 @@ try {
     assert(!JSON.stringify([metadata, health]).includes(secret))
     assert.equal(metadata.entries[0].auth, 'env')
     if (business) {
-      await click('业务面板', client.mast)
-      await field('客户称呼').fill('顾客甲')
-      await field('来源渠道').selectOption('线上商城')
-      await field('客户反馈').fill('新键盘的包装里缺少 USB 连接线。我应该提供哪些材料来核实？')
-      await click('生成草稿')
-      await page.locator('.run-pane').getByText('已完成', { exact: true }).waitFor({ timeout: 80000 })
-      const care = await lastRun()
-      assert.equal(care.run.status, 'SUCCEEDED')
-      assert.equal(care.result.usage.modelCalls, 3)
-      const steps = ['facts', 'policy', 'draft']
-      for (const node of steps)
-        assert(care.result.outputs.some((item) => item.path.endsWith('/' + node) && item.text.trim()))
-      const reply = (await page.locator('.run-pane .result-copy:visible').first().textContent()).trim()
-      assert.equal(reply, care.result.text.trim())
-      assert(!reply.includes(secret))
-      assert(!reply.startsWith('{') && /订单|包装|照片|连接线|键盘|USB/i.test(reply))
-      const flow = page.locator('.biz-card').filter({ hasText: '协作流程' })
-      await flow.getByText('已完成', { exact: true }).nth(2).waitFor()
-      console.log(
-        'PASS · DeepSeek business reply and three completed steps match the Java panel result',
-        care.result.usage,
-        reply.length,
-      )
-      await snap('customer')
+      await checkAutomaticChat(client)
     } else {
       await field('会话输入').fill('请只用四个汉字回答「连接正常」，不要额外说明。')
       await click('运行')

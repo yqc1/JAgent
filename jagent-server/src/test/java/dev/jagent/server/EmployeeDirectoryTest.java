@@ -18,7 +18,7 @@ class EmployeeDirectoryTest {
     private Path files;
     private EmployeeDirectory directory;
     private static final String VALID = """
-            {"name":"Git 日报助理","duty":"核对当天提交","triggers":["Git 日报"],"rules":"只报告有依据的内容"}
+            {"name":"Git 日报助理","duty":"核对当天提交","rules":"只报告有依据的内容"}
             """;
 
     @BeforeEach void open() throws Exception {
@@ -43,7 +43,8 @@ class EmployeeDirectoryTest {
         assertEquals(1, handle.approvals().size());
         var request = handle.approvals().getFirst();
         assertEquals("create_employee", request.tool());
-        assertEquals(4, request.preview().changes().size());
+        assertEquals(5, request.preview().changes().size());
+        assertFalse(Json.write(request.preview()).contains("关键词"));
         assertEquals("Git 日报助理", request.preview().changes().getFirst().after());
         return handle;
     }
@@ -77,7 +78,7 @@ class EmployeeDirectoryTest {
     }
 
     @Test void editConflictRevocationAndForgeryFailBeforeTheFirstModelCall() throws Exception {
-        var person = new Employee(UUID.randomUUID().toString(), "周报", "汇总数据", List.of("本周进展"), "不编造", true);
+        var person = new Employee(UUID.randomUUID().toString(), "周报", "汇总数据", true, "不编造", true);
         var saved = directory.save(new Snapshot(0, List.of(person)));
         assertThrows(IllegalStateException.class, () -> directory.save(new Snapshot(0, List.of())));
         var grant = new AutoTeam.Employee(person.id(), person.name(), "汇总数据\n不编造");
@@ -88,7 +89,7 @@ class EmployeeDirectoryTest {
             assertThrows(IllegalStateException.class, () -> directory.verify(List.of(invalid)));
         }
         directory.save(new Snapshot(saved.revision(), List.of(new Employee(person.id(), person.name(),
-                person.duty(), person.triggers(), person.rules(), false))));
+                person.duty(), person.automatic(), person.rules(), false))));
         assertThrows(IllegalStateException.class, () -> directory.verify(List.of(grant)));
         Path other = Files.createDirectory(profile.resolve("other-profile"));
         assertThrows(IllegalStateException.class, () -> new EmployeeDirectory(other, files).verify(List.of(grant)));
@@ -96,7 +97,7 @@ class EmployeeDirectoryTest {
 
     @Test void profileValidationAppliesToManualAndModelProposalsAndCorruptionCannotBeOverwritten() throws Exception {
         for (var bad : List.of(VALID.replace("Git 日报助理","主 Agent"), VALID.replace("核对当天提交", "密码：示例"),
-                VALID.replace("只报告有依据的内容", "hidden\u202Etext"), VALID.replace("Git 日报\"", "@他人\""),
+                VALID.replace("只报告有依据的内容", "hidden\u202Etext"), VALID.replace("Git 日报助理", "@他人"),
                 VALID.replace("\"rules\":", "\"tools\":[\"extra\"],\"rules\":"))) {
             assertTrue(main(bad).run("create", RunOptions.defaults().withPolicy(Policy.confirmChanges()))
                     .requireText().startsWith("Tool failed"));
@@ -105,7 +106,7 @@ class EmployeeDirectoryTest {
                 "Username=DEMO, passwd FAKE", "pwd=FAKE", "refresh_token=FAKE", "https://example.invalid/?sig=FAKE",
                 "crm.invalid/login;jsessionid=FAKE", "https://crm.invalid/?%2573ig=FAKE")) {
             assertThrows(IllegalArgumentException.class, () -> new Employee(UUID.randomUUID().toString(), "普通员工",
-                    "整理周报", List.of("进展"), secret, true));
+                    "整理周报", true, secret, true));
         }
         assertThrows(IllegalArgumentException.class, () -> EmployeeDirectory.parse(Json.parse("""
                 {"revision":0,"entries":[],"permission":"all"}
@@ -139,14 +140,19 @@ class EmployeeDirectoryTest {
         assertEquals(0, directory.read().revision());
     }
 
-    @Test void unicodeWhitespaceEmojiAndCaseInsensitiveTriggersMatchDesktopRules() {
-        var first = new Employee(UUID.randomUUID().toString(), "日报\u00a0", "整理 👨‍💻\u2007", List.of("Git 日报"), "\u202f", true);
+    @Test void unicodeWhitespaceEmojiAndLegacyMentionOnlyScopesArePreserved() {
+        var first = new Employee(UUID.randomUUID().toString(), "日报\u00a0", "整理 👨‍💻\u2007", true, "\u202f", true);
         assertEquals("日报", first.name());
         assertEquals("整理 👨‍💻", first.duty());
         assertEquals("", first.rules());
-        var other = new Employee(UUID.randomUUID().toString(), "小明", "资料", List.of("git 日报"), "", true);
-        assertThrows(IllegalArgumentException.class, () -> new Snapshot(0, List.of(first, other)));
-        assertThrows(IllegalArgumentException.class, () -> new Employee(first.id(), "助理", "资料", List.of("日报、周报"), "", true));
+        var other = new Employee(UUID.randomUUID().toString(), "小明", "资料", false, "", true);
+        var state = new Snapshot(4, List.of(first, other));
+        var legacy = Json.write(state).replace("\"automatic\":true", "\"triggers\":[\"日报\"]")
+                .replace("\"automatic\":false", "\"triggers\":[]");
+        assertEquals(state, EmployeeDirectory.parse(Json.parse(legacy)));
+        assertFalse(Json.write(state).contains("triggers"));
+        assertThrows(IllegalArgumentException.class, () -> EmployeeDirectory.parse(Json.parse(
+                legacy.replace("[\"日报\"]", "[null]"))));
     }
 
     @Test void onlyTheRootAssistantOwnsHiringAndBoardsStillHaveLocalTools() throws Exception {

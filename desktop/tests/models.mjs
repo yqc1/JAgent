@@ -74,17 +74,19 @@ try {
     await field('温度').fill('0.35')
     await field('最大输出 tokens').fill('220')
     await click('Agent 绑定', dialog)
-    await field('启用客户咨询示例').check()
-    await field('核对信息的模型').selectOption({ label: '复核专家' })
     await snap('roles')
     await click('保存并应用', dialog)
     await field('会话输入').waitFor()
     const book = await page.evaluate(() => window.jagent.modelBook())
     assert(book.entries[0].hasKey)
-    assert.equal(book.bindings.policy, book.entries[1].id)
+    assert.deepEqual(book.bindings, {})
     await noLeak(page)
     const roles = (await get('boards')).library.roles
-    assert.deepEqual(roles.find((r) => r.id === 'policy').models, [book.entries[1].id, book.entries[0].id])
+    assert.deepEqual(
+      roles.map((r) => r.id),
+      ['assistant'],
+    )
+    assert.deepEqual(roles[0].models, [book.entries[0].id, book.entries[1].id])
     assert.equal(await field('运行角色').count(), 0)
     assert.equal(await page.locator('.chat-identity').innerText(), '主 Agent')
     assert.equal(await field('会话模型').inputValue(), book.entries[0].id)
@@ -107,27 +109,11 @@ try {
     assert.equal(posts().at(-1).body.stream, false)
     assert.equal(posts().at(-1).body.temperature, 0.35)
     assert.equal(posts().at(-1).body.max_tokens, 220)
-    await click('执行过程')
+    await click('工作记录')
     await dialog.getByText(/本次模型 · 复核专家/).waitFor()
     await page.keyboard.press('Escape')
     await snap('chat')
     console.log('PASS · model catalog, Java probe, scoped credentials and selected chat route')
-    await click('业务面板', mast)
-    await field('客户称呼').fill('小苏')
-    await field('来源渠道').selectOption('门店')
-    await field('客户反馈').fill('需要核实配件是否齐全')
-    const before = posts().length
-    await click('生成草稿')
-    await page.locator('.run-pane').getByText('已完成', { exact: true }).waitFor()
-    const workflow = posts().slice(before)
-    assert.deepEqual(workflow.map((c) => c.path).sort(), ['a', 'a', 'b'])
-    assert.equal(workflow.at(-1).path, 'a')
-    assert.equal(workflow.find((c) => c.path === 'b').body.model, 'model-b')
-    assert(workflow.find((c) => c.path === 'b').body.messages[0].content.includes('核实'))
-    assert(
-      workflow.every((c) => !c.body.tools?.length),
-      'The built-in customer demo must never inherit local files or terminals',
-    )
     await click('协作', mast)
     await click('指派 Agent', mast)
     await field('任务名称').fill('客服交叉复核')
@@ -161,9 +147,7 @@ try {
     )
     await click('通过复核', dialog)
     assert(calls.every((call) => call.authorized))
-    console.log(
-      'PASS · per-agent defaults on a three-step business flow, assignment override and tool restriction',
-    )
+    console.log('PASS · multiple providers on a personal workspace, assignment override and tool restriction')
   }
   await ui.close()
   ui = undefined

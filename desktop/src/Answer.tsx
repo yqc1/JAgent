@@ -1,7 +1,8 @@
 import { createElement, useMemo, useState, type ReactNode } from 'react'
 import { parseAnswer, type Fragment } from '../../sdk/shared/text'
 import { useDesk } from './controller'
-import { Face, IB } from './ui'
+import { IB } from './ui'
+import { AgentArt } from './AgentArt'
 import '../../sdk/shared/prose.css'
 
 function render(part: Fragment, index: number): ReactNode {
@@ -27,7 +28,7 @@ export function Answer({ text, author = 'JAgent' }: { text: string; author?: str
   return (
     <div className="agent-chat">
       <div className="r gap8 answer-actions">
-        <Face id="atlas" size={25} />
+        <AgentArt />
         <b>{author}</b>
         <span className="grow" />
         <IB

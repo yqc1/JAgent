@@ -1,13 +1,19 @@
 import { useCallback, useState } from 'react'
 import { inspectLegacy, type ImportReview } from '../../shared/employee-import'
 import type { Runtime, EmployeeSnapshot } from '../../shared/contracts'
-import { checkRecipe, type WebEmployee } from '../../shared/web-employee'
+import { checkRecipe, retiredWebsite, type WebEmployee } from '../../shared/web-employee'
 import { validateEmployee, type Employee } from '../../shared/employees'
 
 function directory<T>(key: string, validate: (input: T) => T) {
   try {
     const rows = JSON.parse(localStorage.getItem(key) ?? '[]')
-    if (Array.isArray(rows)) return { entries: rows.map(validate), damaged: false }
+    if (Array.isArray(rows))
+      return {
+        entries: rows
+          .filter((row) => !key.startsWith('web-employees:') || !retiredWebsite(row))
+          .map(validate),
+        damaged: false,
+      }
   } catch {
     /* A damaged directory must never be overwritten. */
   }
@@ -44,7 +50,7 @@ export async function loadEmployees(runtime: Runtime): Promise<People> {
       localStorage.getItem('text-employees:' + rosterKey(runtime)) ?? '[]',
       web.entries,
     )
-    if (old.invalid || old.clashes || old.overflow) return { ...saved, damaged: true, recovery: old }
+    if (old.invalid || old.overflow) return { ...saved, damaged: true, recovery: old }
     if (!old.entries.length) return saved
     try {
       return checked(
@@ -97,18 +103,12 @@ export function useRoster(runtime: Runtime, initial: People) {
       throw error
     }
   }
-  function available(employee: { id: string; name: string }, triggers: string[], replace?: string) {
+  function available(employee: { id: string; name: string }, replace?: string) {
     if (web.damaged || text.damaged) throw Error('员工档案受损，已暂停新增。')
     const duplicate = [...entries, ...people].some(
       (row) => row.id !== replace && (row.name === employee.name || row.id === employee.id),
     )
     if (duplicate) throw Error('此员工名称已被使用，请换一个。')
-    const keys = new Set(triggers.map((t) => t.toLowerCase()))
-    if (
-      entries.some((row) => row.id !== replace && keys.has(row.trigger.toLowerCase())) ||
-      people.some((row) => row.id !== replace && row.triggers.some((t) => keys.has(t.toLowerCase())))
-    )
-      throw Error('另一位员工已使用这句接活用语，请换一个。')
   }
   return {
     entries,
@@ -126,14 +126,17 @@ export function useRoster(runtime: Runtime, initial: People) {
     },
     checkNew(input: Employee) {
       const e = validateEmployee(input)
-      available(e, e.triggers)
+      available(e)
     },
     damaged: web.damaged || text.damaged,
     create(input: WebEmployee, replace?: string) {
-      const employee = checkRecipe(input)
-      if (replace && (!entries.some((row) => row.id === replace) || replace !== employee.id))
+      if (replace && (!entries.some((row) => row.id === replace) || replace !== input.id))
         throw Error('网页员工档案已变化。')
-      available(employee, [employee.trigger], replace)
+      // A saved web receipt is bound to one approved recipe. Reconfiguration retires that receipt.
+      const employee = checkRecipe(replace ? { ...input, id: crypto.randomUUID() } : input)
+      if (employee.automatic && entries.filter((row) => row.id !== replace && row.automatic).length >= 100)
+        throw Error('按职责协作的网页员工最多 100 位。可选择仅本机使用。')
+      available(employee, replace)
       web.commit(replace ? entries.map((e) => (e.id === replace ? employee : e)) : [...entries, employee])
       return employee
     },
@@ -141,7 +144,7 @@ export function useRoster(runtime: Runtime, initial: People) {
       const e = validateEmployee(input)
       if (previous && (!people.includes(previous) || e.id !== previous.id))
         throw Error('员工已变更，请重新打开。')
-      available(e, e.triggers, previous?.id)
+      available(e, previous?.id)
       await save(previous ? people.map((row) => (row === previous ? e : row)) : [...people, e])
       return e
     },

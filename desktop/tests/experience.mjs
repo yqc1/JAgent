@@ -7,6 +7,7 @@ import { desktop } from '../scripts/paths.mjs'
 import { modelWindow } from './model-window.mjs'
 
 const home = temporaryDirectory('experience')
+const reports = temporaryDirectory('reports')
 const screenshots = join(desktop, 'test-results', 'experience')
 mkdirSync(screenshots, { recursive: true })
 const dir = join(home.path, 'inference', 'sessions')
@@ -129,8 +130,12 @@ try {
   await aside.getByText(draft).click()
   const restored = (await field('会话输入').inputValue()) === draft
   await click('本地任务')
-  await click('载入练习示例', dialog)
-  await dialog.getByText('MCP 服务 · travel', { exact: true }).waitFor()
+  assert.equal(await dialog.getByText('载入练习示例').count(), 0)
+  const folder = reports.path
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, folder)
+  await click('选择目录', dialog)
   await click('进入工作区', dialog)
   await dialog.waitFor({ state: 'hidden' })
   await field('会话输入').waitFor()
@@ -183,4 +188,5 @@ try {
 } finally {
   if (ui) await ui.app.close()
   home.close()
+  reports.close()
 }

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
-import { liveSteps, transcript } from '../src/auto-team.ts'
+import { liveSteps, retainTeamEvents, transcript } from '../src/auto-team.ts'
 
 const tasks = [
   { id: 't1', title: '成本', after: [], status: 'done', text: 'value' },
@@ -55,4 +55,39 @@ test('only persisted successful creation calls get a hiring receipt in the perso
   assert.deepEqual(transcript([request, created], true), [])
   assert.deepEqual(transcript([ask, { ...created, text: 'Tool denied by policy or user' }], true), [])
   assert.deepEqual(transcript([created], true), [])
+})
+
+test('an actual denied action is never counted as a delivery and blocks the reviewer on live and restored views', () => {
+  const path = 'assistant/auto'
+  const event = (sequence: number, type: string, leaf = '', data = {}) => ({
+    sequence,
+    type,
+    path: path + leaf,
+    data,
+    timestamp: 0,
+    runId: 'r',
+  })
+  const events = [
+    event(1, 'TEAM_PLANNED', '', { steps: tasks }),
+    event(2, 'WORKER_STARTED', '/t1'),
+    event(3, 'TOOL_FINISHED', '/t1', { tool: 'write_file', status: 'denied' }),
+    event(4, 'WORKER_FAILED', '/t1'),
+    event(5, 'NODE_SKIPPED', '/t2'),
+  ]
+  assert.deepEqual(
+    liveSteps(events, true).map((t) => t.status),
+    ['denied', 'skipped'],
+  )
+  const rolled = retainTeamEvents([
+    ...events,
+    ...Array.from({ length: 340 }, (_, i) => event(i + 6, 'TOOL_FINISHED', '/t3', { status: 'success' })),
+  ])
+  assert.equal(rolled.length, 205)
+  assert.deepEqual(
+    liveSteps(rolled, false).map((t) => t.status),
+    ['denied', 'skipped'],
+  )
+  const items = tasks.map((step, i) => ({ ...step, text: '', status: i ? 'skipped' : 'denied' }))
+  const saved = { ...tool, text: JSON.stringify({ kind: 'jagent.team.v1', tasks: items }) }
+  assert.deepEqual(transcript([request, saved])[0].team, items)
 })

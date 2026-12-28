@@ -7,12 +7,15 @@ import { createInterface } from 'node:readline'
 import { basename, join, resolve } from 'node:path'
 import type { Runtime } from '../shared/contracts'
 import { request } from './transport'
+import { serviceEnvironment } from './service-environment'
 import type { ModelCheck } from '../shared/models'
 import { execFile } from 'node:child_process'
 
 export interface RuntimeConnection {
   root: string
   token: string
+  authority?: string
+  grants?: import('./session-grants').SessionGrants
   info: Runtime
   config?: string
   close(): void
@@ -67,7 +70,7 @@ function awaitPort(child: ChildProcessWithoutNullStreams) {
 export function bundledJar() {
   const jar = app.isPackaged
     ? join(process.resourcesPath, 'jagent.jar')
-    : resolve(__dirname, '../../../jagent-server/target/jagent-server-0.11.0-all.jar')
+    : resolve(__dirname, '../../../jagent-server/target/jagent-server-0.12.0-all.jar')
   if (!existsSync(jar)) throw Error('缺少 jagent.jar。请先在仓库根目录构建 jagent-server。')
   return jar
 }
@@ -77,18 +80,6 @@ interface PersonalRuntime {
   localModel: boolean
   labels: Record<string, string>
   keys: Record<string, string>
-}
-
-function childEnvironment(keys?: Record<string, string>) {
-  const env = { ...process.env }
-  delete env.JAGENT_TOKEN
-  delete env.JAGENT_OAUTH_SECRET
-  delete env.JAGENT_GITHUB_CLIENT_SECRET
-  for (const name of Object.keys(env)) {
-    if (/^JAGENT_(?:PROFILE_KEY_|LOCAL_MODEL_KEY)/i.test(name)) delete env[name]
-    if (keys && /^(?:JAGENT|ANTHROPIC|OPENAI|DEEPSEEK)_API_KEY$/i.test(name)) delete env[name]
-  }
-  return { ...env, ...keys }
 }
 
 // The connection test uses the same Java provider as chat, with no tools, history or business data.
@@ -112,7 +103,7 @@ export function probeModel(config: string, model: string, keys: Record<string, s
       args,
       {
         windowsHide: true,
-        env: childEnvironment(keys),
+        env: serviceEnvironment(process.env, keys),
         timeout: 35000,
         maxBuffer: 256 * 1024,
         encoding: 'utf8',
@@ -186,9 +177,11 @@ export async function connect(
     }
   }
   const jar = bundledJar()
-  const namespace = config ? personalNamespace(undefined, config) : 'demo'
+  if (!config) throw Error('请先登录并配置个人模型，或连接已配置的业务服务。')
+  const namespace = personalNamespace(undefined, config)
   const state = join(profileRoot ?? app.getPath('userData'), 'workspaces', namespace)
   const token = randomBytes(36).toString('base64url')
+  const authority = personal ? randomBytes(36).toString('base64url') : undefined
   const args = [
     '-Dstdout.encoding=UTF-8',
     '-Dstderr.encoding=UTF-8',
@@ -196,16 +189,18 @@ export async function connect(
     jar,
     'serve',
     '--managed',
+    ...(authority ? ['--desktop-grants'] : []),
     '--port',
     '0',
     '--state',
     state,
-    ...(config ? ['--config', resolve(config)] : ['--demo']),
+    '--config',
+    resolve(config),
   ]
-  const env = childEnvironment(personal?.keys)
+  const env = serviceEnvironment(process.env, personal?.keys)
   const child = spawn(java(), args, { windowsHide: true, shell: false, stdio: 'pipe', env })
   child.stdin.on('error', () => {})
-  child.stdin.write(token + '\n', 'ascii')
+  child.stdin.write(token + '\n' + (authority ? authority + '\n' : ''), 'ascii')
   try {
     const port = await awaitPort(child)
     const root = `http://127.0.0.1:${port}/v1`
@@ -213,15 +208,16 @@ export async function connect(
     return {
       root,
       token,
+      authority,
       config,
       info: {
-        mode: config ? 'config' : 'demo',
+        mode: 'config',
         personal: !!personal,
         localModel: !!personal?.localModel,
         modelLabels: personal?.labels,
         namespace: scope + namespace,
         platform,
-        name: personal?.name ?? (config ? basename(config) : '离线示例'),
+        name: personal?.name ?? basename(config),
       },
       close: () => stop(child),
     }

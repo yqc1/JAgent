@@ -1,4 +1,5 @@
-// Website employees are local, explicit recipes. They never contain a login session or example records.
+// Workflows and browser state stay local. Only opted-in capability summaries can cross the model boundary.
+import { hasLoginLink, unsafeProfile } from './employee-privacy.ts'
 export type WebMode = 'read' | 'fill' | 'transfer'
 export type PageKind = 'source' | 'target'
 export interface FieldShape {
@@ -13,7 +14,8 @@ export interface WebPage {
 export interface WebEmployee {
   id: string
   name: string
-  trigger: string
+  duty: string
+  automatic: boolean
   mode: WebMode
   source?: WebPage
   target?: WebPage
@@ -45,30 +47,49 @@ export type WebCall = <K extends keyof WebMethods>(
   input: WebMethods[K][0],
 ) => Promise<WebMethods[K][1]>
 
-export const trainingSites: Record<PageKind, string> = {
-  source: 'https://orders.jagent.invalid/',
-  target: 'https://desk.jagent.invalid/',
+export type WebProfile = Pick<WebEmployee, 'id' | 'name' | 'duty' | 'mode'>
+
+// The host reconstructs this projection before every request. URLs, field names, values,
+// cookies, fingerprints, and instructions for navigating a website stay in the desktop.
+export function webProfiles(input: WebProfile[]): WebProfile[] {
+  if (!Array.isArray(input) || input.length > 100) throw Error('可用网页员工最多 100 位。')
+  const seen = new Set<string>()
+  return input.map(({ id, name, duty, mode }) => {
+    if (
+      typeof id !== 'string' ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id) ||
+      seen.has(id) ||
+      typeof mode !== 'string' ||
+      !Object.hasOwn(workKinds, mode) ||
+      [name, duty].some(
+        (s) => typeof s !== 'string' || !s.trim() || unsafeProfile(s) || containsWebAddress(s),
+      ) ||
+      name.length > 40 ||
+      duty.length > 240
+    )
+      throw Error('网页员工职责或名称无效，请检查员工档案。')
+    seen.add(id)
+    return { id, name, duty, mode }
+  })
 }
 
-// Keep chat and saved website recipes in sync on session identifiers, including
-// servlet URL rewriting. Also check escaped names before any model routing.
-export function hasLoginLink(value: string) {
-  let link = value
-  for (let i = 0; i < 3; i++) {
-    if (
-      /(?:https?:)?\/\/[^/\s]*@|[?&#;](?:key|sig|sid|sso|jwt|sso[-_]?ticket|auth)(?:=|%|:)|[?&#/;](?:j?session(?:[-_]?id)?|(?:api|access|private|secret)[-_]?key|(?:refresh|access|auth|id|api|bearer|csrf|session)?[-_]?token|magic[-_]?link|password|passwd|ticket|(?:oauth|auth)?[-_]?code|assertion|samlresponse|client[-_]?secret|signature|x-amz-signature)(?:[=/:;?&#]|%|$)/i.test(
-        link,
-      )
+// Do not let a pasted bare business address become part of the model-facing profile.
+export function containsWebAddress(value: string) {
+  return /:\/\/|[\p{L}\p{N}-]{1,63}\.(?:\p{L}{2,}|xn--[a-z0-9-]+)|(?:\d{1,3}\.){3}\d{1,3}|(?:localhost|\[[a-f0-9:]+\])(?=[:\/\s]|$)/iu.test(
+    value.normalize('NFKC'),
+  )
+}
+
+// Ignore retired synthetic sites on upgrade. Never navigate to them.
+export function retiredWebsite(value: unknown) {
+  const row = value as Partial<WebEmployee> | null
+  const starts = [row?.source?.start, row?.target?.start].filter(Boolean)
+  return (
+    starts.length > 0 &&
+    starts.every(
+      (start) => start === 'https://orders.jagent.invalid/' || start === 'https://desk.jagent.invalid/',
     )
-      return true
-    if (!/%[0-9a-f]{2}/i.test(link)) break
-    try {
-      link = decodeURIComponent(link)
-    } catch {
-      return true
-    }
-  }
-  return false
+  )
 }
 
 export function website(value: string) {
@@ -96,8 +117,7 @@ export function website(value: string) {
     url.origin === 'null'
   )
     throw Error('仅支持 HTTPS 网页，请不要把账号或密码写在网址里。')
-  if (/^(?:.*\.)?jagent\.invalid\.?$/i.test(url.hostname) && !Object.values(trainingSites).includes(url.href))
-    throw Error('练习系统地址无效。')
+  if (/(^|\.)invalid\.?$/i.test(url.hostname)) throw Error('请输入有效的业务系统网址。')
   if (url.href.length > 512 || /%|;|=/.test(url.pathname) || hasLoginLink(url.pathname))
     throw Error('请填写业务系统首页，不要粘贴带登录凭据的链接。')
   // Only a scheme, host and port can be kept. Paths can contain transient login and record IDs.
@@ -109,28 +129,21 @@ export const workKinds = {
     label: '查询汇总',
     icon: 'chart',
     name: '订单日报助理',
-    trigger: '整理订单日报',
     desc: '读出当前页的指定列，按字段汇总',
   },
   fill: {
     label: '表单录入',
     icon: 'sheet',
     name: '客户登记助理',
-    trigger: '登记客户',
     desc: '从你提供的资料中按字段填入空白表单',
   },
   transfer: {
     label: '跨系统转填',
     icon: 'swap',
     name: '订单跟进助理',
-    trigger: '登记订单跟进',
     desc: '从一张表里选一行，转填到另一个系统',
   },
 } as const
-
-export function isPractice(employee: Pick<WebEmployee, 'source' | 'target'>) {
-  return employee.source?.start === trainingSites.source || employee.target?.start === trainingSites.target
-}
 
 export function checkFields(fields: FieldShape[], available: FieldShape[]) {
   if (
@@ -154,7 +167,7 @@ export function checkRecipe(recipe: WebEmployee): WebEmployee {
     throw Error('网页员工无效。')
   function label(value: string) {
     if (typeof value !== 'string' || !value.trim() || value.length > 40 || /[\p{Cc}\p{Cf}]/u.test(value))
-      throw Error('请填写员工名称和接活用语，最多 40 字。')
+      throw Error('名称或字段标签无效，最多 40 字。')
     return value.trim()
   }
   function approved(page: WebPage | undefined, kind: PageKind) {
@@ -171,20 +184,31 @@ export function checkRecipe(recipe: WebEmployee): WebEmployee {
       return { label: label(text), type }
     })
     const start = website(page.start)
-    if (Object.values(trainingSites).includes(start) && start !== trainingSites[kind])
-      throw Error('练习系统类型不匹配。')
     checkFields(fields, fields)
     return { start, fingerprint: page.fingerprint, fields }
   }
   const name = label(recipe.name)
   if (/[，。；@、,;:：]/.test(name) || /^(主\s*agent|atlas)$/i.test(name))
     throw Error('请为员工设置独立的名称，不含 @ 或分隔符。')
-  const trigger = label(recipe.trigger)
-  if (trigger.startsWith('@') || isWebSetup(trigger)) throw Error('请换一句能说明员工职责的接活用语。')
+  // Older local-only profiles remain private until explicitly enabled from their editor.
+  const legacy = !('duty' in recipe) && typeof (recipe as { trigger?: unknown }).trigger === 'string'
+  const duty = legacy ? workKinds[mode].desc : recipe.duty
+  const automatic = legacy ? false : recipe.automatic
+  if (
+    typeof duty !== 'string' ||
+    !duty.trim() ||
+    duty.length > 240 ||
+    typeof automatic !== 'boolean' ||
+    unsafeProfile(duty) ||
+    containsWebAddress(duty) ||
+    unsafeProfile(name) ||
+    // Old names may contain a host. Keep these recipes usable only on this machine,
+    // including after the first save converts the directory to the new format.
+    (automatic && containsWebAddress(name))
+  )
+    throw Error('请填写不含网址和登录信息的日常职责，最多 240 字。')
   const source = mode === 'fill' ? undefined : approved(recipe.source, 'source')
   const target = mode === 'read' ? undefined : approved(recipe.target, 'target')
-  if (source && target && (source.start === trainingSites.source) !== (target.start === trainingSites.target))
-    throw Error('练习和真实业务请分开使用。')
   if (
     !Array.isArray(mapping) ||
     mapping.length !== (source && target ? target.fields.length : 0) ||
@@ -195,7 +219,8 @@ export function checkRecipe(recipe: WebEmployee): WebEmployee {
     id,
     mode,
     name,
-    trigger,
+    duty: duty.trim(),
+    automatic,
     source,
     target,
     mapping: [...mapping],
@@ -246,21 +271,10 @@ export function resolveMentions<T extends { name: string }>(rows: T[], task: str
   return { people: matches, body: rest }
 }
 
-// Resolve explicit names first. Friendly prefixes can be dropped, but never infer a write from a fuzzy match.
-export function employeeMessage(entry: Pick<WebEmployee, 'name' | 'trigger'>, task: string) {
-  const text = task.trim()
-  const clean = withoutGreeting(text)
-  for (const message of [text, clean]) {
-    for (const prefix of message.startsWith('@') ? ['@' + entry.name] : [entry.trigger]) {
-      if (message === prefix) return ''
-      if (message.startsWith(prefix) && /^[\s，,。:：！!?？]/.test(message.slice(prefix.length)))
-        return message.slice(prefix.length).replace(/^[\s，,。:：！!?？]+/, '')
-    }
-  }
-  return undefined
-}
-export function matchEmployees(roster: WebEmployee[], task: string) {
-  return mentionedEmployees(roster, task) ?? roster.filter((e) => employeeMessage(e, task) !== undefined)
+// Only an explicit mention can attach raw, locally labelled values to a browser workflow.
+export function employeeMessage(entry: Pick<WebEmployee, 'name'>, task: string) {
+  const address = resolveMentions([entry], task)
+  return address?.people.length === 1 ? address.body : undefined
 }
 
 export function isWebSetup(task: string) {
@@ -282,7 +296,7 @@ export function draftValues(fields: FieldShape[], text: string) {
   return fields.map((f) => entries.get(f.label) ?? '')
 }
 
-// The browser walkthrough and desktop use the same field mapping and optimistic row check.
+// Recheck field mapping and row identity just before the transfer.
 export function mappedValues(row: string[], mapping: number[]) {
   return mapping.map((i) => {
     if (!Number.isInteger(i) || i < 0 || i >= row.length) throw Error('来源记录的列数已变化。')

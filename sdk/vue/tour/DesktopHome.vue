@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect, nextTick, onMounted } from 'vue'
-import WebWalkthrough from './WebWalkthrough.vue'
 import { version } from '../../../desktop/package.json'
 
 const repo = 'https://github.com/yqc1/JAgent'
 const release = repo + '/releases/download/v' + version + '/'
 const download = release + 'JAgent-Desktop-' + version + '-windows-x64-portable.zip'
-const film = release + 'JAgent-Desktop.webm'
-const playerUrl = import.meta.env.VITE_DESKTOP_FILM === 'bundled' ? './JAgent-Desktop.webm' : film
 const requested = new URLSearchParams(location.search).get('lang')
 const zh = ref(requested ? requested === 'zh' : navigator.language.startsWith('zh'))
 const t = (cn: string, en: string) => (zh.value ? cn : en)
@@ -15,97 +12,84 @@ const lang = computed(() => (zh.value ? 'zh' : 'en'))
 const manual = computed(() => repo + '/blob/main/' + t('docs/desktop.md', 'docs/en.md'))
 const choices = computed(() => [
   {
-    title: t('自动协作', 'Auto team'),
-    image: 'auto-team',
+    title: t('会话内协作', 'In chat'),
+    image: 'auto-live',
     summary: t(
-      '示例中，已创建的两位员工并行评估成本和风险，第三位等报告到齐再复核。',
-      'Three user-created assistants. Two check cost and risk in parallel. A third waits for both reports and cross-checks them.',
+      '成本分析师和风险专员同时工作。交付复核员等两份报告到齐，再检查结论。',
+      'Cost and risk checks run in parallel. The reviewer waits for both reports before checking the recommendation.',
+    ),
+  },
+  {
+    title: t('分栏', 'Split view'),
+    image: 'auto-side',
+    summary: t(
+      '需要细看时展开分栏。随时接手或停止任务，回到同一条对话。',
+      'Keep the conversation in view while following each assignment. Take over or stop the run at any time.',
+    ),
+  },
+  {
+    title: t('查看交付', 'Reports'),
+    image: 'auto-result',
+    summary: t(
+      '展开已完成的协作，逐人查看任务、依赖和交付内容。重新打开会话不会重复执行。',
+      'Open a completed handoff to inspect assignments, dependencies and individual reports without rerunning the work.',
     ),
   },
   {
     title: t('网页员工', 'Web assistant'),
-    image: 'web-review',
+    image: 'web-handoff',
     summary: t(
-      '选择可读取的列，在另一个系统预览填入内容。网页数据不发送给模型。',
-      'Choose the columns to read and preview the destination form. The web assistant keeps page data out of model requests.',
+      '主 Agent 提议交给网页员工。由你在本机打开系统、登录并确认要填的内容。',
+      'The main agent suggests a web assistant. Open the site locally, sign in yourself and review the fields before filling.',
     ),
   },
   {
-    title: t('协作全景', 'Workspace'),
-    image: 'workbench',
+    title: t('会话权限', 'Permissions'),
+    image: 'session-access',
     summary: t(
-      '在协作图里查看每个任务的负责人、交付物和等待原因。',
-      'See who owns each task, what they delivered and where they need your input.',
-    ),
-  },
-  {
-    title: t('逐人授权', 'Permissions'),
-    image: 'permissions',
-    summary: t(
-      '派发前逐项调整工具、技能、提示词与执行上限。',
-      'Choose tools, skills, instructions and limits for each agent before dispatch.',
-    ),
-  },
-  {
-    title: t('等待决策', 'Decisions'),
-    image: 'evidence',
-    summary: t(
-      '两份凭证给出不同项目，团队等你核对原文后再继续。',
-      'Conflicting records pause the review until you choose a project.',
-    ),
-  },
-  {
-    title: t('局部重做', 'Rework'),
-    image: 'changes',
-    summary: t(
-      '新回执让建议从 70 件变成 94 件。库存核对仍沿用原来的 v1。',
-      'The order changes from 70 to 94 units. The inventory check stays at v1.',
+      '默认请求批准。完全访问需再次确认，限本次会话的主 Agent 和受派员工。',
+      'The default asks for approval. Full access requires confirmation and applies only to this chat and its assigned assistants.',
     ),
   },
 ])
 const selected = ref(0)
 const current = computed(() => choices.value[selected.value])
 const media = ref<HTMLDialogElement>()
-const playing = ref(false)
-const mediaError = ref(false)
 const shot = (id: string) => './desktop-' + id + '.png'
-const exercise = ref(0)
+const stepIndex = ref(0)
 const steps = computed(() => [
   {
-    title: t('模拟供应商延期', 'Change one source'),
-    image: 'delay',
+    title: t('告诉主 Agent 你要做什么', 'Start with your own work'),
+    image: 'start',
     description: t(
-      '原回执说 24 件货会在第 3 天到仓。改到第 18 天后，已超出 14 天的备货周期，旧建议暂停验收。',
-      'A shipment of 24 units slips from day 3 to day 18. It misses the 14-day window, so JAgent blocks approval of the old recommendation.',
+      '登录 GitHub，连接自己的模型。用文件夹按钮选择 Git 项目，告诉主 Agent 你每天怎样整理进展。',
+      'Sign in to GitHub and connect your model. Choose your Git folder and describe the daily report you need.',
     ),
   },
   {
-    title: t('预览受影响的任务', 'Inspect the impact'),
-    image: 'impact',
+    title: t('确认 Git 日报助理的职责', 'Review the proposed assistant'),
+    image: 'hiring',
     description: t(
-      '在途核查和补货建议依赖这份回执。确认前，你就能看到只有这两项需要重做，库存快照仍然有效。',
-      'The shipment check and order proposal depend on the receipt. Preview both tasks before you rerun them. The original inventory count is still valid.',
+      '在会话里核对名字、职责、工具和工作要求。确认后加入「我的员工」。创建员工不会启动定时任务。',
+      'Review the name, duties, tools and instructions before adding the assistant. Creating one does not schedule background runs.',
     ),
   },
   {
-    title: t('对比新版，再验收', 'Compare the results'),
-    image: 'changes',
+    title: t('决定这次能做什么', 'Set the scope for this chat'),
+    image: 'session-access',
     description: t(
-      '需求 112 件，现货 18 件，本期在途从 24 件变成 0 件。建议多补 24 件。验收只记录结果，演练不会下单。',
-      'Demand is 112 units. There are 18 on hand and none arriving in time. The team recommends 94 instead of 70. Accepting the exercise never places an order.',
+      '下次直接问「这周仓库有哪些变化？」。主 Agent 根据上下文安排工作。可只读，也可逐次批准写入和命令。',
+      'Ask what changed this week. The main agent considers the request and available assistants. Stay read-only or approve writes and commands as they come up.',
     ),
   },
 ])
 const detail = ref('')
-async function show(id = '') {
-  mediaError.value = false
-  playing.value = !id
+async function show(id = current.value.image) {
   detail.value = id
   await nextTick()
   media.value?.showModal()
 }
 function dismiss() {
-  playing.value = false
   detail.value = ''
   const url = new URL(location.href)
   if (url.searchParams.has('watch')) {
@@ -135,7 +119,7 @@ watchEffect(() => {
         ><img :src="'./brand.png'" width="32" height="32" alt="" />JAgent <span>Desktop</span></a
       >
       <nav>
-        <a class="d-extra" href="#try">{{ t('在线体验', 'Try it') }}</a>
+        <a class="d-extra" href="#try">{{ t('开始使用', 'Get started') }}</a>
         <a class="d-extra" :href="manual">{{ t('使用手册', 'Guide') }}</a>
         <a class="d-extra" href="#integrations">{{ t('开发者', 'Developers') }}</a>
         <button type="button" @click="changeLanguage">
@@ -156,8 +140,8 @@ watchEffect(() => {
           <p>
             {{
               t(
-                '从一个主 Agent 开始。用一句话创建自己的员工，让他们分工、复核，或在你确认后跨系统填表。',
-                'Create assistants for the work you repeat. Follow handoffs in one chat or preview a transfer between two web apps before you approve it.',
+                '先和主 Agent 聊。把反复要做的工作交给自己创建的数字员工，随时看进度、接手或停止。',
+                'Create assistants for the work you repeat. Follow each handoff in the conversation, take over a task or stop it at any time.',
               )
             }}
           </p>
@@ -170,15 +154,8 @@ watchEffect(() => {
                 /></svg
               >{{ t('下载 Windows 版', 'Download for Windows') }}</a
             >
-            <button class="d-watch" @click="show()">
-              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
-                <path d="m7 4 12 8-12 8z" fill="currentColor" /></svg
-              >{{ t('看演示', 'Watch demo') }}
-            </button>
+            <a class="d-watch" href="#try">{{ t('从 Git 日报开始 ↓', 'Start with a Git report ↓') }}</a>
           </div>
-          <a class="d-try" href="#try">{{
-            t('免登录体验跨系统转填 ↓', 'Try a form transfer in your browser ↓')
-          }}</a>
           <small>{{
             t('Windows x64 · 免安装 ZIP · 内置 Java 运行时', 'Windows x64 · Portable ZIP · Includes Java')
           }}</small>
@@ -214,20 +191,15 @@ watchEffect(() => {
           </div>
         </div>
       </section>
-      <WebWalkthrough :zh="zh" />
-      <section id="practice" class="d-practice">
+      <section id="try" class="d-guide">
         <div class="d-width">
-          <div class="d-kicker">
-            {{ t('桌面演练   /   供应商延期', 'DESKTOP WALKTHROUGH   /   SUPPLIER DELAY') }}
-          </div>
-          <h2>
-            {{ t('一份回执变了，哪些任务要重做？', 'One receipt changed. Which tasks need another run?') }}
-          </h2>
+          <div class="d-kicker">{{ t('开始使用   /   Git 日报', 'GET STARTED   /   GIT REPORTS') }}</div>
+          <h2>{{ t('把每天要翻的提交记录交给一位员工', 'Give your daily Git report to an assistant') }}</h2>
           <p>
             {{
               t(
-                '打开 JAgent.exe，用 GitHub 网页登录并验证自己的模型密钥。进入工作台后，点「偏好设置 → 返回离线示例」，再选「协作演练 → 供应商延期」。',
-                'Sign in to GitHub in your browser and verify your own model key. Open 偏好设置 → 返回离线示例, then 协作演练 → 供应商延期.',
+                '第一次打开只有主 Agent。你的员工由你创建，或由主 Agent 提议、你确认后加入。',
+                'Start with a single main agent. Add assistants yourself or confirm a proposal in chat.',
               )
             }}
           </p>
@@ -236,8 +208,8 @@ watchEffect(() => {
               <button
                 v-for="(step, index) in steps"
                 :key="step.image"
-                :aria-pressed="exercise === index"
-                @click="exercise = index"
+                :aria-pressed="stepIndex === index"
+                @click="stepIndex = index"
               >
                 <span>0{{ index + 1 }}</span
                 ><b>{{ step.title }}</b
@@ -247,13 +219,13 @@ watchEffect(() => {
             <button
               class="d-frame"
               type="button"
-              :aria-label="t('放大演练截图', 'Enlarge exercise screenshot')"
-              @click="show(steps[exercise].image)"
+              :aria-label="t('放大步骤截图', 'Enlarge setup screenshot')"
+              @click="show(steps[stepIndex].image)"
             >
               <img
                 loading="lazy"
-                :src="shot(steps[exercise].image)"
-                :alt="steps[exercise].description"
+                :src="shot(steps[stepIndex].image)"
+                :alt="steps[stepIndex].description"
               /><span aria-hidden="true">⤢</span>
             </button>
           </div>
@@ -262,7 +234,7 @@ watchEffect(() => {
       <section class="d-width d-start">
         <div>
           <div class="d-kicker">
-            {{ t('从示例到你的工作区', 'YOUR WORKSPACE') }}
+            {{ t('你的工作区', 'YOUR WORKSPACE') }}
           </div>
           <h2>
             {{ t('带上自己的模型和工具', 'Use your own models and tools') }}
@@ -314,28 +286,10 @@ watchEffect(() => {
     >
       <div>
         <div class="d-media-head">
-          <b>JAgent Desktop</b><a v-if="playing" :href="film">{{ t('下载视频', 'Download WebM') }} ↗</a>
+          <b>JAgent Desktop</b>
           <button type="button" autofocus @click="media?.close()" :aria-label="t('关闭', 'Close')">×</button>
         </div>
-        <video
-          v-if="playing && !mediaError"
-          :src="playerUrl"
-          controls
-          playsinline
-          autoplay
-          muted
-          @error="mediaError = true"
-          :poster="shot('workbench')"
-        ></video>
-        <p v-else-if="mediaError">
-          <a :href="film"
-            >{{
-              t('浏览器暂时无法播放，下载桌面演示', 'Playback unavailable. Download the desktop demo')
-            }}
-            ↗</a
-          >
-        </p>
-        <img v-else-if="detail" :src="shot(detail)" :alt="t('桌面应用实机截图', 'Desktop app screenshot')" />
+        <img v-if="detail" :src="shot(detail)" :alt="t('桌面应用实机截图', 'Desktop app screenshot')" />
       </div>
     </dialog>
   </div>

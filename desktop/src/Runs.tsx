@@ -2,17 +2,20 @@ import { formatApproval } from '../../sdk/shared/approval'
 import { runProblem } from '../shared/provider-errors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { localTool } from './local-capabilities'
-import { AutoProgress } from './AutoProgress'
-import { liveSteps, transcript } from './auto-team'
+import { AutoProgress, type WorkPanel } from './AutoProgress'
+import { liveSteps, retainTeamEvents, transcript } from './auto-team'
 import { employeeRoute } from '../shared/employee-route'
 import { assignmentFor } from '../shared/employees'
-import { StaffRouting, Idea } from './web/TextEmployee'
+import { AgentArt } from './AgentArt'
+import { AccessPicker, useSessionAccess } from './SessionAccess'
+import { webProfiles } from '../shared/web-employee'
+import { permissions } from '../shared/permissions'
 import { chatTargets } from './chat-targets'
 import { assignments } from '../shared/models'
 import type { Approval, RunEvent, RunInfo, RunView, Session } from '../shared/contracts'
 import { api, useDesk } from './controller'
 import { Answer, FormattedAnswer } from './Answer'
-import { Button, Face, Hit, IB, Icon, Modal, Notice, Pill, Select, time, errorText } from './ui'
+import { Button, Hit, IB, Icon, Modal, Notice, Pill, Select, time, errorText } from './ui'
 import { riskNames } from './model'
 import { activityFor, type Activity } from './panels/activity'
 
@@ -129,7 +132,13 @@ function ApprovalCard({
     try {
       const args = JSON.parse(request.arguments)
       if (hire) {
-        roster.checkNew({ rules: '', ...args, id: '00000000-0000-0000-0000-000000000000', active: true })
+        roster.checkNew({
+          rules: '',
+          ...args,
+          automatic: true,
+          id: '00000000-0000-0000-0000-000000000000',
+          active: true,
+        })
       } else {
         if (typeof args.command !== 'string' || !args.command.trim() || !request.preview)
           throw Error('无法核对终端命令。')
@@ -174,8 +183,7 @@ function ApprovalCard({
       </div>
       {hire ? (
         <small className="wrap">
-          确认后加入「我的员工」，按职责接活。与主 Agent
-          共用工作目录，写入和命令需另行授权。不会开启定时任务。
+          确认后加入「我的员工」。受派时共用主 Agent 的工作目录和当次权限。不会开启定时任务。
         </small>
       ) : (
         <small className="break">
@@ -286,7 +294,7 @@ function useTracking(id: string) {
             deltas[event.path] = ((deltas[event.path] ?? '') + String(event.data.text ?? '')).slice(-48000)
           else timeline.push(event)
         }
-        return { ...s, timeline: timeline.slice(-200), deltas }
+        return { ...s, timeline: retainTeamEvents(timeline), deltas }
       })
     }
     async function sync() {
@@ -356,6 +364,7 @@ export function RunPane({
   onFinish,
   onActivity,
   takeover,
+  workPanel,
   label,
   compact = false,
 }: {
@@ -363,6 +372,7 @@ export function RunPane({
   onFinish?: (value: RunView) => void
   onActivity?: (value: Activity) => void
   takeover?: { pending: boolean; take: () => void }
+  workPanel?: WorkPanel
   label?: string
   compact?: boolean
 }) {
@@ -405,7 +415,7 @@ export function RunPane({
   const { run, result } = view
   const problem = result?.status === 'FAILED' ? runProblem(result.error) : undefined
   const summary = result?.usage ?? run.usage
-  const tasks = liveSteps(timeline, !!result)
+  const tasks = liveSteps(timeline, !!result, deltas, result?.outputs)
   const lastTool =
     runtime.workspace && timeline.findLast((e) => e.type === 'TOOL_REQUESTED' || e.type === 'TOOL_FINISHED')
   const lastName = lastTool ? localTool(String(lastTool.data.tool))?.label : undefined
@@ -414,11 +424,11 @@ export function RunPane({
     <div className="stack gap12 run-pane">
       <div className="split">
         <div className="r">
-          <Icon name="waveform" />
+          {compact ? <AgentArt /> : <Icon name="waveform" />}
           <b className="clip">{label ?? (runtime.personal ? roleLabel(run.worker) : run.worker)}</b>
           <RunStatus run={run} />
         </div>
-        {running(run) && (
+        {running(run) && !focused && (
           <div className="r gap8">
             {takeover && (
               <Button
@@ -474,7 +484,17 @@ export function RunPane({
           act={(allow) => action(a.id, allow)}
         />
       ))}
-      <AutoProgress tasks={tasks} live={!result} interrupted={!!result && result.status !== 'SUCCEEDED'} />
+      <AutoProgress
+        tasks={tasks}
+        live={!result}
+        interrupted={!!result && result.status !== 'SUCCEEDED'}
+        panel={workPanel}
+        actions={
+          focused
+            ? { busy: pending || !!takeover?.pending, stop: () => void action(), take: takeover?.take }
+            : undefined
+        }
+      />
       {gap && <small className="amber">早期事件超出缓存窗口，最终结果以服务端记录为准。</small>}
       {result ? (
         <div>
@@ -551,20 +571,7 @@ export function RunDialog({ id }: { id: string }) {
   )
 }
 
-const sample =
-  'public String load(String id) {\n    try { return cache.get(id); }\n    catch (Exception e) { System.out.println(id); return null; }\n}'
-const writingSample =
-  '把下面的会议记录整理成待办表，列出负责人、截止日期和待确认事项。\n\n周一例会：小陈周三提交报价，小林周四核对库存。客户的到货日期还没确认。'
-
-function FirstActions({
-  draft,
-  write,
-  chatKey,
-}: {
-  draft: string
-  chatKey: string
-  write: (text: string) => void
-}) {
+function FirstActions({ draft, chatKey }: { draft: string; chatKey: string }) {
   const { setModal, autoTeam, roster, go } = useDesk()
   const typed = !!draft.trim()
   return (
@@ -577,10 +584,6 @@ function FirstActions({
         </small>
       ) : (
         <>
-          <button type="button" onClick={() => write(writingSample)}>
-            <Icon name="msg" size={16} />
-            <b>试写会议待办</b>
-          </button>
           <button type="button" onClick={() => go('employees')}>
             <Icon name="users" size={16} />
             <b>{roster.people.length + roster.entries.length ? '查看我的员工' : '创建第一位员工'}</b>
@@ -601,7 +604,6 @@ export function Chat() {
     roster,
     workers,
     runtime,
-    demo,
     health,
     library,
     modelName,
@@ -631,28 +633,20 @@ export function Chat() {
   const note = chatDrafts.get(chatKey)
   const draft = note?.text ?? ''
   const solo = !!note?.solo
-  const goSolo = (value: boolean) => {
-    if (note) editDraft(chatKey, { ...note, solo: value }, note)
+  function resumeCollaboration() {
+    if (note?.solo) editDraft(chatKey, { ...note, solo: false }, note)
+    setAutoTeam(true)
   }
-  const [dismissed, dismiss] = useState(false)
   const [approved, allowModel] = useState<typeof note>()
   const directory = runtime.personal ? roster : undefined
   const redirect = employeeRoute(directory, draft, {
     localOnly: note?.localOnly,
-    createTool: !!runtime.workspace,
     auto: autoTeam,
     solo,
     allowModel: !!note && note === approved,
   })
-  const hire = redirect.kind === 'model' ? redirect.hire : undefined
-  const missingRepo =
-    runtime.workspace &&
-    !runtime.workspace.repository &&
-    /git\b|提交记录|提交日报/i.test(draft) &&
-    redirect.kind === 'model'
   const localHint = redirect.kind === 'model' ? '' : redirect.hint
   const eligible = redirect.kind === 'model' ? redirect.staff : []
-  const suggestion = !dismissed && redirect.kind === 'model' ? redirect.suggestion : undefined
   const independent = solo || (redirect.kind === 'model' && redirect.solo)
   const setDraft = (text: string, who = worker, model = override, source = note) => {
     editDraft(chatKey, { text, worker: who, model, solo: source?.solo, localOnly: source?.localOnly })
@@ -674,8 +668,16 @@ export function Chat() {
   const input = useRef<HTMLTextAreaElement>(null)
   const reader = useRef<HTMLDivElement>(null)
   const sessionId = session ?? chatKey
+  const access = useSessionAccess(sessionId)
+  const webStaff = roster.entries.filter((e) => e.automatic)
+  const tooManyWeb = webStaff.length > 100
+  const collaborate = !!(runtime.workspace && directory && !directory.damaged && autoTeam && !independent)
+  const [rail, attachRail] = useState<HTMLDivElement | null>(null)
+  const [split, show] = useState<number>()
   const active = runs.find((r) => r.session === sessionId && running(r))
   const tracked = current ?? active?.id
+  const runningLevel = active && active.id === flight?.run ? flight.access : undefined
+  const pendingChange = runningLevel && access.level && runningLevel !== access.level
   const retryable =
     recover || (!!current && runs.some((r) => r.id === current && !running(r) && r.status !== 'SUCCEEDED'))
   const loadSession = useCallback(async () => {
@@ -713,13 +715,30 @@ export function Chat() {
       resize.disconnect()
     }
   }, [tracked, captured, offset])
-  async function submit() {
-    if (!draft.trim() || active || submitting || !worker) return
-    if (redirect.kind === 'person') {
-      setModal({ kind: 'person', idea: redirect.idea, sourceText: draft, chatKey })
-      return
+  useEffect(() => {
+    if (split === undefined) return
+    const dismiss = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !document.querySelector('[role="dialog"]:not([popover]),:popover-open')
+      )
+        show(undefined)
     }
+    document.addEventListener('keydown', dismiss)
+    return () => document.removeEventListener('keydown', dismiss)
+  }, [split])
+  const teamCount = messages.filter((m) => m.team).length
+  const panelFor = (id: number): WorkPanel => ({
+    target: split === id ? rail : null,
+    toggle: () => show(split === id ? undefined : id),
+  })
+  async function submit() {
+    if (!draft.trim() || submitting || !worker) return
+    if (active) return toast('上一轮还未结束，已保留当前草稿。')
+    if (!access.ready) return toast('正在核对当前会话权限，草稿已保留。')
     if (redirect.kind === 'web') {
+      if (access.level === 'read') return toast('只读会话不允许启动网页操作，请先切换权限。', true)
       setModal({ kind: 'web', ...redirect.setup, employee: redirect.employee, text: draft, chatKey })
       return
     }
@@ -728,20 +747,30 @@ export function Chat() {
       return
     }
     if (!note) return
+    show(undefined)
     markSent(chatKey, note)
     try {
       const result = await api.call('start', {
         task: draft,
         worker,
         session: sessionId,
-        ...(eligible.length ? { autoTeam: true, employees: eligible.map(assignmentFor) } : {}),
+        ...(access.enabled ? { displayedAccess: access.level } : {}),
+        ...(collaborate
+          ? {
+              autoTeam: true,
+              ...(eligible.length
+                ? { employees: eligible.map(assignmentFor) }
+                : access.level !== 'read' && !tooManyWeb
+                  ? { webEmployees: webProfiles(webStaff) }
+                  : {}),
+            }
+          : {}),
         ...(role && role.models.length > 1 && selectedModel ? { model: selectedModel } : {}),
       })
       allowModel(undefined)
-      dismiss(false)
       setRecover(false)
       editDraft(chatKey, { ...note, text: '' }, note)
-      markSent(chatKey, note, result.id)
+      markSent(chatKey, note, result.id, access.level)
       if (runtime.personal && selectedModel && role && role.models.length > 1)
         try {
           localStorage.setItem(choiceKey, selectedModel)
@@ -756,12 +785,13 @@ export function Chat() {
     }
   }
   const [taking, setTaking] = useState(false)
-  async function takeOver() {
-    if (!active || !submitted || taking) return
+  async function stopTurn(edit: boolean) {
+    if (!active || (edit && !submitted) || taking) return
     setTaking(true)
     try {
       const reply = await api.call('cancel', { id: active.id })
-      if (reply.cancelled) {
+      if (reply.cancelled && !edit) toast('已请求停止后续执行。已完成的操作会保留。')
+      else if (reply.cancelled) {
         keepSolo(chatKey, active.id)
         if (flight) editDraft(chatKey, { ...flight.request, solo: true }, null)
         toast(
@@ -782,7 +812,11 @@ export function Chat() {
       const destination = 'fork-' + crypto.randomUUID()
       await api.call('fork', { id: sessionId, destination })
       // A new search or navigation takes precedence over a late fork response.
-      if (reader.current?.isConnected && !document.querySelector('[role="dialog"]')) openChat(destination)
+      if (
+        reader.current?.isConnected &&
+        !document.querySelector('[role="dialog"]:not([popover]),:popover-open')
+      )
+        openChat(destination)
       toast('已创建会话分支')
       await refreshRuns()
     } catch (e) {
@@ -820,171 +854,144 @@ export function Chat() {
       ? caption
       : fullSource
   return (
-    <div className={home ? 'conversation chat-home' : 'conversation'}>
-      <div className="chat-reader box-scroll" ref={reader} hidden={home}>
-        <div className="chat-limit stack gap20">
-          <div className="split local-toolbar">
-            <div className="r">
-              {demo && (
-                <Pill icon="code" tone="purple">
-                  离线代码审查
-                </Pill>
-              )}
-              {local && (
-                <Button
-                  aria-label="本地任务"
-                  className="tonal small"
-                  icon="folder"
-                  title={local.path}
-                  onClick={() => setModal({ kind: 'local', chatKey })}
-                >
-                  <span className="clip">本地任务 · {runtime.name}</span>
-                </Button>
-              )}
-              {!runtime.personal && <small>{sessionId}</small>}
-            </div>
-            <div className="r">
-              {latest && !tracked && (
-                <Button className="textbtn" icon="waveform" onClick={() => openRun(latest.id)}>
-                  执行过程
-                </Button>
-              )}
-              {captured && (
-                <Button icon="branch" disabled={!!active} className="ghost small" onClick={fork}>
-                  分支
-                </Button>
-              )}
-            </div>
-          </div>
-          {!home && !messages.length && !tracked && (
-            <div className="chat-intro">
-              <Face id="atlas" size={78} />
-              <h1>{demo ? '一起检查一段 Java 代码' : local ? '一起处理本地文件' : '开始一段新会话'}</h1>
-              <p className="local-intro">
-                {local
-                  ? '可以查找文件、整理纪要和复核表格。' +
-                    (local.write ? '每次修改都需要你确认。' : '当前目录只读。')
-                  : demo
-                    ? '离线规则会检查接口契约和运行可靠性，无需模型密钥。'
-                    : '选择已注册的 Agent 或团队。模型与工具权限由当前工作区提供。'}
-              </p>
-              {local?.practice && (
-                <div className="r wrap gap10 practice-prompts">
-                  {[
-                    ['梳理会议待办', '读取会议纪要.md，按负责人和截止日梳理待办，列出待确认事项。'],
-                    ['核对差旅报销', '根据差旅报销.csv 核对票据，汇总材料齐全的金额并列出待补项目。'],
-                    ['查找待确认事项', '在工作目录中查找“待确认”，列出相关文件和原句。'],
-                  ].map(([label, text]) => (
-                    <Button
-                      className="tonal"
-                      icon="right"
-                      key={label}
-                      disabled={!!draft.trim()}
-                      onClick={() => {
-                        setDraft(text)
-                        input.current?.focus()
-                      }}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {demo && (
-                <Button
-                  className="tonal"
-                  icon="code"
-                  onClick={() => {
-                    setDraft(sample)
-                    input.current?.focus()
-                  }}
-                >
-                  载入示例代码
-                </Button>
-              )}
-            </div>
-          )}
-          {messages.length > 60 + offset && (
-            <Button className="ghost" onClick={() => setOffset(offset + 60)}>
-              显示更早的消息
-            </Button>
-          )}
-          {messages.slice(-(60 + offset)).map((m, i) =>
-            m.team ? (
-              <AutoProgress key={i} tasks={m.team} />
-            ) : m.hired ? (
-              <div className="r gap8 hiring-receipt" key={i}>
-                <Icon name="check" size={16} />
-                <span className="wrap">已创建员工 · {m.hired}</span>
-                <Button className="small ghost" onClick={() => go('employees')}>
-                  查看名册
-                </Button>
+    <div className="conversation-space">
+      <div
+        className={home ? 'conversation chat-home' : 'conversation'}
+        data-worker={worker}
+        role="region"
+        aria-label={runtime.personal ? '与主 Agent 对话' : '会话'}
+      >
+        <div className="chat-reader box-scroll" ref={reader} hidden={home}>
+          <div className="chat-limit stack gap20">
+            <div className="split local-toolbar">
+              <div className="r">
+                {local && (
+                  <Button
+                    aria-label="本地任务"
+                    className="tonal small"
+                    icon="folder"
+                    title={local.path}
+                    onClick={() => setModal({ kind: 'local', chatKey })}
+                  >
+                    <span className="clip">本地任务 · {runtime.name}</span>
+                  </Button>
+                )}
+                {!runtime.personal && <small>{sessionId}</small>}
               </div>
-            ) : m.role === 'USER' ? (
-              <pre className="user-bubble wrap" key={i}>
-                {m.text}
-              </pre>
-            ) : (
-              <Answer
-                key={i}
-                text={m.text}
-                author={
-                  runtime.personal && latest?.worker === 'assistant' ? assignments.assistant : undefined
-                }
-              />
-            ),
-          )}
-          {!!submitted && <pre className="user-bubble wrap">{submitted}</pre>}
-          {tracked && (
-            <div className="chat-step" data-live={!!active}>
-              <RunPane
-                id={tracked}
-                key={tracked}
-                onFinish={finished}
-                compact
-                takeover={
-                  active && submitted && runtime.personal
-                    ? { pending: taking, take: () => void takeOver() }
-                    : undefined
-                }
-              />
-              {retryable && submitted && !draft && (
-                <Button
-                  icon="back"
-                  className="tonal small"
-                  onClick={() => {
-                    setDraft(submitted, worker, override, flight?.request)
-                    setRecover(false)
-                    input.current?.focus()
-                  }}
-                >
-                  重新编辑问题
-                </Button>
-              )}
+              <div className="r">
+                {latest && (
+                  <Button className="textbtn" icon="waveform" onClick={() => openRun(latest.id)}>
+                    工作记录
+                  </Button>
+                )}
+                {captured && (
+                  <Button icon="branch" disabled={!!active} className="ghost small" onClick={fork}>
+                    分支
+                  </Button>
+                )}
+              </div>
             </div>
-          )}
+            {!home && !messages.length && !tracked && (
+              <div className="chat-intro">
+                <AgentArt size={76} />
+                <h1>{local ? '一起处理本地文件' : '开始一段新会话'}</h1>
+                <p className="local-intro">
+                  {local
+                    ? '可以查找文件、整理纪要和复核表格。' +
+                      (local.write ? '请在输入框查看本次访问权限。' : '当前目录只读。')
+                    : '选择已注册的 Agent 或团队。模型与工具权限由当前工作区提供。'}
+                </p>
+              </div>
+            )}
+            {messages.length > 60 + offset && (
+              <Button className="ghost" onClick={() => setOffset(offset + 60)}>
+                显示更早的消息
+              </Button>
+            )}
+            {messages.slice(-(60 + offset)).map((m, i, rows) =>
+              m.team ? (
+                <AutoProgress
+                  key={i}
+                  tasks={m.team}
+                  panel={panelFor(teamCount - rows.slice(i).filter((r) => r.team).length)}
+                />
+              ) : m.web ? (
+                <WebHandoff key={i} receipt={m.web} enabled={access.ready && access.level !== 'read'} />
+              ) : m.hired ? (
+                <div className="r gap8 hiring-receipt" key={i}>
+                  <Icon name="check" size={16} />
+                  <span className="wrap">已创建员工 · {m.hired}</span>
+                  <Button className="small ghost" onClick={() => go('employees')}>
+                    查看名册
+                  </Button>
+                </div>
+              ) : m.role === 'USER' ? (
+                <pre className="user-bubble wrap" key={i}>
+                  {m.text}
+                </pre>
+              ) : (
+                <Answer
+                  key={i}
+                  text={m.text}
+                  author={
+                    runtime.personal && latest?.worker === 'assistant' ? assignments.assistant : undefined
+                  }
+                />
+              ),
+            )}
+            {!!submitted && <pre className="user-bubble wrap">{submitted}</pre>}
+            {tracked && (
+              <div className="chat-step" data-live={!!active}>
+                <RunPane
+                  id={tracked}
+                  key={tracked}
+                  workPanel={panelFor(teamCount)}
+                  onFinish={finished}
+                  compact
+                  takeover={
+                    active && submitted && runtime.personal
+                      ? { pending: taking, take: () => void stopTurn(true) }
+                      : undefined
+                  }
+                />
+                {retryable && submitted && !draft && (
+                  <Button
+                    icon="back"
+                    className="tonal small"
+                    onClick={() => {
+                      setDraft(submitted, worker, override, flight?.request)
+                      setRecover(false)
+                      input.current?.focus()
+                    }}
+                  >
+                    重新编辑问题
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-      <div className="chat-dock">
-        <div className="chat-limit stack gap12">
-          {home && (
-            <div className="chat-greeting">
-              <Face id="atlas" size={56} />
-              <h1>想先处理什么？</h1>
-            </div>
-          )}
-          <div className="prompt-box">
-            <textarea
-              ref={input}
-              className="jinput"
-              aria-label="会话输入"
-              value={draft}
-              maxLength={128000}
-              rows={2}
-              placeholder={
-                demo
-                  ? '粘贴 Java 代码，或载入示例…'
-                  : local
+        <div className="chat-dock">
+          <div className="chat-limit stack gap12">
+            {home && (
+              <div className="chat-greeting">
+                <div className="chat-identity" data-worker={worker}>
+                  <AgentArt size={63} />
+                  <span>{worker ? assignments.assistant : '主 Agent 不可用'}</span>
+                </div>
+                <h1>想先处理什么？</h1>
+              </div>
+            )}
+            <div className="prompt-box">
+              <textarea
+                ref={input}
+                className="jinput"
+                aria-label="会话输入"
+                value={draft}
+                maxLength={128000}
+                rows={2}
+                placeholder={
+                  local
                     ? '描述需要处理的文件或任务…'
                     : runtime.personal
                       ? autoTeam
@@ -993,89 +1000,94 @@ export function Chat() {
                           : '告诉主 Agent 你想完成什么…'
                         : '给主 Agent 发消息…'
                       : '输入目标或继续当前任务…'
-              }
-              onChange={(e) => {
-                setDraft(e.target.value)
-                allowModel(undefined)
-                if (!e.target.value) dismiss(false)
-              }}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  void submit()
                 }
-              }}
-            />
-            <div className="prompt-tools">
-              {runtime.personal ? (
-                <span className="chat-identity" data-worker={worker}>
-                  <Icon name="spark" size={16} />
-                  {worker ? assignments.assistant : '主 Agent 不可用'}
-                </span>
-              ) : (
-                <Select
-                  label="运行角色"
-                  className="chat-target"
-                  describe={(id) => ({
-                    icon: choices.find((w) => w.name === id)?.kind === 'team' ? 'users' : 'person',
-                  })}
-                  value={worker}
-                  disabled={!!active || submitting}
-                  items={choices.map((w) => [w.name, w.name + (w.kind === 'team' ? ' · 团队' : '')])}
-                  change={(next) => {
-                    setWorker(next)
-                    setOverride('')
-                    if (draft) setDraft(draft, next, '')
-                  }}
-                />
-              )}
-              {localHint ? (
-                <span className="web-route-chip clip" role="status">
-                  <Icon name="lock" size={14} />
-                  {localHint}
-                </span>
-              ) : (
-                <>
-                  {runtime.personal && (
-                    <Hit
-                      className="auto-mode"
-                      icon="flow"
-                      size={15}
-                      aria-label="自动协作"
-                      aria-pressed={autoTeam && !solo}
-                      disabled={!!active || submitting}
-                      title={
-                        autoTeam && !solo
-                          ? '主 Agent 会按关键词分给已启用的员工。未匹配时独立处理。点击关闭'
-                          : '当前由主 Agent 独立处理。点击启用自动协作'
-                      }
-                      onClick={() => {
-                        if (solo) goSolo(false)
-                        else setAutoTeam(!autoTeam)
-                      }}
-                    >
-                      {autoTeam && !solo ? '自动协作' : '独立处理'}
-                    </Hit>
-                  )}
-                  {role && role.models.length > 1 ? (
-                    <Select
-                      label="会话模型"
-                      className="chat-model"
-                      caption={source}
-                      describe={(id) => ({
-                        ...modelDetails(id),
-                        badge: id === role.models[0] ? '默认' : undefined,
-                      })}
-                      value={selectedModel ?? ''}
-                      disabled={!!active || submitting}
-                      items={role.models.map((id) => [id, modelName(id)])}
-                      change={(next) => {
-                        setOverride(next)
-                        if (draft) setDraft(draft, worker, next)
-                      }}
+                onChange={(e) => {
+                  setDraft(e.target.value)
+                  allowModel(undefined)
+                }}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    void submit()
+                  }
+                }}
+              />
+              <div className="prompt-tools">
+                {runtime.personal ? (
+                  <>
+                    <IB
+                      label="添加本地任务"
+                      icon="add"
+                      size={21}
+                      className="chat-add"
+                      onClick={() => setModal({ kind: 'local', chatKey })}
                     />
-                  ) : (
-                    !demo && (
+                    <AccessPicker access={access} disabled={submitting} />
+                  </>
+                ) : (
+                  <Select
+                    label="运行角色"
+                    className="chat-target"
+                    describe={(id) => ({
+                      icon: choices.find((w) => w.name === id)?.kind === 'team' ? 'users' : 'person',
+                    })}
+                    value={worker}
+                    disabled={!!active || submitting}
+                    items={choices.map((w) => [w.name, w.name + (w.kind === 'team' ? ' · 团队' : '')])}
+                    change={(next) => {
+                      setWorker(next)
+                      setOverride('')
+                      if (draft) setDraft(draft, next, '')
+                    }}
+                  />
+                )}
+                {localHint ? (
+                  <span className="web-route-chip clip" role="status">
+                    <Icon name="lock" size={14} />
+                    {localHint}
+                  </span>
+                ) : (
+                  <>
+                    {runtime.personal && (
+                      <Hit
+                        className="auto-mode"
+                        icon="flow"
+                        size={15}
+                        aria-label="自动协作"
+                        aria-pressed={autoTeam && !solo}
+                        disabled={!!active || submitting}
+                        title={
+                          autoTeam && !solo
+                            ? '主 Agent 根据本轮目标、上下文和已启用员工的职责决定是否分工。点击关闭'
+                            : '当前由主 Agent 独立处理。点击启用自动协作'
+                        }
+                        onClick={() => {
+                          if (autoTeam && !solo) setAutoTeam(false)
+                          else resumeCollaboration()
+                        }}
+                      >
+                        {autoTeam && !solo ? '自动协作' : '独立处理'}
+                      </Hit>
+                    )}
+                    <span className="grow" />
+                    {role && role.models.length > 1 ? (
+                      <Select
+                        label="会话模型"
+                        className="chat-model"
+                        caption={source}
+                        describe={(id) => ({
+                          ...modelDetails(id),
+                          badge: id === role.models[0] ? '默认' : undefined,
+                        })}
+                        value={selectedModel ?? ''}
+                        disabled={!!active || submitting}
+                        items={role.models.map((id) => [id, modelName(id)])}
+                        change={(next) => {
+                          setOverride(next)
+                          if (draft) setDraft(draft, worker, next)
+                        }}
+                      />
+                    ) : (
                       <Hit
                         className="chat-source"
                         aria-label="配置会话模型"
@@ -1085,123 +1097,157 @@ export function Chat() {
                         <span className="clip">{source}</span>
                         <Icon name="tune" size={14} />
                       </Hit>
-                    )
-                  )}
-                  {role && role.models.length > 1 && (
+                    )}
+                    {role && role.models.length > 1 && (
+                      <IB
+                        label="配置会话模型"
+                        icon="tune"
+                        className="small"
+                        onClick={() => setModal({ kind: 'models' })}
+                      />
+                    )}
+                  </>
+                )}
+                {localHint && <span className="grow" />}
+                {runtime.workspace && (
+                  <Hit
+                    className="chat-folder"
+                    aria-label="切换工作目录"
+                    icon="folder"
+                    size={15}
+                    title={
+                      runtime.workspace.path +
+                      ' · ' +
+                      (runtime.workspace.write && access.level ? permissions[access.level].name : '只读') +
+                      ' · 点击切换'
+                    }
+                    onClick={() => setModal({ kind: 'local', chatKey })}
+                  >
+                    <span className="clip">{runtime.workspace.name}</span>
+                    <Icon name="down" size={12} />
+                  </Hit>
+                )}
+                {active ? (
+                  <IB
+                    label="停止本轮任务"
+                    title="停止主 Agent 和受派员工的后续执行"
+                    className="chat-send chat-stop"
+                    icon="stop"
+                    size={17}
+                    disabled={taking}
+                    onClick={() => void stopTurn(false)}
+                  />
+                ) : (
+                  <>
+                    <small className="chat-shortcut">
+                      {runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} + Enter
+                    </small>
                     <IB
-                      label="配置会话模型"
-                      icon="tune"
-                      className="small"
-                      onClick={() => setModal({ kind: 'models' })}
+                      label="运行"
+                      title={runtime.platform === 'darwin' ? '发送 (⌘ + Enter)' : '发送 (Ctrl + Enter)'}
+                      className="primary chat-send"
+                      size={19}
+                      icon="up"
+                      disabled={!!active || submitting || !draft.trim() || !worker || !access.ready}
+                      onClick={submit}
                     />
+                  </>
+                )}
+              </div>
+            </div>
+            {tooManyWeb && collaborate && (
+              <small className="turn-grant" role="status">
+                超过 100 位网页员工已开启自动协作。暂停网页派工，请在「我的员工」调整。其他任务仍可继续。
+              </small>
+            )}
+            {pendingChange && (
+              <small className="turn-grant" role="status">
+                本轮仍按「{permissions[runningLevel].name}」执行。下次发送使用「
+                {permissions[access.level!].name}」。
+              </small>
+            )}
+            {redirect.kind === 'check' ? (
+              <div className="web-routing" role="alert">
+                <Icon name="lock" size={14} />
+                <span>已暂停发送。{redirect.hint}。</span>
+                {(redirect.reason === 'mention' || redirect.reason === 'web-mention') &&
+                  (solo || !autoTeam) && (
+                    <Button className="small tonal" onClick={resumeCollaboration}>
+                      启用自动协作
+                    </Button>
                   )}
-                </>
-              )}
-              <span className="grow" />
-              {runtime.workspace && (
-                <Hit
-                  className="chat-folder"
-                  aria-label="切换工作目录"
-                  icon="folder"
-                  size={15}
-                  title={
-                    runtime.workspace.path +
-                    ' · ' +
-                    (runtime.workspace.write ? '写入需确认' : '只读') +
-                    ' · 点击切换'
-                  }
-                  onClick={() => setModal({ kind: 'local', chatKey })}
-                >
-                  <span className="clip">{runtime.workspace.name}</span>
-                  <Icon name="down" size={12} />
-                </Hit>
-              )}
-              <small className="chat-shortcut">{runtime.platform === 'darwin' ? '⌘' : 'Ctrl'} + Enter</small>
-              <IB
-                label="运行"
-                title={runtime.platform === 'darwin' ? '发送 (⌘ + Enter)' : '发送 (Ctrl + Enter)'}
-                className="primary chat-send"
-                size={19}
-                icon="up"
-                disabled={!!active || submitting || !draft.trim() || !worker}
-                onClick={submit}
-              />
-            </div>
-          </div>
-          {missingRepo && !hire && (
-            <div role="status" className="repo-hint r gap8">
-              <Icon name="branch" size={15} />
-              <span>当前目录未检测到独立 Git 仓库</span>
-              <Button
-                className="small tonal"
-                icon="folder"
-                onClick={() => setModal({ kind: 'local', chatKey })}
-              >
-                选择仓库
-              </Button>
-            </div>
-          )}
-          {redirect.kind === 'check' ? (
-            <div className="web-routing" role="alert">
-              <Icon name="lock" size={14} />
-              <span>已暂停发送。{redirect.hint}。</span>
-              {redirect.reason === 'mention' && !autoTeam && (
-                <Button className="small tonal" onClick={() => setAutoTeam(true)}>
-                  启用自动协作
-                </Button>
-              )}
-              {redirect.allowModel && (
-                <Button className="small tonal" onClick={() => allowModel(note)}>
-                  改为发给会话模型
-                </Button>
-              )}
-            </div>
-          ) : localHint ? (
-            <div role="status" className="web-routing">
-              <Icon name="lock" size={14} />
-              <span>
-                {redirect.kind === 'web' && redirect.employee ? '发送后先核对工作内容。' : ''}
-                仅在本机处理，不发送给模型
-              </span>
-            </div>
-          ) : hire ? (
-            <div role="status" className="staff-routing hire-hint">
-              <span>发给主 Agent 拟定员工档案，经你确认后创建</span>
-              <Button
-                className="small ghost"
-                onClick={() => setModal({ kind: 'person', idea: hire, sourceText: draft, chatKey })}
-              >
-                手动填写
-              </Button>
-            </div>
-          ) : eligible.length ? (
-            <StaffRouting employees={eligible} skip={() => goSolo(true)} />
-          ) : missingRepo ? null : independent ? (
-            <small className="center web-solo">这次由主 Agent 独立处理。发送后恢复原设置。</small>
-          ) : suggestion ? (
-            <Idea idea={suggestion} dismiss={() => dismiss(true)} />
-          ) : home ? (
-            <FirstActions
-              chatKey={chatKey}
-              draft={draft}
-              write={(text) => {
-                setDraft(text)
-                input.current?.focus()
-              }}
-            />
-          ) : (
-            <small className="center">
-              {demo
-                ? '本地合成规则仅用于验证流程。'
-                : local
-                  ? '当前目录' + (local.write ? '可申请修改' : '只读') + ' · 读取的内容可能发送至所选模型。'
+                {redirect.allowModel && (
+                  <Button className="small tonal" onClick={() => allowModel(note)}>
+                    改为发给会话模型
+                  </Button>
+                )}
+              </div>
+            ) : localHint ? (
+              <div role="status" className="web-routing">
+                <Icon name="lock" size={14} />
+                <span>
+                  {redirect.kind === 'web' && redirect.employee ? '发送后先核对工作内容。' : ''}
+                  仅在本机处理，不发送给模型
+                </span>
+              </div>
+            ) : eligible.length ? (
+              <small className="center">
+                本次仅可指派 {eligible.map((p) => p.name).join('、')}，由主 Agent 安排具体分工。
+              </small>
+            ) : independent ? (
+              <small className="center web-solo">这次由主 Agent 独立处理。发送后恢复原设置。</small>
+            ) : pendingChange ? null : home ? (
+              <FirstActions chatKey={chatKey} draft={draft} />
+            ) : (
+              <small className="center">
+                {access.level === 'full'
+                  ? '完全访问仅限本会话。终端命令可访问其他目录和网络。'
                   : runtime.workspace
-                    ? '读取内容可能发送给所选模型，文件修改和终端命令需逐次确认。'
-                    : '对话将发送至当前配置指定的模型。'}
-            </small>
-          )}
+                    ? '读取的内容可能发送给当前模型。'
+                    : '对话将发送至当前配置的模型。'}
+              </small>
+            )}
+          </div>
         </div>
       </div>
+      <button type="button" className="crew-scrim" aria-label="收起分栏" onClick={() => show(undefined)} />
+      <div className="crew-outlet" ref={attachRail} />
     </div>
+  )
+}
+
+function WebHandoff({ receipt, enabled }: { receipt: import('./auto-team').WebHandoff; enabled: boolean }) {
+  const { roster, setModal } = useDesk()
+  const resolve = () =>
+    !roster.damaged
+      ? roster.entries.find(
+          (e) => e.automatic && e.id === receipt.id && e.name === receipt.name && e.mode === receipt.mode,
+        )
+      : undefined
+  const current = resolve()
+  return (
+    <section className="web-handoff r gap10">
+      <AgentArt index={1} size={38} />
+      <div className="stack tight grow">
+        <b className="wrap">{receipt.name}</b>
+        <small>
+          {!current
+            ? '员工档案已变更或停用'
+            : !enabled
+              ? '需要允许网页操作后才能继续'
+              : '在本机登录并核对操作范围。每次继续都会重新确认。'}
+        </small>
+      </div>
+      <Button
+        className="tonal small"
+        disabled={!current || !enabled}
+        onClick={() => {
+          const employee = resolve()
+          if (enabled && employee) setModal({ kind: 'web', employee })
+        }}
+      >
+        在本机继续
+      </Button>
+    </section>
   )
 }

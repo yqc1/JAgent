@@ -259,7 +259,6 @@ export function Graph() {
     go,
     setFilter,
     review,
-    exercises,
   } = useDesk()
   const [lens, setLens] = useState<Lens>('flow')
   const [listing, setListing] = useState(false)
@@ -358,19 +357,11 @@ export function Graph() {
     return (
       <div className="graphArea mapping center">
         <Orbit />
-        {review && exercises ? (
-          <Empty icon="spark" title="继续演练">
-            <Button icon="play" className="primary" onClick={() => setModal({ kind: 'examples' })}>
-              打开演练
-            </Button>
-          </Empty>
-        ) : (
-          <Empty icon="hub" title="指派第一项任务" hint="选择角色、工具、技能与交付要求，接收后开始执行。">
-            <Button className="primary" icon="userplus" onClick={() => assignment()}>
-              指派 Agent
-            </Button>
-          </Empty>
-        )}
+        <Empty icon="hub" title="指派第一项任务" hint="选择角色、工具、技能与交付要求，接收后开始执行。">
+          <Button className="primary" icon="userplus" onClick={() => assignment()}>
+            指派 Agent
+          </Button>
+        </Empty>
       </div>
     )
   return (

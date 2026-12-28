@@ -39,8 +39,14 @@ final class EmployeePlan {
         JsonNode root;
         try { root = Json.parse(json); }
         catch (IllegalArgumentException e) { throw invalid(); }
+        return validate(root, size, true);
+    }
+
+    // A model can choose a strict subset of the host's candidates. Dependencies always refer to task order.
+    static List<Step> validate(JsonNode root, int size, boolean requireAll) {
         var rows = root.path("tasks");
-        if (!root.isObject() || root.size() != 1 || !rows.isArray() || rows.size() != size) throw invalid();
+        if (!root.isObject() || root.size() != 1 || !rows.isArray() || rows.isEmpty() || rows.size() > 4
+                || (requireAll && rows.size() != size)) throw invalid();
         var used = new HashSet<Integer>();
         var plan = new ArrayList<Step>();
         for (var row : rows) {

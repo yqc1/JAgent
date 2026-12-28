@@ -21,9 +21,17 @@ public final class LocalApi implements AutoCloseable {
     private final HttpServer server;
     private final Backend backend;
     private final byte[] authorization;
+    private final byte[] desktopAuthority;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public LocalApi(Backend backend, int port, String token) throws IOException {
+        this(backend, port, token, null);
+    }
+
+    LocalApi(Backend backend, int port, String token, String authority) throws IOException {
+        if (authority != null && (authority.isBlank() || authority.length() < 32 || authority.equals(token)))
+            throw new IllegalArgumentException("Invalid desktop authority");
+        this.desktopAuthority = authority == null ? null : authority.getBytes(StandardCharsets.UTF_8);
         if (token == null || token.length() < 24 || token.isBlank()) throw new IllegalArgumentException("Use a long API token");
         this.backend = Objects.requireNonNull(backend);
         this.authorization = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
@@ -115,8 +123,17 @@ public final class LocalApi implements AutoCloseable {
             var reference = recordReference(body);
             if (body.has("autoTeam") && !body.get("autoTeam").isBoolean())
                 throw new IllegalArgumentException("Use boolean autoTeam");
+            var access = DesktopAccess.ASK;
+            if (body.has("desktopAccess") || body.has("webEmployees")) {
+                var proof = x.getRequestHeaders().getFirst("X-JAgent-Desktop-Grant");
+                if (proof == null || desktopAuthority == null ||
+                        !MessageDigest.isEqual(desktopAuthority, proof.getBytes(StandardCharsets.UTF_8)))
+                    throw new IllegalArgumentException("Desktop authorization required");
+                if (body.has("desktopAccess")) access = DesktopAccess.parse(required(body, "desktopAccess"));
+            }
             var handle = backend.submit(worker, required(body, "task"), session, model, reference,
-                    body.path("autoTeam").booleanValue(), employees(body));
+                    body.path("autoTeam").booleanValue(), employees(body), access,
+                    DesktopCollaboration.WebProfile.parse(body.get("webEmployees")));
             x.getResponseHeaders().set("Location", "/v1/runs/" + handle.id());
             reply(x, 202, Map.of("id", handle.id()));
             return;

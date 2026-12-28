@@ -116,12 +116,9 @@ try {
     run.result.text.slice(0, 120),
   )
   await click('偏好设置')
-  await click('返回离线示例', dialog)
-  await page.locator('[data-node="T-03"]').waitFor()
-  await stopped(local.endpoint)
-  assert.equal((await page.evaluate(() => window.jagent.call('health'))).backend.mode, 'demo')
-  await click('偏好设置')
-  await click('返回启动配置', dialog)
+  assert.equal(await dialog.getByText('返回离线示例').count(), 0)
+  await click('完成', dialog)
+  await page.reload()
   await field('会话输入').waitFor({ timeout: 105000 })
   assert((await page.evaluate(() => window.jagent.call('runtime'))).localModel)
   const session = await page.evaluate((id) => window.jagent.call('session', { id }), run.run.session)
@@ -133,9 +130,7 @@ try {
   await app.close()
   app = undefined
   await stopped(restored.endpoint)
-  console.log(
-    'PASS · model released on switch and close, startup restored, original session survives the restart',
-  )
+  console.log('PASS · model released on close, original session survives reloading the desktop')
 } catch (error) {
   if (page && !page.isClosed()) {
     console.error(

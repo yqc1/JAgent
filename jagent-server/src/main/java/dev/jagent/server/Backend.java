@@ -202,6 +202,16 @@ public final class Backend implements AutoCloseable {
 
     public RunHandle submit(String worker, String task, String session, String model,
                             OperationPanel.Reference reference, boolean autoTeam, List<AutoTeam.Employee> employees) {
+        return submit(worker, task, session, model, reference, autoTeam, employees, DesktopAccess.ASK, List.of());
+    }
+
+    RunHandle submit(String worker, String task, String session, String model, OperationPanel.Reference reference,
+                     boolean autoTeam, List<AutoTeam.Employee> employees, DesktopAccess access,
+                     List<DesktopCollaboration.WebProfile> web) {
+        if (!web.isEmpty() && (!autoTeam || directory == null || session == null || !"assistant".equals(worker)))
+            throw new IllegalArgumentException("Web employees require a personal chat with collaboration enabled");
+        if (access != DesktopAccess.ASK && (directory == null || reference != null || session == null
+                || !"assistant".equals(worker))) throw new IllegalArgumentException("Use a personal chat session");
         employees = List.copyOf(employees);
         if (!employees.isEmpty() && !autoTeam) throw new IllegalArgumentException("Employee work requires autoTeam");
         var target = workers.get(Names.check(worker));
@@ -222,18 +232,18 @@ public final class Backend implements AutoCloseable {
         } else if (model != null) {
             throw new IllegalArgumentException("当前工作区不支持切换模型");
         }
-        if (!employees.isEmpty()) {
-            var main = (Agent) target;
-            List<String> shared = List.of();
-            if (directory != null) {
-                directory.verify(employees);
-                // Employee text and HTTP payloads cannot grant a single extra capability.
-                shared = main.tools().stream().map(Tool.Spec::name)
-                        .filter(dev.jagent.tools.LocalEnvironment.SHARED::contains).toList();
-            }
-            target = new AutoTeam(main, employees, shared);
+        var turnOptions = options;
+        if (directory != null && "assistant".equals(worker) && target instanceof Agent assistant) {
+            var scoped = access.scope(assistant);
+            target = autoTeam ? new DesktopCollaboration(scoped, directory, employees,
+                    access == DesktopAccess.READ ? List.of() : web) : scoped;
+            turnOptions = options.withPolicy(access.policy(options.policy()));
+        } else if (!employees.isEmpty()) {
+            // Embedders without a personal roster may explicitly supply a per-turn, tool-free team.
+            if (directory != null) throw new IllegalArgumentException("Only the main agent may delegate");
+            target = new AutoTeam((Agent) target, employees);
         }
-        return start(worker, target, task, session, options, model);
+        return start(worker, target, task, session, turnOptions, model);
     }
 
     private RunHandle start(String worker, Worker target, String task, String session) {

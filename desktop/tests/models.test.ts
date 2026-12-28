@@ -45,6 +45,12 @@ test('environment credentials are restricted to the corresponding provider and e
   const none = normalizeEntry({ ...model, auth: 'none', apiKey: 'unused' })
   assert(!('apiKey' in none))
 })
+test('old customer settings can no longer provision synthetic roles or panels', () => {
+  const current = normalizeBook(emptyBook())
+  const legacy = { ...current, customerExample: true, bindings: { ...current.bindings, facts: 'retired' } }
+  assert.deepEqual(normalizeBook(legacy), current)
+})
+
 test('personal model book validates role references, uniqueness and generation settings', () => {
   const model = {
     ...newEntry('deepseek', 'm_one'),
@@ -53,12 +59,12 @@ test('personal model book validates role references, uniqueness and generation s
     maxTokens: 128,
     thinking: true,
   }
-  const book = { ...emptyBook(), defaultId: model.id, entries: [model], bindings: { facts: model.id } }
+  const book = { ...emptyBook(), defaultId: model.id, entries: [model], bindings: { assistant: model.id } }
   const checked = normalizeBook(book)
   assert.equal(checked.entries[0].temperature, 0)
   assert.equal(checked.entries[0].thinking, true)
   assert.equal(checked.entries[0].maxTokens, 128)
-  assert.throws(() => normalizeBook({ ...book, bindings: { facts: 'ghost' } }))
+  assert.throws(() => normalizeBook({ ...book, bindings: { assistant: 'ghost' } }))
   assert.throws(() => normalizeBook({ ...book, entries: [model, { ...model, id: 'm_two' }] }))
   assert.throws(() => normalizeBook({ ...book, defaultId: 'm_missing' }))
   for (const part of [

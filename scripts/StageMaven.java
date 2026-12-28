@@ -111,6 +111,7 @@ public class StageMaven {
             restorePublishedFeed(root, "0.6.0", "4ac28466d32ae3d2fc349ac232fea6a44c8bc7569d26ffe576b590d829748886");
             restorePublishedFeed(root, "0.9.0", "e3c5a646300516e2be7939f6b0b2a31c7a5278e69814cc058f8d0518c4bbd78c");
             restorePublishedFeed(root, "0.10.0", "c9a813dd9358762ee750d6dfa002bfc83ef0b76fabd92a3d0e646c9f24720850");
+            restorePublishedFeed(root, "0.11.0", "048cd5689fd02ff9413eafdce6cd1ce3de80782aad82212950a2de59ab966d4b");
         }
         for (var item : feed.entries.entrySet()) {
             var dest = root.resolve(item.getKey());

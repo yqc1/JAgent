@@ -1,7 +1,7 @@
 import { fixtureApp } from './fixture-app.mjs'
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { _electron as electron } from 'playwright-core'
 import { assertWindow } from './window.mjs'
 import { desktop, resolveElectron } from '../scripts/paths.mjs'
@@ -26,6 +26,28 @@ export async function modelWindow(path, folder, live = false) {
   ])
     delete env[key]
   if (!live) delete env.DEEPSEEK_API_KEY
+  // The production host has no fallback workspace. Supply an explicit test configuration
+  // with no real model or keys until the settings test applies its own temporary profile.
+  if (!installed && !existsSync(join(path, 'models.json'))) {
+    mkdirSync(path, { recursive: true })
+    env.JAGENT_CONFIG = join(path, 'bootstrap.json')
+    writeFileSync(
+      env.JAGENT_CONFIG,
+      JSON.stringify({
+        agents: { assistant: { model: 'local', instructions: 'Isolated desktop test host.' } },
+        models: {
+          local: {
+            provider: 'compatible',
+            model: 'test',
+            endpoint: 'http://127.0.0.1:1/v1/chat/completions',
+            stream: false,
+          },
+        },
+        policy: 'confirmChanges',
+        sessionDirectory: 'sessions',
+      }),
+    )
+  }
   const app = await electron.launch({
     executablePath: installed ? resolve(installed) : resolveElectron(),
     args: installed ? [] : silent ? ['--disable-gpu', fixtureApp] : [fixtureApp],

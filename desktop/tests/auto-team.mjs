@@ -10,9 +10,9 @@ import { fixtureApp } from './fixture-app.mjs'
 
 const root = temporaryDirectory('autoteam')
 const tasks = [
-  { title: '核算两种方案的总成本', task: '比较 30 人年付与月付的支出', after: [] },
-  { title: '评估席位变动的风险', task: '分析团队人数变动时的灵活性', after: [] },
-  { title: '交叉核对预算和风险', task: '复核两份结论是否一致', after: [1, 2] },
+  { title: '成本分析师', task: '比较 30 人年付与月付的支出', after: [] },
+  { title: '风险专员', task: '分析团队人数变动时的灵活性', after: [] },
+  { title: '交付复核员', task: '复核两份结论是否一致', after: [1, 2] },
 ]
 const goal =
   '比较两种订阅方案。团队有 30 人，月付每人 100 元，年付每人 960 元。请核算总成本，评估人数变动的风险，再交叉核对并给出建议。'
@@ -50,20 +50,33 @@ const server = createServer(async (req, res) => {
         names.includes('create_employee') && names.includes('read_file') && !names.includes('delegate_tasks'),
       )
       message = answer('独立处理完成')
-    } else if (packet.employees) {
-      assert.deepEqual(names, [])
+    } else if (packet.context?.employees) {
+      assert(names.includes('delegate_tasks') && names.includes('read_file'))
       assert.equal(packet.request, goal)
+      assert.equal(packet.context.explicitSelection, false)
       assert.deepEqual(
-        packet.employees.map((e) => e.name),
+        packet.context.employees.map((e) => e.name),
         tasks.map((t) => t.title),
       )
-      message = answer(
-        JSON.stringify({ tasks: tasks.map(({ task, after }, i) => ({ employee: i + 1, task, after })) }),
-      )
-    } else if (packet.operation === 'delegate_tasks') {
-      assert.equal(packet.request, goal)
-      assert.equal(latest.role, 'user')
-      const reports = JSON.parse(packet.result)
+      message = {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          {
+            id: 'team_call',
+            type: 'function',
+            function: {
+              name: 'delegate_tasks',
+              arguments: JSON.stringify({
+                tasks: tasks.map(({ task, after }, i) => ({ employee: i + 1, task, after })),
+              }),
+            },
+          },
+        ],
+      }
+    } else if (latest.role === 'tool') {
+      assert.equal(packet.kind, 'jagent.team.v1')
+      const reports = packet
       assert.deepEqual(
         reports.tasks.map((t) => t.text),
         replies,
@@ -110,7 +123,7 @@ const entries = [
 writeFileSync(
   join(root.path, 'models.json'),
   JSON.stringify({
-    // The optional planning example, enabled explicitly in this test profile.
+    // Legacy flags must not reinstate retired roles or fixtures.
     book: { entries, customerExample: true, bindings: {}, defaultId: 'm_base', revision: 1, autoStart: true },
     secrets: {},
   }),
@@ -135,12 +148,11 @@ try {
   await page.locator('.agent-chat').getByText('早上好！', { exact: true }).waitFor()
   assert.equal(calls.length, 1)
   assert.equal(await page.locator('.auto-progress').count(), 0)
-  // The example is enabled, but even complex tasks require an actual approved roster.
+  // Even old profiles have no built-in employees.
   await click('我的员工')
-  for (const [i, { title, task }] of tasks.entries()) {
+  for (const { title, task } of tasks) {
     await click('创建员工')
     await field('员工名称').fill(title)
-    await field('接活关键词').fill(['订阅方案', '人数变动', '交叉核对'][i])
     await field('日常职责').fill(task)
     await click('确认创建员工')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
@@ -151,15 +163,21 @@ try {
   await chat.fill(goal)
   await click('运行')
   const card = page.locator('.auto-progress')
-  await card.locator('li[data-state="running"]').nth(1).waitFor()
+  await card.locator('.crew-node[data-state="running"]').nth(1).waitFor()
   const deadline = Date.now() + 5000
   while (slow < 2 && Date.now() < deadline) await delay(20)
   assert.equal(slow, 2)
-  assert.equal(await card.locator('li[data-state="waiting"]').count(), 1)
+  assert.equal(await card.locator('.crew-node[data-state="waiting"]').count(), 1)
   assert.equal(await page.locator('.result-copy').filter({ hasText: '"employee"' }).count(), 0)
   assert.equal(await page.getByRole('dialog').count(), 0)
   assert(await automation.isDisabled())
   await snap('auto-live')
+  await click('展开员工动态分栏')
+  await page.locator('.crew-panel').waitFor()
+  assert.equal(await page.locator('.crew-list li').count(), 3)
+  await snap('auto-side')
+  await click('关闭员工动态分栏')
+  await card.locator('.crew-node').first().waitFor()
   await resize(860, 600)
   await page.waitForFunction(() => {
     const progress = document.querySelector('.auto-progress')?.getBoundingClientRect()
@@ -177,10 +195,11 @@ try {
   assert.equal(latest.worker, 'assistant')
   assert.equal(latest.usage.modelCalls, 5)
   assert.equal(latest.usage.toolCalls, 1)
-  assert.equal(await card.locator('li[data-state="done"]').count(), 3)
   await resize(1334, 852)
-  await card.locator(':scope > summary').click()
-  await card.locator('li summary').first().click()
+  await card.locator('summary').click()
+  await card.locator('.crew-node[data-state="done"]').nth(2).waitFor()
+  assert.equal(await card.locator('.crew-node[data-state="done"]').count(), 3)
+  await card.locator('.crew-node').first().click()
   await card.getByText(replies[0], { exact: true }).waitFor()
   await snap('auto-result')
   await click('自动协作')
@@ -214,9 +233,19 @@ try {
   assert.equal(await ui.button('自动协作').getAttribute('aria-pressed'), 'false')
   await ui.page.locator('aside .thread').filter({ hasText: '比较两种订阅' }).first().click()
   await ui.page.locator('.auto-progress').waitFor()
-  assert.equal(await ui.page.locator('.auto-progress li[data-state="done"]').count(), 3)
+  await ui.page.locator('.auto-progress summary').click()
+  await ui.page.locator('.auto-progress .crew-node[data-state="done"]').nth(2).waitFor()
+  assert.equal(await ui.page.locator('.auto-progress .crew-node[data-state="done"]').count(), 3)
   assert.equal(calls.length, 7)
   console.log('PASS · restored reports without replaying any tasks')
+} catch (error) {
+  console.error(
+    'calls',
+    calls.length,
+    errors.map((e) => e.slice(0, 180)),
+  )
+  await ui?.snap('auto-fail').catch(() => {})
+  throw error
 } finally {
   release.resolve()
   await ui?.close()

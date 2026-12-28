@@ -25,8 +25,6 @@ export function LocalTasks() {
   const [picks, setPicks] = useState<Picks>({})
   const [write, setWrite] = useState(active?.write ?? true)
   const [terminal, setTerminal] = useState(active ? !!active.terminal : true)
-  const [practice, setPractice] = useState(false)
-  const [practiceRoles, includeRoles] = useState(false)
   const [changing, setChanging] = useState(!active)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -47,20 +45,11 @@ export function LocalTasks() {
       setBusy(false)
     }
   }
-  function choose(kind: LocalKind | 'example') {
+  function choose(kind: LocalKind) {
     void act(async () => {
       const next = await api.pickLocal(kind)
       if (!next) return
-      setPractice(kind === 'example')
-      includeRoles(false)
-      if (kind === 'example') {
-        setPicks(next)
-        setWrite(false)
-        setTerminal(false)
-      } else {
-        setPicks((prev) => ({ ...prev, ...next }))
-        // Keep any restrictions the user selected, including a read-only exercise.
-      }
+      setPicks((prev) => ({ ...prev, ...next }))
     })
   }
   function enter() {
@@ -74,7 +63,6 @@ export function LocalTasks() {
           mcp: mcp?.id,
           write,
           terminal: write && terminal,
-          practiceRoles: practice && practiceRoles,
         }),
       ),
     )
@@ -189,21 +177,13 @@ export function LocalTasks() {
                 <small className="local-path">{active.servers.join('、') || '未连接'}</small>
               </div>
             </div>
-            {active.practiceRoles && (
-              <small>本次练习已启用资料核对、文稿整理两个角色。仅在任务板手动分工时使用。</small>
-            )}
             <small>离开后释放当前目录和 MCP 服务。使用相同的目录与权限重新进入，可找回任务板和会话。</small>
           </>
         ) : (
           <>
-            <div className="split">
-              <div className="stack tight grow">
-                <h2>选择工作范围</h2>
-                <small>技能和 MCP 按需添加。只有本次连接可以使用。</small>
-              </div>
-              <Button icon="blocks" className="tonal" disabled={busy} onClick={() => choose('example')}>
-                载入练习示例
-              </Button>
+            <div className="stack tight">
+              <h2>选择工作范围</h2>
+              <small>选择工作目录，可按需接入技能和 MCP 服务。权限仅在本次连接期间有效。</small>
             </div>
             <div className="local-rows">
               {kinds.map(([id, label, hint, icon, button]) => {
@@ -271,14 +251,6 @@ export function LocalTasks() {
                     : '文件只读，终端关闭。'}
                 {picks.files && write && terminal ? '终端使用当前系统账号，可访问目录外的文件或联网。' : ''}
               </small>
-              {practice && (
-                <>
-                  <Check label="加入练习角色" checked={practiceRoles} disabled={busy} change={includeRoles}>
-                    加入练习角色
-                  </Check>
-                  <small>只在练习任务板添加「资料核对」和「文稿整理」。日常会话仍由主 Agent 负责。</small>
-                </>
-              )}
             </div>
             <Notice title={'当前模型 · ' + (model ? modelName(model) : runtime.name)} icon="shield">
               读取的内容可能发送至所选模型。{picks.mcp ? '进入后会启动本机 MCP 程序，请确认来源可信。' : ''}

@@ -1,9 +1,33 @@
+import type { WebEmployee } from '../shared/web-employee'
 import type { RunEvent, Session } from '../shared/contracts'
 
-export type StepStatus = 'waiting' | 'running' | 'done' | 'failed' | 'skipped' | 'stopped'
-export type AutoStep = { id: string; title: string; after: string[]; status: StepStatus; text: string }
+export type StepStatus = 'waiting' | 'running' | 'done' | 'denied' | 'failed' | 'skipped' | 'stopped'
+export type AutoStep = {
+  id: string
+  title: string
+  after: string[]
+  status: StepStatus
+  text: string
+  assignment?: string
+  tool?: string
+  awaiting?: boolean
+}
 type Message = Session['messages'][number]
-export type ChatItem = Message & { team?: AutoStep[]; hired?: string }
+export type WebHandoff = Pick<WebEmployee, 'id' | 'name' | 'mode'>
+export type ChatItem = Message & { team?: AutoStep[]; hired?: string; web?: WebHandoff }
+
+function assignments(input: unknown, team: AutoStep[]) {
+  if (typeof input !== 'string') return
+  try {
+    const plan = JSON.parse(input)?.tasks
+    if (!Array.isArray(plan) || plan.length !== team.length) return
+    for (const [i, row] of plan.entries()) {
+      if (typeof row?.task === 'string' && row.task.length <= 4096) team[i].assignment = row.task
+    }
+  } catch {
+    /* Older hosts don't retain task text. */
+  }
+}
 
 // Only accept a matching tool call/result pair. Never render a plan quoted in user or model prose.
 function steps(value: unknown, saved: boolean): AutoStep[] {
@@ -20,7 +44,8 @@ function steps(value: unknown, saved: boolean): AutoStep[] {
       row.after.length > result.length ||
       new Set(row.after).size !== row.after.length ||
       !row.after.every((id: unknown) => result.some((t) => t.id === id)) ||
-      (saved && (!['done', 'failed', 'skipped'].includes(row.status) || typeof row.text !== 'string'))
+      (saved &&
+        (!['done', 'denied', 'failed', 'skipped'].includes(row.status) || typeof row.text !== 'string'))
     )
       return []
     result.push({
@@ -36,11 +61,12 @@ function steps(value: unknown, saved: boolean): AutoStep[] {
 
 export function transcript(messages: Message[], includeHiring = false): ChatItem[] {
   const visible: ChatItem[] = []
-  const calls = new Map<string, string>()
+  const calls = new Map<string, { name: string; arguments?: string }>()
   for (const message of messages) {
     if (message.role === 'TOOL') {
-      const name = message.callId && calls.get(message.callId)
-      if (message.callId && name && calls.delete(message.callId)) {
+      const call = message.callId && calls.get(message.callId)
+      if (message.callId && call && calls.delete(message.callId)) {
+        const name = call.name
         try {
           const data = JSON.parse(message.text)
           if (
@@ -52,9 +78,24 @@ export function transcript(messages: Message[], includeHiring = false): ChatItem
             data.name.length <= 40
           )
             visible.push({ ...message, hired: data.name })
+          if (
+            name === 'request_web_task' &&
+            data?.kind === 'jagent.web.v1' &&
+            data.status === 'waiting_user' &&
+            typeof data.id === 'string' &&
+            /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(data.id) &&
+            typeof data.name === 'string' &&
+            data.name.trim() &&
+            data.name.length <= 40 &&
+            ['read', 'fill', 'transfer'].includes(data.mode)
+          )
+            visible.push({ ...message, web: { id: data.id, name: data.name, mode: data.mode } })
           const team =
             name === 'delegate_tasks' && data?.kind === 'jagent.team.v1' ? steps(data.tasks, true) : []
-          if (team.length) visible.push({ ...message, team })
+          if (team.length) {
+            assignments(call.arguments, team)
+            visible.push({ ...message, team })
+          }
         } catch {
           /* Denied or invalid tool calls have no report. */
         }
@@ -64,15 +105,38 @@ export function transcript(messages: Message[], includeHiring = false): ChatItem
     calls.clear()
     if (message.role === 'ASSISTANT') {
       for (const call of message.calls ?? [])
-        if (call.name === 'delegate_tasks' || (includeHiring && call.name === 'create_employee'))
-          calls.set(call.id, call.name)
+        if (
+          call.name === 'delegate_tasks' ||
+          (includeHiring && ['create_employee', 'request_web_task'].includes(call.name))
+        )
+          calls.set(call.id, call)
     }
     if (message.text.trim()) visible.push(message)
   }
   return visible
 }
 
-export function liveSteps(timeline: RunEvent[], ended: boolean): AutoStep[] {
+// Preserve the small worker lifecycle and the terminal denial, even if tools
+// from a different branch produce hundreds of events before this run ends.
+export function retainTeamEvents(timeline: RunEvent[]) {
+  const start = timeline.length - 200
+  if (start <= 0) return timeline
+  return timeline.filter(
+    (e, i) =>
+      i >= start ||
+      e.type === 'TEAM_PLANNED' ||
+      (/\/auto\/t[1-4]$/.test(e.path) &&
+        (['WORKER_STARTED', 'WORKER_FAILED', 'WORKER_FINISHED', 'NODE_SKIPPED'].includes(e.type) ||
+          (e.type === 'TOOL_FINISHED' && e.data.status === 'denied'))),
+  )
+}
+
+export function liveSteps(
+  timeline: RunEvent[],
+  ended: boolean,
+  deltas: Record<string, string> = {},
+  outputs: { path: string; text: string }[] = [],
+): AutoStep[] {
   const plan = timeline.find((e) => e.type === 'TEAM_PLANNED')
   if (!plan) return []
   const tasks = steps(plan.data.steps, false)
@@ -80,11 +144,21 @@ export function liveSteps(timeline: RunEvent[], ended: boolean): AutoStep[] {
     if (e.sequence <= plan.sequence) continue
     const task = tasks.find((t) => e.path === plan.path + '/' + t.id)
     if (!task) continue
+    if (e.type === 'TOOL_REQUESTED' && typeof e.data.tool === 'string') task.tool = e.data.tool
+    if (e.type === 'APPROVAL_REQUESTED') task.awaiting = true
+    if (e.type === 'APPROVAL_RESOLVED' || e.type === 'TOOL_FINISHED') task.awaiting = false
     if (e.type === 'WORKER_STARTED') task.status = 'running'
-    if (e.type === 'WORKER_FINISHED') task.status = 'done'
-    if (e.type === 'WORKER_FAILED') task.status = 'failed'
+    if (e.type === 'TOOL_FINISHED' && e.data.status === 'denied') task.status = 'denied'
+    if (task.status !== 'denied') {
+      if (e.type === 'WORKER_FINISHED') task.status = 'done'
+      if (e.type === 'WORKER_FAILED') task.status = 'failed'
+    }
     if (e.type === 'NODE_SKIPPED') task.status = 'skipped'
   }
-  if (ended) for (const t of tasks) if (t.status === 'waiting' || t.status === 'running') t.status = 'stopped'
+  for (const t of tasks) {
+    const path = plan.path + '/' + t.id
+    t.text = outputs.find((o) => o.path === path)?.text ?? deltas[path] ?? ''
+    if (ended && (t.status === 'waiting' || t.status === 'running')) t.status = 'stopped'
+  }
   return tasks
 }

@@ -402,8 +402,6 @@ export function Inspector() {
     board,
     focus: t,
     review,
-    setModal,
-    exercises,
     library,
     label,
     tab,
@@ -464,15 +462,9 @@ export function Inspector() {
       </div>
       <div className="infofoot r gap10">
         {review ? (
-          exercises ? (
-            <Button icon="spark" onClick={() => setModal({ kind: 'examples' })}>
-              切换演练
-            </Button>
-          ) : (
-            <Button icon="tune" onClick={() => setTab('config')}>
-              查看配置
-            </Button>
-          )
+          <Button icon="tune" onClick={() => setTab('config')}>
+            查看配置
+          </Button>
         ) : t.managed ? (
           <Button icon="userplus" onClick={() => assignment(undefined, t.spec.agent)}>
             追加任务

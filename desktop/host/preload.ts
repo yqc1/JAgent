@@ -20,6 +20,8 @@ const api: Bridge = {
   identity: (action) => ipcRenderer.invoke('account:github', action),
   pickLocal: (kind) => ipcRenderer.invoke('local:choose', kind),
   openLocal: (request) => ipcRenderer.invoke('local:open', request),
+  sessionAccess: (namespace, session, level) =>
+    ipcRenderer.invoke('local:permission', namespace, session, level),
   showLocal: () => ipcRenderer.invoke('local:reveal'),
   clearLocal: () => ipcRenderer.send('local:clear'),
   modelBook: () => ipcRenderer.invoke('models:read'),

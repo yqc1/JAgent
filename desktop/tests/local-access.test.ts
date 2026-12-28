@@ -56,7 +56,10 @@ test('only live picker grants work, with separate data, skills, configuration an
   await assert.rejects(picker.authorize({ files: files.id, skills: files.id, write: false }, yes), /失效/)
   const request = { files: files.id, skills: skills.id, write: false }
   const original = await picker.authorize(request, yes)
-  await assert.rejects(picker.authorize({ ...request, practiceRoles: true }, yes), /仅限/)
+  const oldRequest = { ...request, practiceRoles: true }
+  await assert.rejects(picker.authorize(oldRequest, yes), /选项无效/)
+  await assert.rejects(picker.choose('example' as 'files', working), /未知目录/)
+  assert.equal('example' in picker, false)
   const changed = await picker.authorize({ ...request, write: true }, yes)
   assert.notEqual(changed.namespace, original.namespace)
   await assert.rejects(picker.authorize({ ...request, terminal: true }, yes), /只读/)

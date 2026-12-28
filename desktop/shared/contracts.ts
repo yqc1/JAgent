@@ -6,14 +6,21 @@ export interface EmployeeSnapshot {
   entries: import('./employees').Employee[]
 }
 
-export interface Methods extends Omit<ApiMethods, 'act'> {
+export interface Methods extends Omit<ApiMethods, 'act' | 'start'> {
+  start: [
+    ApiMethods['start'][0] & {
+      displayedAccess?: import('./permissions').PermissionLevel
+      webEmployees?: import('./web-employee').WebProfile[]
+    },
+    ApiMethods['start'][1],
+  ]
   act: [ApiMethods['act'][0], ApiMethods['act'][1] | { field: string; error: string }]
   runtime: [undefined, Runtime]
   employeeDirectory: [{ namespace: string }, EmployeeSnapshot]
   saveEmployees: [{ namespace: string; snapshot: EmployeeSnapshot }, EmployeeSnapshot]
 }
 
-export type ConnectionKind = 'config' | 'demo' | 'restart' | 'startup'
+export type ConnectionKind = 'config' | 'restart' | 'startup'
 export interface Runtime {
   requiresKey?: boolean
   workspace?: import('./local').WorkspaceInfo
@@ -23,7 +30,7 @@ export interface Runtime {
   localModel?: boolean
   personal?: boolean
   modelLabels?: Record<string, string>
-  mode: 'demo' | 'config' | 'external'
+  mode: 'config' | 'external'
   name: string
   platform: string
   namespace: string
@@ -40,8 +47,13 @@ export interface Bridge {
   onLock(listener: () => void): () => void
   cliGuide(): Promise<void>
   identity(action: import('./identity').IdentityAction): Promise<import('./identity').IdentityState>
-  pickLocal(kind: import('./local').LocalKind | 'example'): Promise<import('./local').Picks | null>
+  pickLocal(kind: import('./local').LocalKind): Promise<import('./local').Picks | null>
   openLocal(request: import('./local').LocalRequest | null): Promise<Runtime>
+  sessionAccess(
+    namespace: string,
+    session: string,
+    level?: import('./permissions').PermissionLevel,
+  ): Promise<import('./permissions').PermissionLevel>
   showLocal(): Promise<void>
   clearLocal(): void
   modelBook(): Promise<import('./models').ModelBook>

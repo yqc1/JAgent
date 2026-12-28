@@ -13,7 +13,6 @@ const example = '看下我的 Git 提交，每天帮我整理日报，这个帮�
 const profile = {
   name: 'Git 日报助理',
   duty: '整理仓库当天的提交记录。',
-  triggers: ['Git 日报', '今日提交'],
   rules: '先用 git_log 核对提交编号和日期，不猜测未提交的工作。',
 }
 const summary = '汇总今天的 Git 日报，检查项目说明并保存到日报.md'
@@ -53,7 +52,9 @@ function respond(body, calls) {
   try {
     const latest = body.messages.at(-1)
     const index = body.messages.findLastIndex((m) => m.role === 'user')
-    const task = body.messages[index].content
+    const original = body.messages[index].content
+    const packet = original.startsWith('{') ? JSON.parse(original) : {}
+    const task = packet.request ?? original
     const results = body.messages
       .slice(index + 1)
       .filter((m) => m.role === 'tool')
@@ -66,10 +67,17 @@ function respond(body, calls) {
         { id: 'desk' + calls.length, type: 'function', function: { name, arguments: JSON.stringify(args) } },
       ],
     })
-    if (task.startsWith('{') && JSON.parse(task).operation === 'delegate_tasks') {
-      assert.deepEqual(names, [])
-      const report = JSON.parse(JSON.parse(task).result).tasks[0]
+    if (
+      latest.role === 'tool' &&
+      latest.content.startsWith('{') &&
+      JSON.parse(latest.content).kind === 'jagent.team.v1'
+    ) {
+      const report = JSON.parse(latest.content).tasks[0]
       assert.equal(report.title, profile.name)
+      if (report.status === 'denied') {
+        assert.equal(report.text, '')
+        return '终端已拒绝'
+      }
       assert.equal(report.status, 'done')
       return '主 Agent 已复核 · ' + report.text
     }
@@ -80,13 +88,16 @@ function respond(body, calls) {
     for (const key of ['write_file', 'edit_file', 'bash']) assert.equal(names.includes(key), !readOnly, key)
     if (process.platform === 'win32') assert.equal(names.includes('powershell'), !readOnly)
     for (const key of ['create_employee', 'list_employees']) assert.equal(names.includes(key), !employee)
-    assert(!names.includes('delegate_tasks'))
+    if (packet.context) {
+      assert(names.includes('delegate_tasks'))
+      assert.equal(packet.context.employees[0].name, profile.name)
+      if (task !== '查看名册') return call('delegate_tasks', { tasks: [{ employee: 1, task }] })
+    } else assert(!names.includes('delegate_tasks'))
     if (employee) {
       assert(task.includes(profile.duty))
       if (readOnly) return '只读权限已核对'
       if (task.includes('终端验证')) {
         if (!results.length) return call('bash', { command: script })
-        if (latest.content.includes('denied')) return '终端已拒绝'
         const value = JSON.parse(latest.content)
         assert.equal(value.exitCode, 0)
         assert.equal(value.output.trim(), '终端确认')
@@ -205,11 +216,11 @@ async function run(ui) {
   await click('新会话')
   for (const task of ['新建日报.md，再编辑第一行', '查看员工手册.md，列出关键条款']) {
     await field('会话输入').fill('请 @' + profile.name + ' ' + task)
-    await page.locator('.staff-routing').getByText(profile.name).waitFor()
+    await page.getByText('本次仅可指派 ' + profile.name, { exact: false }).waitFor()
     assert.equal(await page.locator('.hire-hint').count(), 0)
   }
   await field('会话输入').fill(summary)
-  await page.locator('.staff-routing').getByText(profile.name).waitFor()
+  assert.equal(await page.locator('.staff-routing').count(), 0)
   const before = calls.length
   await ui.app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
@@ -234,7 +245,7 @@ async function run(ui) {
     get(page, 'saveEmployees', { namespace: first.namespace, snapshot: { revision: 1, entries: [] } }),
     /当前个人工作区/,
   )
-  await page.locator('.staff-routing').getByText(profile.name).waitFor()
+  assert.equal(await page.locator('.staff-routing').count(), 0)
   await click('运行')
   const output = join(repo, '日报.md')
   await button('允许本次调用').waitFor()

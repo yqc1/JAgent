@@ -3,9 +3,9 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { localManifest, type LocalAccess } from './local-access'
-import customerCare from '../../examples/business.json'
 import { LocalModel } from './local-model'
 import { ModelStore, writeJson } from './model-store'
+import { SessionGrants } from './session-grants'
 import { workspaceTools } from './workspace-tools'
 import { connect, personalNamespace, probeModel, type RuntimeConnection } from './runtime'
 import {
@@ -22,21 +22,6 @@ const instructions = {
     instructions:
       '你是 JAgent 的主 Agent。使用提问者的语言，直接、准确地完成当前请求。简单问题直接回答。复杂目标先分析任务和依赖，按步骤处理。不得虚构已创建员工或授予权限。未实际执行时不得声称已派发任务、调用工具或完成外部操作。',
   },
-  ...Object.fromEntries(
-    (['facts', 'policy', 'reply'] as const).map((id) => {
-      const specialty = {
-        facts: '整理与目标相关的事实、证据与缺失信息。',
-        policy: '独立核实依据，指出信息缺口、风险与需要用户确认的事项。',
-        reply: '汇总已有交付，按用户需要的格式直接给出结论和下一步。',
-      }[id]
-      return [
-        id,
-        {
-          instructions: `遵循本次任务分工，使用提问者的语言。${specialty} 禁止声称已经执行未经确认的操作。仅当本次目标是处理客户咨询时，遵循以下客服规则。其他任务按原目标完成，无需采用客服回复格式。\n${customerCare.agents[id].instructions}`,
-        },
-      ]
-    }),
-  ),
 }
 
 function definition(item: ModelEntry, env?: string, local?: string) {
@@ -192,82 +177,73 @@ export class ModelWorkspace {
   async activate(input?: ModelBook, access?: LocalAccess): Promise<RuntimeConnection> {
     this.proof = undefined
     const book = normalizeBook(input ?? (await this.store.read()))
-    if (access && !book.entries.length) throw Error('请先保存个人模型')
+    if (!book.entries.length) throw Error('请先保存个人模型')
     const prepared = input ? await this.store.prepare(book) : undefined
     let next: RuntimeConnection | undefined
     let candidate: LocalModel | undefined
     try {
-      if (!book.entries.length) {
-        next = await connect(undefined, false, undefined, this.owner ? this.home : undefined)
-      } else {
-        const aliases = book.entries.map((e) => e.id)
-        const labels: Record<string, string> = {}
-        const models: Record<string, ReturnType<typeof definition>> = {}
-        const keys: Record<string, string> = {}
-        for (const entry of book.entries) {
-          if (entry.provider === 'llama') candidate = await this.local(entry)
-          const local = entry.provider === 'llama' ? await candidate!.start() : undefined
-          const key = local?.key ?? (await this.store.key(entry))
-          const variable = local
-            ? 'JAGENT_LOCAL_MODEL_KEY'
-            : 'JAGENT_PROFILE_KEY_' + entry.id.toUpperCase().replaceAll('-', '_')
-          if (key) keys[variable] = key
-          models[entry.id] = definition(
-            entry,
-            key ? variable : undefined,
-            local && local.root + '/v1/chat/completions',
-          )
-          labels[entry.id] = entry.name
-        }
-        const agents = Object.fromEntries(
-          Object.entries(instructions).map(([role, definition]) => [
-            role,
-            {
-              instructions: definition.instructions,
-              model: book.bindings[role as ProfileRole] || book.defaultId,
-              allowedModels: aliases,
-              autoTeam: role === 'assistant',
-              allowRework: true,
-            },
-          ]),
+      const aliases = book.entries.map((e) => e.id)
+      const labels: Record<string, string> = {}
+      const models: Record<string, ReturnType<typeof definition>> = {}
+      const keys: Record<string, string> = {}
+      for (const entry of book.entries) {
+        if (entry.provider === 'llama') candidate = await this.local(entry)
+        const local = entry.provider === 'llama' ? await candidate!.start() : undefined
+        const key = local?.key ?? (await this.store.key(entry))
+        const variable = local
+          ? 'JAGENT_LOCAL_MODEL_KEY'
+          : 'JAGENT_PROFILE_KEY_' + entry.id.toUpperCase().replaceAll('-', '_')
+        if (key) keys[variable] = key
+        models[entry.id] = definition(
+          entry,
+          key ? variable : undefined,
+          local && local.root + '/v1/chat/completions',
         )
-        const directory = access ? join(this.dir, 'tasks', access.namespace) : this.dir
-        await mkdir(directory, { recursive: true })
-        const ws = await workspaceTools(this.home, this.dir, access)
-        const base = access
-          ? localManifest(access, book.bindings.assistant || book.defaultId, aliases)
-          : book.customerExample
-            ? { ...customerCare, agents }
-            : { agents: { assistant: agents.assistant } }
-        const manifest = { ...base, ...ws.config, agents: ws.bind(base.agents) }
-        const file = join(directory, 'local.json')
-        await writeJson(file, { ...manifest, sessionDirectory: 'sessions', models })
-        try {
-          next = await connect(
-            file,
-            false,
-            {
-              localModel: !!candidate,
-              keys,
-              labels,
-              name: access
-                ? access.summary.practice
-                  ? '日常练习'
-                  : basename(access.summary.path)
-                : labels[book.defaultId],
-            },
-            this.owner ? this.home : undefined,
-          )
-          next.info.workspace = ws.info
-          next.info.rosterNamespace = personalNamespace(
-            this.owner ? this.home : undefined,
-            join(this.dir, 'local.json'),
-          )
-          if (access) next.info.localTasks = access.summary
-        } finally {
-          // MCP arguments and directory grants only belong to this connection.
-          if (access) await rm(file, { force: true }).catch(() => {})
-        }
+        labels[entry.id] = entry.name
+      }
+      const agents = Object.fromEntries(
+        Object.entries(instructions).map(([role, definition]) => [
+          role,
+          {
+            instructions: definition.instructions,
+            model: book.bindings[role as ProfileRole] || book.defaultId,
+            allowedModels: aliases,
+            autoTeam: role === 'assistant',
+            allowRework: true,
+          },
+        ]),
+      )
+      const directory = access ? join(this.dir, 'tasks', access.namespace) : this.dir
+      await mkdir(directory, { recursive: true })
+      const ws = await workspaceTools(this.home, this.dir, access)
+      const base = access
+        ? localManifest(access, book.bindings.assistant || book.defaultId, aliases)
+        : { agents: { assistant: agents.assistant } }
+      const manifest = { ...base, ...ws.config, agents: ws.bind(base.agents) }
+      const file = join(directory, 'local.json')
+      await writeJson(file, { ...manifest, sessionDirectory: 'sessions', models })
+      try {
+        next = await connect(
+          file,
+          false,
+          {
+            localModel: !!candidate,
+            keys,
+            labels,
+            name: access ? basename(access.summary.path) : labels[book.defaultId],
+          },
+          this.owner ? this.home : undefined,
+        )
+        next.info.workspace = ws.info
+        next.grants = new SessionGrants(ws.info)
+        next.info.rosterNamespace = personalNamespace(
+          this.owner ? this.home : undefined,
+          join(this.dir, 'local.json'),
+        )
+        if (access) next.info.localTasks = access.summary
+      } finally {
+        // MCP arguments and directory grants only belong to this connection.
+        if (access) await rm(file, { force: true }).catch(() => {})
       }
       if (this.closed) throw Error('应用已关闭')
       if (prepared) await this.store.commit(prepared)

@@ -1,18 +1,17 @@
 # Verification and release boundaries
 
-The standard checks run without a cloud model. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) runs Java tests on Windows and Linux, then exercises the Vue SDK, the recorded tour, the desktop build and the runnable playground on Linux. Hidden Windows Electron tests cover sign-in, a direct chat, parallel analysis, dependent work, saved reports, local file and shell access, employee creation, roster migration and the two built-in exercises. The full desktop end-to-end suite is an additional local check.
+The default checks use controlled inputs and local providers. [CI](https://github.com/yqc1/JAgent/actions/workflows/ci.yml) covers Java on Windows and Linux, the desktop build, Vue, the public site and independent consumers. Run the full Electron tests on Windows for native app behavior. Browser identity and model providers in the default tests use local test doubles.
 
-## Local tools and hiring
+## Desktop release checks
 
-After building Java and the desktop, install Git and Bash (Git for Windows includes both) and run `npm --prefix desktop run test:workspace`. This uses a hidden Electron window, a loopback model fixture and a throwaway repository. It checks employee proposals, approvals and rejections, persistence, automatic delegation, folder changes, Git history, file operations, terminal confirmation, read-only mode and migration from a previous roster. The Java tests also exercise the installed shells when available.
+- `npm --prefix desktop run test:workspace` covers tool-based hiring, decline, a real temporary Git repository, approved writes and edits, Bash and roster migration. Have Git and Bash installed.
+- `npm --prefix desktop run test:employees` adds voluntary hiring, automatic delegation, manual-only profiles, stopping and taking over, local business forms, stale previews and [private drafts](../desktop/tests/web-handoff.mjs).
+- `npm --prefix desktop run test:access` includes [native permission decisions](../desktop/tests/session-access.mjs), sign-in, profile isolation, workspace tools and [in-chat delegation](../desktop/tests/auto-team.mjs). [Java checks](../jagent-server/src/test/java/dev/jagent/server/DesktopCollaborationTest.java) cover permission narrowing, changes to an employee during approval, declined operations and dependent tasks.
+- `npm --prefix desktop run test:daily` covers user-selected files, skills, an independent Java MCP server and explicit approval in a temporary directory. The test data and service belong to the test harness.
 
-For an optional paid end-to-end check, pass `DEEPSEEK_API_KEY` and `JAGENT_ALLOW_DEEPSEEK_TEST=1` to the test process, then run `npm --prefix desktop run test:workspace:deepseek`. The check sends a fictional employee request and sample Git data to DeepSeek. It approves the proposal in a temporary profile, selects a temporary repository in read-only mode and compares the returned short hash with the local commit. It does not approve shell or file changes. Keep the key out of source files, terminal history and logs.
+### Optional paid checks
 
-## Main-agent collaboration
-
-After building Java and the desktop, run `npm --prefix desktop run test:employees` and `npm --prefix desktop run test:auto-team`. These use hidden Electron windows, isolated temporary profiles, synthetic pages and a loopback model fixture. Check for explicit creation, the absence of unapproved roles, concurrent work, dependency handoff, cancel/edit across navigation, no model requests for the three web workflows, stale source rows, changed target records and single-use approvals. The browser walkthrough also tests changing the source between preview and confirmation.
-
-An optional paid check requires a dedicated disposable test profile with an empty employee directory and one DeepSeek model. Set `JAGENT_DS_PROFILE` to the profile directory and `JAGENT_ALLOW_DEEPSEEK_TEST=1`, then run `npm --prefix desktop run test:auto-team:deepseek`. The test creates and removes three test profiles through the UI. Test conversations and usage remain. Keep all provider credentials outside this repository.
+The two opt-in commands `npm --prefix desktop run test:workspace:deepseek` and `npm --prefix desktop run test:auto-team:deepseek` require `JAGENT_ALLOW_DEEPSEEK_TEST=1` and `DEEPSEEK_API_KEY` in the test process. They use temporary profiles. Keep credentials outside the repository. The first compares a question and an assignment using a temporary Git project. The second checks an ordinary greeting, parallel assignments and a dependent review. Provider decisions can vary. Passing local protocol tests alone does not verify a live model.
 
 ## Reproduce the release checks
 
@@ -67,12 +66,10 @@ To test the desktop windows, run `npm ci` with install scripts enabled inside `d
 
 ## 本机验收路径
 
-桌面端完成登录和模型验证后，通过「偏好设置 → 返回离线示例」打开「协作演练 → 供应商延期」，模拟延期，在预览内确认两项受影响，取消后原任务版本不变。确认重做后应看到 70 → 94 件，库存运行和文件编号不变。验收后可再次演练，旧文件仍可查看。另一个案例在待答复时退出再打开，仍可选择归属项目。独立运行 `npm --prefix sdk/vue run test:soak` 可以实等 310 秒，验证原问题跨 JVM 恢复与验收状态。
+1. 登录后核对供应商、模型和自己的密钥。在新账号中确认只有主 Agent。用文件夹按钮选择测试用 Git 项目。
+2. 让主 Agent 提议创建 Git 日报助理。先拒绝，再确认，核对名册只有已确认的一位员工。问概念问题，再要求整理实际提交，分别检查工具记录和提交编号。
+3. 在「请求批准」下拒绝一次写入。确认文件没有修改，依赖该交付的任务被跳过。独立工作可继续。接手后检查草稿和一键恢复协作。
+4. 在可信临时目录内检查权限弹窗。取消提权应保留原档位。确认完全访问后，新建会话、分支、重启各检查一次默认档位。原会话切换档位不改变运行中的授权。
+5. 选择已配置的网页员工，检查本机交接、表单预览和单次确认。删除或重新配置网页员工后，原交接卡应失效。
 
-在 Windows 上运行 `npm --prefix desktop run test:access`，验证隐藏窗口中的网页授权、取消、回调、身份隔离、密钥失效与更换、按模型目录恢复和草稿派发。授权方与模型提供商使用测试替身，令牌交换服务、回环端口、预加载桥接、模型验证和任务保存走真实代码。运行 `npm --prefix desktop test` 验证回调状态、PKCE、拒绝、过期、严格权限及换人后的授权范围。
-
-可选的 `npm --prefix desktop run test:identity:live` 通过已登录的本机 GitHub CLI 核实当前身份，确认仍需配置服务商，然后退出。正式浏览器授权需要用户亲自确认 GitHub 权限。要验证独立的授权码回调，按[部署说明](../examples/github-oauth/README.md)注册自己的 OAuth 应用。
-
-点击[交互回放](https://yqc1.github.io/JAgent/?case=travel&lang=zh)，先从一份凭证进入选择界面，答复后退回费用复核。检查行程核对仍为 v1，费用和汇总更新至 v2。回放使用合成数据，只有预先录制的路径。本机单文件应用则由 Java 根据用户操作即时执行任务和工具。
-
-桌面录入模型密钥前请核对连接目标。Java 本机示例的模型替身、演示数据和离线规则与付费推理分开测试。常规验证不发送模型请求。可选的 DeepSeek 测试仅使用明确启用的专用配置。 Windows 便携开发版没有数字签名，尚未验证 macOS 或 Linux 桌面分发。参见[使用边界](../SECURITY.md)。
+浏览器授权需本人确认。端到端测试用独立配置验证回调、取消、身份隔离和密钥更换。真实授权码回调的配置见[部署说明](../examples/github-oauth/README.md)。Windows 便携包没有数字签名。参见[使用边界](../SECURITY.md)。

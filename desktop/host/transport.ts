@@ -3,11 +3,15 @@ import type { Notice, Topic } from '../shared/contracts'
 import { identifier, type Route } from '../../sdk/shared/routes.ts'
 export { identifier, route } from '../../sdk/shared/routes.ts'
 
-export async function request(root: string, token: string, [path, body]: Route) {
+export async function request(root: string, token: string, [path, body]: Route, authority?: string) {
   const json = body === undefined ? undefined : JSON.stringify(body)
   if (json && Buffer.byteLength(json) > 512 * 1024) throw Error('请求超过 512 KiB')
   const result = await fetch(root + path, {
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      ...(authority ? { 'X-JAgent-Desktop-Grant': authority } : {}),
+    },
     method: json === undefined ? 'GET' : 'POST',
     redirect: 'error',
     body: json,

@@ -47,4 +47,4 @@ The browser tests use an installed Chromium browser. Set `CHROME_PATH` to the ex
 
 ## 中文快速体验
 
-下载单个 JAR，使用 Java 21。加 `--proof` 可以在终端直接看到执行次数和保留的交付。普通启动会打印本机地址，按上表点击即可体验。演练使用合成数据，默认保存在内存。指定独立的 `--state-dir .jagent-state` 后，可在重启后继续预派发问题并查看历史验收。用 `--stock-proof` 查看 70 件到 94 件的调整结果。生产系统请使用自己的认证网关、权限和业务事务。
+下载单个 JAR，使用 Java 21。加 `--proof` 可以在终端直接看到执行次数和保留的交付。普通启动会打印本机地址，按上表点击即可体验。此独立 JAR 使用合成数据，默认保存在内存。指定独立的 `--state-dir .jagent-state` 后，可在重启后继续预派发问题并查看历史验收。用 `--stock-proof` 查看 70 件到 94 件的调整结果。生产系统请使用自己的认证网关、权限和业务事务。

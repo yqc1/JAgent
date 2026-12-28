@@ -1,3 +1,4 @@
+import { AgentSymbols } from './AgentArt'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Context, load, useDesk, useWorkbench, type Page, type Props } from './controller'
 import { Brand, Button, cx, Empty, errorText, Face, Hit, IB, Icon, Modal, Options, states } from './ui'
@@ -35,7 +36,6 @@ export function Studio(props: Props) {
         {error ? (
           <Empty title="工作区加载失败" hint={error}>
             <div className="r">
-              <Button onClick={() => props.connect('demo')}>离线示例</Button>
               <Button className="primary" onClick={() => props.connect('restart')}>
                 重新连接
               </Button>
@@ -52,8 +52,6 @@ export function Studio(props: Props) {
 function Sidebar() {
   const {
     runtime,
-    demo,
-    exercises,
     review,
     workspaceName,
     disconnected,
@@ -157,11 +155,6 @@ function Sidebar() {
           page === 'inbox',
           count ? <span className="badge amber">{count}</span> : null,
         )}
-        {exercises &&
-          nav('协作演练', 'spark', () => {
-            if (compact) close()
-            setModal({ kind: 'examples' })
-          })}
         {runtime.personal && nav('我的员工', 'users', () => go('employees'), page === 'employees')}
         {nav('Agent 与技能', 'blocks', () => go('agents'), page === 'agents')}
         {nav('模型与服务', 'cube', () => {
@@ -217,20 +210,11 @@ function Sidebar() {
                 </Hit>
               )),
           )}
-        {(panels.length > 0 || board.template === 'retail') &&
+        {panels.length > 0 &&
           group(
             'panels',
             '业务面板',
             <>
-              {board.template === 'retail' && (
-                <Hit
-                  className={cx('side-entry thread', page === 'panel' && panel === 'plan' && 'current')}
-                  onClick={() => showPanel('plan')}
-                >
-                  <i className="dot amber" />
-                  补货申请
-                </Hit>
-              )}
               {panels.map((p) => (
                 <Hit
                   key={p.id}
@@ -254,7 +238,7 @@ function Sidebar() {
                 )}
                 onClick={() => openChat()}
               >
-                <span className="clip">{demo ? '代码审查' : '新会话'}</span>
+                <span className="clip">{'新会话'}</span>
               </Hit>
             )}
             {pendingChats.map(({ key, title, label }) => (
@@ -368,7 +352,6 @@ function Topbar() {
     runtime,
     board,
     review,
-    exercises,
     library,
     workers,
     page,
@@ -388,10 +371,11 @@ function Topbar() {
     setDraw,
     focus,
     origin,
-    demo,
     workspaceName,
     session,
     sessionTitle,
+    chatKey,
+    sent,
   } = useDesk()
   const personalChat = runtime.personal && (page === 'chat' || page === 'employees')
   const sections: Partial<Record<Page, string>> = {
@@ -400,7 +384,9 @@ function Topbar() {
     inbox: '待我处理',
     agents: 'Agent 与技能',
     history: '运行记录',
-    chat: session ? sessionTitle(session) : demo ? '代码审查' : '新会话',
+    chat: session
+      ? sessionTitle(session)
+      : sent.get(chatKey)?.request.text.trim().split('\n')[0].slice(0, 32) || '新会话',
     panel: panels.find((p) => p.id === panel)?.title ?? board.title,
   }
   const options: [Page, string, string][] = []
@@ -445,17 +431,6 @@ function Topbar() {
         )}
         {review ? (
           <>
-            {exercises && (
-              <Button
-                icon="spark"
-                className="tonal team-plan-btn"
-                aria-label="切换演练"
-                title="切换演练"
-                onClick={() => setModal({ kind: 'examples' })}
-              >
-                <span>切换演练</span>
-              </Button>
-            )}
             <Button icon="users" className="primary assign-btn" onClick={() => setModal({ kind: 'roster' })}>
               查看分工
             </Button>
@@ -549,6 +524,7 @@ function Workspace({ data, ...props }: Props & { data: Data }) {
   }, [modal, navOpen, draw, setModal, runtime.personal, openChat])
   return (
     <Context.Provider value={desk}>
+      <AgentSymbols />
       <div className="shell">
         {(compact ? navOpen : rail) && <Sidebar />}
         <main className="workspace">

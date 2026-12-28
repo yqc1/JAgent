@@ -1,127 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReviewProjection, ReworkPlan, Task } from '../shared/contracts'
-import { planCommand } from '../../sdk/shared/plan'
 import { api, useDesk } from './controller'
 import { Button, cx, errorText, Face, Field, Hit, Icon, Modal, Notice, Pill } from './ui'
 
-const chapters = [
-  {
-    id: 'stock-review',
-    title: '供应商延期',
-    icon: 'box',
-    tone: 'blue',
-    focus: '局部重做',
-    goal: '按华东仓 14 天需求核对现货与在途量，给出补货建议。',
-    intro: '收到一份新的采购回执。保留库存核对，只更新受影响的任务。',
-  },
-  {
-    id: 'evidence-review',
-    title: '差旅归属',
-    icon: 'plane',
-    tone: 'purple',
-    focus: '人工决策',
-    goal: '对照出差申请和培训通知，确认这笔住宿费的归属项目。',
-    intro: '两份凭证给出了不同的项目。核对原文，替团队做一次决定。',
-  },
-]
-
-export function ExercisePicker() {
-  const { boards, exercises, presets, enter, setModal, report, inspect, narrow, demo } = useDesk()
-  const [opening, setOpening] = useState('')
-  const locked = useRef(false)
-  async function start(chapter: (typeof chapters)[number]) {
-    const preset = presets.blank?.find((p) => p.id === chapter.id && p.binding)
-    if (!exercises || !demo || !preset || locked.current) return
-    locked.current = true
-    setOpening(chapter.id)
-    try {
-      // Bound records are de-duplicated by the service even if a second client opens the same exercise.
-      let next = await api.call('create', {
-        id: crypto.randomUUID(),
-        template: 'blank',
-        title: preset.suggestedTitle || preset.label,
-        preset: preset.id,
-      })
-      const { id } = next.board
-      if (!next.board.tasks.length) {
-        const plan = await api.call('plan', { boardId: id, goal: chapter.goal })
-        if (
-          plan.boardId !== id ||
-          plan.engine !== 'local' ||
-          !plan.steps.length ||
-          !plan.steps.every((s) => s.spec.model === 'workflow' && preset.roles?.includes(s.spec.agent))
-        )
-          throw Error('演练只允许使用内置离线规则')
-        next = await api.call('command', {
-          id,
-          commandId: crypto.randomUUID(),
-          expectedVersion: plan.expectedVersion,
-          ...planCommand(plan, true),
-        })
-      }
-      enter(next)
-      const last = next.board.tasks.at(-1)
-      if (narrow && last) inspect(last.id)
-    } catch (e) {
-      report(e)
-    } finally {
-      locked.current = false
-      setOpening('')
-    }
-  }
-  return (
-    <Modal
-      title="协作演练"
-      icon="spark"
-      className="exercise-dialog"
-      close={() => {
-        if (!opening) setModal(null)
-      }}
-    >
-      <div className="jbody stack gap16">
-        <div className="exercise-intro">
-          <h2>把分工交给团队，关键一步由你决定。</h2>
-          <p>选择场景后，三位成员会在本机协作。进度自动保存，随时可以回来。</p>
-        </div>
-        <div className="exercise-cases">
-          {chapters
-            .filter((c) => presets.blank?.some((p) => p.id === c.id && p.binding))
-            .map((c) => {
-              const current = boards.find((b) => b.preset === c.id && b.binding)
-              return (
-                <Hit
-                  key={c.id}
-                  aria-label={c.title}
-                  className={cx('exercise-case', c.tone)}
-                  disabled={!!opening}
-                  onClick={() => start(c)}
-                >
-                  <span className="split">
-                    <span className="exercise-icon">
-                      <Icon name={c.icon} size={22} />
-                    </span>
-                    <Pill tone={c.tone}>{c.focus}</Pill>
-                  </span>
-                  <b>{c.title}</b>
-                  <span className="exercise-hint">{c.intro}</span>
-                  <span className="r gap6">
-                    {opening === c.id ? '正在打开…' : current?.tasks ? '继续查看' : '开始演练'}
-                    <Icon name="forward" size={14} />
-                  </span>
-                </Hit>
-              )
-            })}
-        </div>
-        <small className="r gap6">
-          <Icon name="shield" size={15} />
-          内置示例数据 · 不调用模型 · 不执行采购或报销
-        </small>
-      </div>
-    </Modal>
-  )
-}
-
-/** A review stores a typed JSON artifact. Show a human-readable historical copy, with raw data expandable. */
 export function artifactText(raw: string, record: string) {
   try {
     const doc = JSON.parse(raw)
@@ -143,19 +24,7 @@ export function artifactText(raw: string, record: string) {
 }
 
 export function ReviewSummary({ task, review }: { task: Task; review: ReviewProjection }) {
-  const {
-    board,
-    command,
-    busy,
-    openFile,
-    openRun,
-    inspect,
-    setModal,
-    library,
-    reworkable,
-    exercises,
-    toast,
-  } = useDesk()
+  const { board, command, busy, openFile, openRun, inspect, setModal, library, reworkable, toast } = useDesk()
   const lead = board.tasks.at(-1)!
   const final = lead.id === task.id
   const chosen = task.pendingQuestion
@@ -164,13 +33,11 @@ export function ReviewSummary({ task, review }: { task: Task; review: ReviewProj
   const file = board.files.find((f) => f.id === task.output)
   const pending = task.status === 'review' && !!file
   const done = task.status === 'done'
-  const stock = board.preset === 'stock-review'
   const stale = review.staleTasks ?? []
   const outdated = !!stale.length
   const root = outdated ? stale[0] : task.id
   const delta = review.changes?.[0]
   const before = delta?.previous ?? delta?.before
-  const delay = exercises && stock && pending && !board.data.arrival
   const finish = async () => {
     if (!pending || outdated || !file) return
     const next = await command({ type: 'review', input: { task: task.id, file: file.id, verdict: 'pass' } })
@@ -231,8 +98,8 @@ export function ReviewSummary({ task, review }: { task: Task; review: ReviewProj
         </div>
       )}
       {outdated && (final || stale.includes(task.id)) && (
-        <Notice icon="clock" title={stock ? '采购交期从第 3 天延至第 18 天' : '业务依据已更新'} tone="amber">
-          {stock ? '24 件已超出本期 14 天。旧建议已暂停验收。' : '先核对最新资料，再继续复核。'}
+        <Notice icon="clock" title="业务依据已更新" tone="amber">
+          先核对最新资料，再继续复核。
         </Notice>
       )}
       {outdated && (final || stale.includes(task.id)) && reworkable.includes(root) && (
@@ -298,18 +165,8 @@ export function ReviewSummary({ task, review }: { task: Task; review: ReviewProj
           <small>选择后生成意见，验收前仍可核对。{chosen.revision ? '关闭工作台后也能继续。' : ''}</small>
         </div>
       )}
-      {delay && (
-        <Button
-          icon="clock"
-          className="tonal"
-          disabled={busy}
-          onClick={() => command({ type: 'host.delay', input: {} })}
-        >
-          模拟供应商延期
-        </Button>
-      )}
       {pending && !outdated && !review.submitted && (
-        <Button className={delay ? '' : 'primary'} icon="check" disabled={busy} onClick={finish}>
+        <Button className="primary" icon="check" disabled={busy} onClick={finish}>
           验收本次交付
         </Button>
       )}
@@ -343,21 +200,6 @@ export function ReviewSummary({ task, review }: { task: Task; review: ReviewProj
       {!file && !chosen && ['active', 'blocked'].includes(task.status) && (
         <Notice title={task.summary || '等待前置交付'}>{task.spec.goal}</Notice>
       )}
-      {final && done && exercises && (
-        <>
-          <small className="green r gap6">
-            <Icon name="done" />
-            仅保存演练记录，未提交{stock ? '采购' : '报销'}。
-          </small>
-          <Button
-            icon="refresh"
-            disabled={busy}
-            onClick={() => command({ type: 'host.practice', input: {} })}
-          >
-            再次演练
-          </Button>
-        </>
-      )}
       {!final && (
         <Hit className="linkedTask" onClick={() => inspect(lead.id)}>
           <Face id={lead.spec.agent} roles={library.roles} size={28} />
@@ -375,7 +217,7 @@ export function ReviewSummary({ task, review }: { task: Task; review: ReviewProj
 }
 
 export function ReworkDialog({ task }: { task: string }) {
-  const { board, review, command, setModal, busy, inspect, demo, toast } = useDesk()
+  const { board, review, command, setModal, busy, inspect, toast } = useDesk()
   const [plan, setPlan] = useState<ReworkPlan>()
   const [error, setError] = useState('')
   const [revision, reload] = useState(0)
@@ -489,10 +331,7 @@ export function ReworkDialog({ task }: { task: string }) {
                 onChange={(e) => edit(e.target.value)}
               />
             </Field>
-            <small>
-              {demo ? '离线规则执行，不调用模型。' : '重做可能产生模型费用。请先核对外部资料是否仍然有效。'}
-              仅支持已获准的读取与草稿任务。
-            </small>
+            <small>重做可能产生模型费用。请先核对外部资料是否仍然有效。 仅支持已获准的读取与草稿任务。</small>
           </>
         )}
         {!plan && !error && <small role="status">核对任务依赖和当前版本…</small>}

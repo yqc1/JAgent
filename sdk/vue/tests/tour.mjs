@@ -9,6 +9,9 @@ import { browserPath } from './host.mjs'
 let server
 let base = process.env.JAGENT_TOUR_URL
 if (!base) {
+  for (const retired of ['JAgent-Desktop.webm', 'desktop-delay.png', 'desktop-auto-team.png']) {
+    assert(!existsSync(resolve('tour-dist', retired)), 'Retired desktop media: ' + retired)
+  }
   const dir = resolve('tour-dist')
   const mime = {
     '.html': 'text/html; charset=utf-8',
@@ -133,52 +136,37 @@ try {
     await loaded()
     await image('desk-home')
     await fit()
-    const bundled = process.env.JAGENT_TEST_BUNDLED_FILM === '1'
-    if (bundled) {
-      await click('Watch demo')
-      await page.waitForFunction(() => {
-        const v = document.querySelector('video')
-        return v?.readyState >= 2 && v.videoWidth > 1000 && v.duration > 30 && v.duration < 32
-      })
-      await click('Close')
+    for (const [name, file] of [
+      ['Web assistant', 'web-handoff'],
+      ['Split view', 'auto-side'],
+      ['Reports', 'auto-result'],
+      ['Permissions', 'session-access'],
+    ]) {
+      await click(name)
+      await page.locator('.d-product img[src$="desktop-' + file + '.png"]').waitFor()
+      await loaded()
+      await fit()
     }
-    await click('Web assistant')
-    await page.locator('img[src$="desktop-web-review.png"]').first().waitFor()
-    await loaded()
-    await page.getByRole('link', { name: /Try a form transfer/ }).click()
-    await page.getByRole('button', { name: /Alpine Books/ }).click()
-    await click('Preview transfer')
-    assert.equal(await page.locator('.wt-step dd').first().innerText(), 'Alpine Books')
-    await click('Change source')
-    await click('Confirm fill')
-    await page.locator('.wt-step[data-status="expired"]').waitFor()
-    assert.equal(await page.locator('.wt-step dd.empty').count(), 3)
-    await click('Refresh preview')
-    await click('Confirm fill')
-    await page.locator('.wt-step[data-status="filled"]').waitFor()
-    assert.match(await page.locator('.wt-step dd').last().innerText(), /next Friday/)
-    await image('web-transfer')
-    await click('Start again')
-    await page.evaluate(() => scrollTo(0, 0))
-    await click('Permissions')
-    await loaded()
+    assert.match(await page.locator('.d-under p').innerText(), /only to this chat/)
     await click('Enlarge desktop screenshot')
     await page.locator('dialog[open] img').waitFor()
     await page.keyboard.press('Escape')
     await page.locator('dialog[open]').waitFor({ state: 'hidden' })
-    await click('Decisions')
-    await loaded()
-    await click('Rework')
-    await loaded()
-    assert.match(await page.locator('.d-under p').innerText(), /70 to 94/)
     await click('中文')
-    await click('协作全景')
-    await click('自动协作')
-    await page.locator('img[src$="desktop-auto-team.png"]').first().waitFor()
+    await click('分栏')
+    await click('会话内协作')
+    await page.locator('img[src$="desktop-auto-live.png"]').first().waitFor()
     await loaded()
     await image('desk-home-zh')
+    await page.getByRole('link', { name: /从 Git 日报开始/ }).click()
     await page.locator('.d-steps button').nth(1).click()
-    await page.locator('.d-proof img[src*="impact"]').waitFor()
+    await page.locator('.d-proof img[src*="hiring"]').waitFor()
+    await click('放大步骤截图')
+    await page.locator('dialog[open] img[src*="hiring"]').waitFor()
+    await click('关闭')
+    await page.locator('.d-steps button').nth(2).click()
+    await page.locator('.d-proof img[src*="session-access"]').waitFor()
+    assert.doesNotMatch(await page.locator('.d-home').innerText(), /演练|练习|离线示例/)
     await image('desk-walkthrough')
     await page.evaluate(() => scrollTo(0, 0))
     for (const width of [1280, 1100, 961, 912, 768, 420, 390, 320]) {

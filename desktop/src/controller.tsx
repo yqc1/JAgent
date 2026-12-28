@@ -1,3 +1,4 @@
+import type { PermissionLevel } from '../shared/permissions'
 import { labelSession } from '../../sdk/shared/sessions'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
@@ -28,14 +29,13 @@ export type Page = 'employees' | 'team' | 'messages' | 'chat' | 'panel' | 'inbox
 export type Inspector = 'summary' | 'config' | 'messages'
 export type Overlay =
   | {
-      kind: 'new' | 'search' | 'settings' | 'models' | 'roster' | 'templates' | 'examples'
+      kind: 'new' | 'search' | 'settings' | 'models' | 'roster' | 'templates'
     }
   | { kind: 'local'; chatKey?: string }
   | { kind: 'assign'; task?: string; role?: string; preset?: number }
   | {
       kind: 'web'
       mode?: WebMode
-      practice?: boolean
       employee?: WebEmployee
       replace?: WebEmployee
       addresses?: Partial<Record<'source' | 'target', string>>
@@ -48,7 +48,6 @@ export type Overlay =
   | { kind: 'review' | 'rework'; task: string }
   | { kind: 'teamPlan'; goal?: string }
   | { kind: 'recordPlan'; record: import('../shared/contracts').RecordReference }
-  | { kind: 'confirmPlan'; intent: string }
 export type ChatNote = {
   text: string
   worker: string
@@ -99,21 +98,17 @@ export async function load(runtime: Runtime): Promise<Initial> {
   ])
   const last = localStorage.getItem('active:' + runtime.namespace)
   const existing = catalog.boards.find((b) => b.id === last) ?? catalog.boards[0]
-  const demo = (health.backend?.mode ?? runtime.mode) === 'demo'
-  const home = catalog.presets?.retail?.[0]
   const view = existing
     ? await api.call('board', { id: existing.id })
     : await api.call('create', {
         id: 'welcome',
-        title: demo ? home?.suggestedTitle || '库存补货计划' : '我的协作任务',
-        template: demo ? 'retail' : 'blank',
+        title: '我的协作任务',
+        template: 'blank',
       })
   const ready = existing ? catalog : await api.call('boards')
   if (runtime.localTasks) {
     const meta: Record<string, [string, string]> = {
       assistant: [assignments.assistant, '文件与工具'],
-      researcher: ['资料核对', '检索核对'],
-      writer: ['文稿整理', '汇总撰稿'],
     }
     ready.library.roles = ready.library.roles.map((role) => {
       const labels = meta[role.id]
@@ -132,10 +127,7 @@ export async function load(runtime: Runtime): Promise<Initial> {
     catalog: ready,
     workers,
     view,
-    panels:
-      runtime.personal && !runtime.localTasks
-        ? panels.map((p) => ({ ...p, title: p.title + ' · 内置示例' }))
-        : panels,
+    panels,
   }
 }
 
@@ -165,13 +157,12 @@ export function useWorkbench(props: Props, initial: Initial) {
       live = false
     }
   }, [])
-  const demo = (health.backend?.mode ?? runtime.mode) === 'demo'
   const workspaceName = health.backend?.workspace || runtime.name
   function modelName(alias: string) {
     const binding = health.backend?.models.find((m) => m.alias === alias)
     const label = runtime.modelLabels?.[alias]
     if (binding && label && label !== binding.model) return label + ' · ' + binding.model
-    return binding ? binding.model : demo && ['offline', 'workflow'].includes(alias) ? '离线规则' : alias
+    return binding ? binding.model : alias
   }
   function modelDetails(alias: string) {
     const model = health.backend?.models.find((item) => item.alias === alias)
@@ -188,8 +179,6 @@ export function useWorkbench(props: Props, initial: Initial) {
   const [catalog, setCatalog] = useState(initial.catalog)
   const review = view.projections?.review
   const scoped = (catalog.presets?.blank ?? []).filter((p) => p.roles?.length)
-  const exercises =
-    demo && runtime.mode === 'demo' && scoped.some((p) => ['evidence-review', 'stock-review'].includes(p.id))
   const fixed = scoped.find((p) => p.id === board.preset && !!board.binding)
   const reserved = new Set(scoped.flatMap((p) => p.roles ?? []))
   const roles = catalog.library.roles.filter((r) =>
@@ -218,9 +207,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     if (runtime.personal && (page === 'chat' || page === 'team'))
       localStorage.setItem('personal-page:' + runtime.namespace, page)
   }, [runtime.personal, runtime.namespace, page])
-  const [panel, setPanel] = useState(
-    review ? '' : board.template === 'retail' ? 'plan' : (panels[0]?.id ?? ''),
-  )
+  const [panel, setPanel] = useState(review ? '' : (panels[0]?.id ?? ''))
   const [modal, setModal] = useState<Overlay | null>(null)
   const [selected, setSelected] = useState(() => initialTask(view))
   const [tab, setTab] = useState<Inspector>('summary')
@@ -256,19 +243,17 @@ export function useWorkbench(props: Props, initial: Initial) {
   )
   const { entries, people, damaged } = roster
   const personal = !!runtime.personal
-  const createTool = personal && !!runtime.workspace
   const protect = useCallback(
     (note: ChatNote) => {
       if (note.localOnly || !note.text) return note
       const route = employeeRoute(personal ? { entries, people, damaged } : undefined, note.text, {
         auto: autoTeam,
-        createTool,
         solo: !!note.solo,
         allowModel: false,
       })
       return protectDraft(route) ? { ...note, localOnly: true } : note
     },
-    [personal, entries, people, damaged, autoTeam, createTool],
+    [personal, entries, people, damaged, autoTeam],
   )
   // A new recipe can turn any open draft into local business data even without typing.
   // Reclassify background drafts as well, before any other window can reuse their text.
@@ -296,7 +281,9 @@ export function useWorkbench(props: Props, initial: Initial) {
     },
     [protect],
   )
-  const [sent, setSent] = useState(new Map<string, { request: ChatNote; run?: string }>())
+  const [sent, setSent] = useState(
+    new Map<string, { request: ChatNote; run?: string; access?: PermissionLevel }>(),
+  )
   useLayoutEffect(() => {
     // Switching workspaces restarts the service. Carry only editable text, never stale run IDs.
     const drafts = new Map(chatDrafts)
@@ -331,8 +318,8 @@ export function useWorkbench(props: Props, initial: Initial) {
             : '可重编'
       return { key, title, label }
     })
-  const markSent = useCallback((key: string, request: ChatNote, run?: string) => {
-    setSent((prev) => new Map(prev).set(key, { request, run }))
+  const markSent = useCallback((key: string, request: ChatNote, run?: string, access?: PermissionLevel) => {
+    setSent((prev) => new Map(prev).set(key, { request, run, access }))
   }, [])
   const keepSolo = useCallback((key: string, run: string) => {
     setSent((prev) => {
@@ -599,9 +586,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     setDestination({ to: 'atlas' })
     setFilter('all')
     setFeedTab('messages')
-    setPanel(
-      next.projections?.review ? '' : next.board.template === 'retail' ? 'plan' : (panels[0]?.id ?? ''),
-    )
+    setPanel(next.projections?.review ? '' : (panels[0]?.id ?? ''))
     setSession(undefined)
     setChatKey(newSessionId())
     go('team')
@@ -664,15 +649,12 @@ export function useWorkbench(props: Props, initial: Initial) {
     setHealth,
     identity,
     setIdentity,
-    demo,
     modelName,
     modelDetails,
     workspaceName,
     supply: view.projections?.replenishment,
     review,
-    exercises,
     reworkable: view.reworkable ?? [],
-    presets: catalog.presets ?? {},
     variables: view.variables,
     panels,
     workers,

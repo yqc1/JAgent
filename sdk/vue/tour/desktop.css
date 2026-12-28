@@ -217,7 +217,7 @@
   position: relative;
   width: 100%;
   display: block;
-  aspect-ratio: 1500/939;
+  aspect-ratio: 1669/1067;
   border-radius: 16px;
   overflow: hidden;
   cursor: zoom-in;
@@ -225,6 +225,9 @@
   box-shadow:
     0 0 0 1px #c8ccfb46,
     0 15px 55px #0004;
+}
+.d-proof .d-frame {
+  aspect-ratio: 1254/927;
 }
 .d-frame img {
   display: block;
@@ -286,14 +289,7 @@
   line-height: 1.5;
   min-height: 3em;
 }
-.d-home .d-try {
-  display: inline-block;
-  color: var(--brand);
-  font-size: 14px;
-  font-weight: 550;
-  margin: 14px 0 4px;
-}
-.d-practice {
+.d-guide {
   padding: clamp(64px, 7vw, 118px) 0;
   background: linear-gradient(#11121b, #101018);
   border-block: 1px solid #ffffff0c;
@@ -316,7 +312,7 @@
 .d-home h2:lang(zh) {
   line-height: 1.4;
 }
-.d-practice h2 + p,
+.d-guide h2 + p,
 .d-start p {
   color: var(--muted);
   line-height: 1.8;
@@ -408,16 +404,12 @@
   background: #050508de;
   backdrop-filter: blur(14px);
 }
-.d-media img,
-.d-media video {
+.d-media img {
   display: block;
   max-width: 94vw;
   max-height: 84dvh;
   border-radius: 12px;
   object-fit: contain;
-}
-.d-media video {
-  width: min(1500px, 94vw);
 }
 .d-media-head {
   gap: 24px;
@@ -432,11 +424,6 @@
   line-height: 1;
   font-size: 28px;
   margin-left: auto;
-}
-.d-home .d-media p {
-  padding: 50px;
-  background: var(--bg);
-  border: 1px solid var(--line);
 }
 @media (max-width: 1170px) {
   .d-home .d-width {
@@ -580,7 +567,7 @@
   .d-home .d-frame {
     border-radius: 9px;
   }
-  .d-home .d-practice {
+  .d-home .d-guide {
     padding: 46px 0;
   }
   .d-proof {
