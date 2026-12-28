@@ -222,13 +222,15 @@ class DesktopCollaborationTest {
         }
     }
 
+    // Allow both real shell invocations (main and assigned employee) to finish.
+    @Timeout(160)
     @Test void onlyFullMayRunARealCommandForMainAndEmployeeWithoutAnotherPrompt() throws Exception {
         boolean windows = System.getProperty("os.name").startsWith("Windows");
         Path shell = windows ? Path.of(System.getenv("SystemRoot"),"System32","WindowsPowerShell","v1.0","powershell.exe")
                 : Path.of("/bin/bash").toRealPath();
         // Windows CI can spend more than five seconds on its first PowerShell launch.
         // This checks the authorization matrix, not shell startup performance.
-        var shellTimeout = Duration.ofSeconds(windows ? 30 : 5);
+        var shellTimeout = Duration.ofSeconds(windows ? 60 : 5);
         var terminal = new Terminal(workspace, shell, windows ? Terminal.Shell.POWERSHELL : Terminal.Shell.BASH,
                 shellTimeout);
         var command = Json.write(Map.of("command", windows ? "Write-Output 'grant-ok'" : "echo 'grant-ok'"));

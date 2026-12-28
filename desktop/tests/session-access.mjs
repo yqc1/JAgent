@@ -140,7 +140,8 @@ await personalWindow(async (ui) => {
     await click('确认创建员工')
     await page.locator('.hiring-receipt').waitFor()
     await send('检查环境')
-    await answered('收到员工交付')
+    // The first PowerShell process on a hosted Windows runner can take most of the 60 s tool budget.
+    await page.locator('.agent-chat').filter({ hasText: '收到员工交付' }).last().waitFor({ timeout: 75000 })
     const session = await page.evaluate(async () => (await window.jagent.call('runs'))[0].session)
     assert.equal(
       await page.evaluate(([n, id]) => window.jagent.sessionAccess(n, id), [runtime.namespace, session]),
