@@ -1,6 +1,7 @@
 import { hasCredential, unsafeLink } from './employee-privacy.ts'
 import {
   creationIdea,
+  hireRequest,
   requestsSolo,
   matchStaff,
   routineIdea,
@@ -38,8 +39,11 @@ function setup(task: string): WebsiteIdea | undefined {
     /(?:禁止|不要|不用|无需|别|不得|不允许)(?:打开|访问|操作|使用|启动|调用|依赖)(?:网页|网站|浏览器)/g,
     '',
   )
+  // A real start URL stays local even if the job description spans clauses.
+  // “生成 CRM 报表，再编辑第一行” only describes file operations.
   const direct =
-    hiring.test(text) ||
+    hireRequest.test(text) ||
+    (hiring.test(text) && /https?:\/\/|网页员工|网页助理|网页助手/i.test(text)) ||
     /^(?:(?:我|我们)(?:每天|日常|每周|平时|的工作)[^\n]{1,220}[，,。；]\s*)?(?:请\s*)?(?:我(?:想要|想|要|需要)\s*)?(?:帮我|给我|替我)?(?:创建|新建|建|添加|生成|新增)(?:一个|个|一位|位)?[^。\n]{0,50}(?:员工|助理|助手)/.test(
       text,
     )
@@ -80,12 +84,9 @@ function appearsToContainForm(rows: WebEmployee[], task: string) {
   return false
 }
 
-// Keep the privacy check broad for pasted addresses and credentials. The dispatch
-// check below requires a request in the same clause as the job title.
+// Keep the privacy check broad for pasted addresses and credentials.
 const hiring =
   /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。]{0,60}(?:员工|助理|助手|专员|顾问|分析师|编辑|秘书)/
-const hireRequest =
-  /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。，,；;！？!?]{0,60}?(?:员工(?!手册|文档)|助理|助手|专员|顾问|分析师|编辑(?=$|[\s，,。；;！？!?吧呀啊])|秘书)/
 
 // Keep management at the main agent even if an existing employee matches the duty.
 function management(text: string) {

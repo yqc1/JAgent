@@ -118,10 +118,18 @@ function ideaFor(text: string, designation = ''): EmployeeIdea {
   const [, name, triggers, duty, rules] = match
   return { name: designation || name, duty, rules, triggers }
 }
+
+// Require the action and role in one clause. “编辑” also describes a file operation.
+export const hireRequest =
+  /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。，,；;！？!?]{0,60}?(?:员工(?!手册|文档)|助理|助手|专员|顾问|分析师|(?<!再|并|后|交给|继续|进行)编辑(?=$|[\s，,。；;！？!?吧呀啊])|秘书)/
+
 export function creationIdea(task: string): EmployeeIdea | undefined {
-  const text = task.trim()
+  const text = task
+    .trim()
+    .replace(/(员工|助理|助手|专员|顾问|分析师|编辑|秘书)(?:出来)?[吧把呀啊呢]+(?=[。！!]?$)/, '$1')
   if (
     text.length > 640 ||
+    !hireRequest.test(text) ||
     /https?:\/\/|密码|密钥|验证码|登录/.test(text) ||
     /^(?:不要|不用|不想|例如|比如)/.test(text) ||
     isWebSetup(text)

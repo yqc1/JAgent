@@ -40,6 +40,8 @@ const options = { auto: true, solo: false, allowModel: false }
 
 test('employee creation is a proposal on explicit requests, separate from ordinary tasks and quoted text', () => {
   assert.equal(creationIdea('帮我创建一个周报助理')?.name, weekly.name)
+  assert.equal(creationIdea('请帮我创建一位预算助理吧！')?.name, '预算助理')
+  assert.equal(creationIdea('给我建个编辑吧')?.name, '编辑')
   assert.equal(creationIdea('给我建个编辑，负责审核用词')?.duty, '审核用词')
   assert(creationIdea('我每天核对材料，帮我创建一个员工'))
   assert(routineIdea('我每周五都要整理周报。')?.triggers.includes('这周的进展'))
@@ -388,7 +390,13 @@ test('business names are not instructions to open a browser or create a colleagu
   for (const name of ['CRM 专员', 'ERP 助理', '业务系统顾问', '网页编辑', '电商网站专员']) {
     const person = { ...weekly, name }
     const team = { ...roster, people: [person, budget] }
-    for (const instruction of ['新建日报.md，再编辑第一行', '生成原始数据，交给编辑组后期处理']) {
+    for (const instruction of [
+      '新建日报.md，再编辑第一行',
+      '生成原始数据，交给编辑组后期处理',
+      '新建 CRM 日报.md，再编辑第一行',
+      '生成 CRM 原始数据，交给编辑组后期处理',
+      '生成 ERP 数据后再编辑',
+    ]) {
       for (const prefix of ['请 @' + name + ' ', '只派给 @' + name + ' @' + name + ' ']) {
         const task = prefix + instruction
         assert.deepEqual(employeeRoute(team, task, hr), { kind: 'model', staff: [person], solo: false }, task)
@@ -400,6 +408,10 @@ test('business names are not instructions to open a browser or create a colleagu
     assert.equal(ask('创建一个员工 https://crm.example.invalid').kind, 'web')
     assert.equal(ask('新建日报.md，客户名称：测试').kind, 'check')
     assert.equal(ask('请创建一位周报助理').kind, 'check')
+    assert.equal(ask('帮我建个周报助理吧').kind, 'check')
+    assert.equal(ask('请帮我创建一位预算助理吧').kind, 'check')
+    assert.equal(ask('@旧员工 新建日报.md，再编辑第一行').kind, 'check')
+    assert.equal(ask('建个 CRM 内容编辑，负责每天录入官网文章').kind, 'web')
     assert.equal(ask('创建一个员工，账号：DEMO，密码 FAKE').kind, 'check')
   }
 })
