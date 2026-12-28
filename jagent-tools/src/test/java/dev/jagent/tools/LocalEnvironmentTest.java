@@ -1,5 +1,6 @@
 package dev.jagent.tools;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.jagent.core.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -68,8 +69,7 @@ class LocalEnvironmentTest {
         assertTrue(caller(tools, "git_log", "{\"path\":\"..\"}").run("no").requireText().startsWith("Tool failed"));
     }
 
-    private String terminal(Path bin, Terminal.Shell engine, String command, boolean yes, Duration timeout) throws Exception {
-        var tool = new Terminal(folder, bin, engine, timeout);
+    private String terminal(Tool tool, String command, boolean yes) throws Exception {
         var args = Json.write(Map.of("command", command));
         var agent = caller(List.of(tool), tool.spec().name(), args);
         var ready = new CountDownLatch(1);
@@ -85,19 +85,26 @@ class LocalEnvironmentTest {
         return h.await().requireText();
     }
 
+    private static JsonNode completed(String result) {
+        var json = assertDoesNotThrow(() -> Json.parse(result), result);
+        assertEquals(0, json.path("exitCode").asInt(-1), result);
+        return json;
+    }
+
     @Test void bashOnlyRunsApprovedTextAndHandlesUnicodeTimeoutAndOutput() throws Exception {
         var git = find("git");
         Path bash = WINDOWS && git != null ? git.getParent().resolve("../bin/bash.exe").normalize() : find("bash");
         assumeTrue(bash != null && Files.isRegularFile(bash) && (!WINDOWS || git != null));
-        var engine = Terminal.Shell.BASH;
+        var tool = new LocalEnvironment(folder, null, bash, null).tools().stream()
+                .filter(t -> t.spec().name().equals("bash")).findFirst().orElseThrow();
         String write = "printf '%s' '测试 一' > approved.txt\ncat approved.txt";
-        var duration = Duration.ofSeconds(12);
-        assertTrue(terminal(bash, engine, write, false, duration).contains("denied"));
-        assertTrue(terminal(bash, engine, "sleep 5", true, Duration.ofMillis(300)).contains("timed out"));
-        var many = terminal(bash, engine, "printf '%050000d' 1", true, duration);
-        assertTrue(Json.parse(many).path("truncated").asBoolean());
-        String response = terminal(bash, engine, write, true, duration);
-        assertEquals("测试 一", Json.parse(response).path("output").asText(), response);
+        assertTrue(terminal(tool, write, false).contains("denied"));
+        var shortLived = new Terminal(folder, bash, Terminal.Shell.BASH, Duration.ofMillis(300));
+        assertTrue(terminal(shortLived, "sleep 5", true).contains("timed out"));
+        var many = terminal(tool, "printf '%050000d' 1", true);
+        assertTrue(completed(many).path("truncated").asBoolean());
+        String response = terminal(tool, write, true);
+        assertEquals("测试 一", completed(response).path("output").asText(), response);
         assertEquals("测试 一", Files.readString(folder.resolve("approved.txt")));
     }
 
@@ -105,8 +112,11 @@ class LocalEnvironmentTest {
         assumeTrue(WINDOWS);
         var ps = find("powershell");
         assumeTrue(ps != null);
-        var result = terminal(ps, Terminal.Shell.POWERSHELL, "Write-Output '中文 空格'", true, Duration.ofSeconds(12));
-        assertEquals("中文 空格", Json.parse(result).path("output").asText().strip(), result);
+        // Cold startup on a hosted Windows runner must use the same deadline as a desktop session.
+        var tool = new LocalEnvironment(folder, null, null, ps).tools().stream()
+                .filter(t -> t.spec().name().equals("powershell")).findFirst().orElseThrow();
+        var result = terminal(tool, "Write-Output '中文 空格'", true);
+        assertEquals("中文 空格", completed(result).path("output").asText().strip(), result);
     }
 
     @Test void aNewDirectoryAtTheSamePathCannotUseAnOldGrantOrApproval() throws Exception {
