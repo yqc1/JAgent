@@ -10,7 +10,7 @@ export function hasCredential(text: string) {
   text = text.replaceAll('\u200d', '')
   // A complete pasted instruction must be as safe as one typed letter by letter.
   if (
-    /(?:账号|帐户|用户名|username|login)\s*[:：=是为]\s*\S/i.test(text) &&
+    /(?:[账帐][号户]|用户名|username|login)\s*[:：=是为]\s*\S/i.test(text) &&
     /密码|口令|验证码|密钥|password|passwd|\bpwd\b/i.test(text)
   )
     return true

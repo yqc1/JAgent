@@ -202,6 +202,11 @@ async function run(ui) {
   await send('查看名册')
   await answer('查到一位真实员工')
   await click('新会话')
+  for (const task of ['新建日报.md，再编辑第一行', '查看员工手册.md，列出关键条款']) {
+    await field('会话输入').fill('请 @' + profile.name + ' ' + task)
+    await page.locator('.staff-routing').getByText(profile.name).waitFor()
+    assert.equal(await page.locator('.hire-hint').count(), 0)
+  }
   await field('会话输入').fill(summary)
   await page.locator('.staff-routing').getByText(profile.name).waitFor()
   const before = calls.length

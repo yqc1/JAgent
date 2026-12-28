@@ -33,10 +33,13 @@ class EmployeeDirectoryTest {
     }
 
     private RunHandle propose() throws Exception {
-        var ready = new CountDownLatch(1);
+        return propose(new CompletableFuture<>());
+    }
+
+    private RunHandle propose(CompletableFuture<Thread> ready) throws Exception {
         var handle = main(VALID).start("请创建员工", RunOptions.defaults().withPolicy((p, t, a) -> Policy.Decision.ALLOW)
-                .onEvent(e -> { if (e.type() == RunEvent.Type.APPROVAL_REQUESTED) ready.countDown(); }));
-        assertTrue(ready.await(5, TimeUnit.SECONDS));
+                .onEvent(e -> { if (e.type() == RunEvent.Type.APPROVAL_REQUESTED) ready.complete(Thread.currentThread()); }));
+        ready.get(5, TimeUnit.SECONDS);
         assertEquals(1, handle.approvals().size());
         var request = handle.approvals().getFirst();
         assertEquals("create_employee", request.tool());
@@ -98,7 +101,8 @@ class EmployeeDirectoryTest {
             assertTrue(main(bad).run("create", RunOptions.defaults().withPolicy(Policy.confirmChanges()))
                     .requireText().startsWith("Tool failed"));
         }
-        for (var secret : List.of("密码：示例", "pwd=FAKE", "refresh_token=FAKE", "https://example.invalid/?sig=FAKE",
+        for (var secret : List.of("密码：示例", "账号：DEMO，密码 FAKE", "账户是DEMO，验证码 FAKE",
+                "Username=DEMO, passwd FAKE", "pwd=FAKE", "refresh_token=FAKE", "https://example.invalid/?sig=FAKE",
                 "crm.invalid/login;jsessionid=FAKE", "https://crm.invalid/?%2573ig=FAKE")) {
             assertThrows(IllegalArgumentException.class, () -> new Employee(UUID.randomUUID().toString(), "普通员工",
                     "整理周报", List.of("进展"), secret, true));
@@ -114,9 +118,19 @@ class EmployeeDirectoryTest {
     }
 
     @Test void cancellationWhileWaitingForTheDirectoryCannotCommit() throws Exception {
-        var pending = propose();
+        var ready = new CompletableFuture<Thread>();
+        var pending = propose(ready);
+        var thread = ready.join();
         synchronized (directory) {
             assertTrue(pending.approve(pending.approvals().getFirst().id(), true));
+            // Wait for the approved worker to actually reach the synchronized save.
+            long start = System.nanoTime();
+            while (thread.getState() != Thread.State.BLOCKED
+                    || Arrays.stream(thread.getStackTrace()).noneMatch(f -> f.getClassName().equals(EmployeeDirectory.class.getName())
+                            && f.getMethodName().equals("save"))) {
+                if (System.nanoTime() - start > TimeUnit.SECONDS.toNanos(5)) fail("Worker never reached the directory lock");
+                Thread.sleep(5);
+            }
             assertTrue(pending.cancel());
         }
         assertEquals(RunResult.Status.CANCELLED, pending.await().status());

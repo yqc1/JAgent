@@ -19,6 +19,8 @@ final class EmployeeDirectory {
     private static final int MAX_BYTES = 480 * 1024;
     private static final long MAX_REVISION = 9_007_199_254_740_991L;
     // Keep in sync with desktop/shared/employee-privacy.ts and hasLoginLink.
+    private static final Pattern ACCOUNT = Pattern.compile("(?i)(?:[账帐][号户]|用户名|username|login)\\s*[:：=是为]\\s*\\S");
+    private static final Pattern PASSWORD = Pattern.compile("(?i)密码|口令|验证码|密钥|password|passwd|\\bpwd\\b");
     private static final Pattern SECRET = Pattern.compile(
             "(?i)(?:\\b(?:sk-|gh[oprsu]_|github_pat_|Bearer\\s+)[\\w-]{16,}"
             + "|(?:密码|口令|验证码|密钥|令牌|(?:access|refresh|auth|session|id|api|bearer|csrf)?[-_]?token"
@@ -93,6 +95,7 @@ final class EmployeeDirectory {
                 }
             }
         }
+        if (ACCOUNT.matcher(s).find() && PASSWORD.matcher(s).find()) return true;
         return SECRET.matcher(s).find() || s.codePoints().anyMatch(c -> Character.getType(c) == Character.FORMAT
                 || (Character.isISOControl(c) && c != '\n' && c != '\t' && c != '\r'));
     }

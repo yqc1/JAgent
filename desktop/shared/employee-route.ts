@@ -27,6 +27,13 @@ type Route =
 
 function setup(task: string): WebsiteIdea | undefined {
   const text = task.trim()
+  // A plain how-to question can go to the main agent. Setup instructions and URLs stay local.
+  if (
+    /^(?:(?:我)?只是(?:想)?问(?:问|一下)?|请问|我想知道)?(?:如何|怎么|怎样)(?:创建|添加|新建)(?:一个|一位|个)?网页员工[呢啊？?。 ]*$/.test(
+      text,
+    )
+  )
+    return
   const intent = text.replace(
     /(?:禁止|不要|不用|无需|别|不得|不允许)(?:打开|访问|操作|使用|启动|调用|依赖)(?:网页|网站|浏览器)/g,
     '',
@@ -73,20 +80,27 @@ function appearsToContainForm(rows: WebEmployee[], task: string) {
   return false
 }
 
+// Keep the privacy check broad for pasted addresses and credentials. The dispatch
+// check below requires a request in the same clause as the job title.
 const hiring =
   /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。]{0,60}(?:员工|助理|助手|专员|顾问|分析师|编辑|秘书)/
+const hireRequest =
+  /(?:创建|新建|建(?!议|设|筑)|添加|生成|新增)[^\n。，,；;！？!?]{0,60}?(?:员工(?!手册|文档)|助理|助手|专员|顾问|分析师|编辑(?=$|[\s，,。；;！？!?吧呀啊])|秘书)/
 
 // Keep management at the main agent even if an existing employee matches the duty.
 function management(text: string) {
-  const request = text.split(/\n/, 1)[0].replace(/“[^“”]*”|「[^「」]*」|"[^"]*"|《[^《》]*》/g, '')
-  const match = hiring.exec(request)
+  const request = text
+    .split(/\n/, 1)[0]
+    .replace(/“[^“”]*”|「[^「」]*」|"[^"]*"|《[^《》]*》/g, '')
+    .replace(/(?:员工|助理|助手|专员)(?:手册|文档|[^，,。；;\s.]{0,24}\.[a-z\d]{1,10}\b)/gi, '')
+  const match = hireRequest.exec(request)
   if (match) {
     const prefix = request.slice(0, match.index)
     if (
       /(?:不要|不用|不想|别|勿|无需|拒绝|不能|禁止|不必|不需要|取消)(?:再|现在|直接|先|你|帮我|给我|替我|去|\s){0,8}$/.test(
         prefix,
       ) ||
-      /^(?:比如|例如|假设|解释|介绍|什么是|怎么|如何)/.test(request) ||
+      /^(?:比如|例如|假设|解释|介绍|什么是)|(?:怎么|如何|怎样)(?:创建|新建|添加)/.test(request) ||
       /(?:吗|么)[？?]?$/.test(request)
     )
       return 'main'
@@ -104,7 +118,7 @@ function privateInput(text: string) {
   if (hasCredential(text)) return true
   return (
     hiring.test(text) &&
-    /密码|密钥|验证码|账号|帐号|口令|令牌|password|passwd|api[-_ ]?key|client[-_]?secret/i.test(text)
+    /密码|密钥|验证码|[账帐][号户]|口令|令牌|password|passwd|api[-_ ]?key|client[-_]?secret/i.test(text)
   )
 }
 
@@ -148,8 +162,16 @@ export function employeeRoute(
     return { kind: 'check', allowModel: true, hint: '这份草稿原本只在本机处理，请核对发送范围' }
   if (named && !named.length)
     return { kind: 'check', reason: 'mention', hint: '未匹配员工，请核对名称', allowModel: true }
-  // Hiring is a main-agent tool call. The optional idea only pre-fills the manual form.
-  if (options.createTool) {
+  // A direct mention outranks keyword guesses. File tasks like “新建日报，再编辑” are not hiring requests.
+  if (named && !options.solo && (!options.auto || named.some((p) => 'active' in p && !p.active)))
+    return {
+      kind: 'check',
+      reason: 'mention',
+      hint: options.auto ? '员工已停用，请核对名称' : '请启用自动协作后再点名',
+      allowModel: true,
+    }
+  // Only a request to the main agent can bring up a hiring proposal.
+  if (options.createTool && !named) {
     const intent = management(text)
     if (intent === 'main') return { ...direct, solo: true }
     if (intent === 'create' || idea)
@@ -157,13 +179,6 @@ export function employeeRoute(
   }
   if (requestsSolo(text)) return { ...direct, solo: true }
   const staff = options.auto && !options.solo ? matchStaff(roster.people, text) : []
-  if (named && !staff.length && !options.solo)
-    return {
-      kind: 'check',
-      reason: 'mention',
-      hint: options.auto ? '员工已停用，请核对名称' : '请启用自动协作后再点名',
-      allowModel: true,
-    }
   if (staff.length > 4)
     return { kind: 'check', reason: 'capacity', hint: '匹配到超过 4 位员工，请缩小范围或用 @ 点名' }
   if (staff.length) return { ...direct, staff }

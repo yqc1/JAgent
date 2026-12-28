@@ -334,12 +334,15 @@ test('desktop routes employee management to the main tool even with matching, di
     '不用创建预算专员',
     '请停用周报助理',
     '如何创建周报助理？',
+    '我只是问如何创建网页员工？',
   ])
     assert.deepEqual(employeeRoute(existing, task, hr), { kind: 'model', staff: [], solo: true }, task)
   for (const task of [
     '帮我创建一个员工，密码：示例',
     '帮我创建周报助理，客户名称：保密',
     '帮我创建日报助理，账号为测试',
+    '系统账号先记录，帮我新建，一位助理',
+    '帮我创建日报助理，账户是测试',
   ]) {
     assert.equal(employeeRoute(existing, task, hr).kind, 'check', task)
   }
@@ -356,8 +359,35 @@ test('desktop routes employee management to the main tool even with matching, di
   })
 })
 
+test('file work respects explicit mentions even when an action or filename resembles a staff request', () => {
+  const hr = { ...options, createTool: true }
+  const git = { ...weekly, name: 'Git 日报助理', triggers: ['Git 日报'] }
+  const team = { ...roster, people: [git, budget] }
+  const off = { ...team, people: [{ ...git, active: false }, budget] }
+  for (const task of [
+    '新建日报.md，再编辑第一行',
+    '查看员工手册.md，列出关键条款',
+    '生成原始数据，交给编辑组后期处理',
+    '查看本周 Git 提交',
+    '新建日报.md，再修改第一行',
+  ]) {
+    const named = '请 @Git 日报助理 ' + task
+    const expected = { kind: 'model', staff: [git], solo: false }
+    assert.deepEqual(employeeRoute(team, named, hr), expected, task)
+    assert.deepEqual(employeeRoute(team, '整理 Git 日报，' + task, hr), expected, task)
+    assert.equal(employeeRoute(off, named, hr).kind, 'check', task)
+    assert.equal(employeeRoute(team, named, { ...hr, auto: false }).kind, 'check', task)
+    assert.equal(employeeRoute(off, '@预算专员 @Git 日报助理 ' + task, hr).kind, 'check', task)
+  }
+  assert.equal(employeeRoute(team, '请 @Git 日报助理 查看员工手册.md，客户名称：示例', hr).kind, 'check')
+  assert.equal(employeeRoute(team, '请 @Git 日报助理 查看员工手册.md，密码：示例', hr).kind, 'check')
+})
+
 test('employee fields and chat share the same credential and login-link protections', () => {
   for (const input of [
+    '账号：DEMO，密码 FAKE',
+    '账户是DEMO，验证码 FAKE',
+    'Username=DEMO, passwd FAKE',
     'pwd=FAKE',
     'refresh_token=FAKE',
     'https://example.invalid/?sig=FAKE',
