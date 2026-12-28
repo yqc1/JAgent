@@ -226,8 +226,11 @@ class DesktopCollaborationTest {
         boolean windows = System.getProperty("os.name").startsWith("Windows");
         Path shell = windows ? Path.of(System.getenv("SystemRoot"),"System32","WindowsPowerShell","v1.0","powershell.exe")
                 : Path.of("/bin/bash").toRealPath();
+        // Windows CI can spend more than five seconds on its first PowerShell launch.
+        // This checks the authorization matrix, not shell startup performance.
+        var shellTimeout = Duration.ofSeconds(windows ? 30 : 5);
         var terminal = new Terminal(workspace, shell, windows ? Terminal.Shell.POWERSHELL : Terminal.Shell.BASH,
-                Duration.ofSeconds(5));
+                shellTimeout);
         var command = Json.write(Map.of("command", windows ? "Write-Output 'grant-ok'" : "echo 'grant-ok'"));
         for (var level : List.of(DesktopAccess.FULL, DesktopAccess.ASK, DesktopAccess.READ, DesktopAccess.WORKSPACE)) {
             for (var employee : List.of(false,true)) {
@@ -246,13 +249,19 @@ class DesktopCollaborationTest {
                     }
                     assertTrue(has(r,terminal.spec().name()));
                     if (commandCalls.getAndIncrement()==0) return Model.Reply.call("shell",terminal.spec().name(),command);
-                    assertEquals(level == DesktopAccess.FULL, r.messages().getLast().text().contains("grant-ok"));
+                    var result = r.messages().getLast().text();
+                    if (level == DesktopAccess.FULL) {
+                        assertTrue(result.startsWith("{"), "Expected a terminal result, received " + result);
+                        var process = Json.parse(result);
+                        assertEquals(0, process.path("exitCode").asInt(-1), result);
+                        assertEquals("grant-ok", process.path("output").asText().strip(), result);
+                    } else assertEquals("Tool denied by policy or user", result);
                     return Model.Reply.text("done");
                 }).build();
                 var worker = new DesktopCollaboration(level.scope(agent),directory,List.of(),List.of());
                 var prompt = new CompletableFuture<String>();
                 var run = worker.start("检查",RunOptions.defaults().withPolicy(level.policy(Policy.confirmChanges()))
-                        .withLimits(Limits.defaults().withTimeout(Duration.ofSeconds(7))).onEvent(e->{
+                        .withLimits(Limits.defaults().withTimeout(shellTimeout.plusSeconds(10))).onEvent(e->{
                             if (e.type()==RunEvent.Type.APPROVAL_REQUESTED) prompt.complete(e.path());
                         }));
                 boolean ask = level == DesktopAccess.ASK || level == DesktopAccess.WORKSPACE;
