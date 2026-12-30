@@ -4,6 +4,7 @@ import dev.jagent.core.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
@@ -28,6 +29,44 @@ class ToolsTest {
         assertEquals("A\n新\nA", call(tools, "read_file", "{\"path\":\"src/demo.txt\"}"));
         assertEquals(2, Json.parse(call(tools, "search_files", "{\"path\":\".\",\"query\":\"新\"}")).at("/0/line").asInt());
         assertEquals("[\"src/\"]", call(tools, "list_files", "{\"path\":\".\"}"));
+    }
+
+    @Test void searchShowsTheMatchEvenPastThePreviewLimit() throws Exception {
+        String middle = "x".repeat(400) + " timeout request=42 " + "y".repeat(400);
+        String end = "x".repeat(298) + "timeout";
+        Files.writeString(temp.resolve("app.log"), "ok\n" + middle + "\n" + end);
+        var hits = Json.parse(call(new Workspace(temp).readOnly(), "search_files",
+                "{\"path\":\".\",\"query\":\"timeout\"}"));
+        assertEquals(2, hits.size());
+        assertEquals("app.log", hits.at("/0/path").asText());
+        assertEquals(2, hits.at("/0/line").asInt());
+        String preview = hits.at("/0/text").asText();
+        assertTrue(preview.contains("timeout request=42"));
+        assertTrue(middle.contains(preview));
+        assertTrue(preview.length() <= 300);
+        assertTrue(hits.at("/1/text").asText().endsWith("timeout"));
+    }
+
+    @Test void searchPreviewsKeepUnicodeCharactersIntact() throws Exception {
+        String icons = "📦".repeat(200);
+        Files.writeString(temp.resolve("events.log"), "match" + icons + "\n" + icons + "match" + icons);
+        var hits = Json.parse(call(new Workspace(temp).readOnly(), "search_files",
+                "{\"path\":\".\",\"query\":\"match\"}"));
+        assertEquals(2, hits.size());
+        for (var hit : hits) {
+            String preview = hit.path("text").asText();
+            assertTrue(preview.contains("match"));
+            assertTrue(preview.length() <= 300);
+            assertTrue(StandardCharsets.UTF_8.newEncoder().canEncode(preview));
+        }
+    }
+
+    @Test void searchBoundsPreviewsForOversizedQueries() throws Exception {
+        String query = "q".repeat(301);
+        Files.writeString(temp.resolve("data.txt"), "prefix " + query + " suffix");
+        var hits = Json.parse(call(new Workspace(temp).readOnly(), "search_files",
+                Json.write(Map.of("path", ".", "query", query))));
+        assertEquals(query.substring(0, 300), hits.at("/0/text").asText());
     }
 
     @Test void rejectsInvalidPathsAndHiddenCredentials() throws Exception {

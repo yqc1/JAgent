@@ -15,6 +15,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public final class Workspace {
     private static final int MAX_BYTES = 1024 * 1024;
     private static final int MAX_MATCHES = 100;
+    private static final int PREVIEW_CHARS = 300;
     private static final Set<String> IGNORED = Set.of("node_modules", "target", "dist", "build", "credentials",
             "credentials.json", "secrets", "secrets.json", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
             "id_ecdsa_sk", "id_ed25519_sk", "authorized_keys", "known_hosts", "kubeconfig", "netrc");
@@ -136,9 +137,10 @@ public final class Workspace {
                         for (var iter = read(safe).lines().iterator(); iter.hasNext();) {
                             String line = iter.next();
                             lineNumber++;
-                            if (line.contains(query)) {
+                            int match = line.indexOf(query);
+                            if (match >= 0) {
                                 hits.add(Map.of("path", relative(safe), "line", lineNumber,
-                                        "text", line.substring(0, Math.min(300, line.length()))));
+                                        "text", searchPreview(line, match, query.length())));
                                 if (hits.size() >= MAX_MATCHES) return Json.write(hits);
                             }
                         }
@@ -149,6 +151,20 @@ public final class Workspace {
             }
         }
         return Json.write(hits);
+    }
+
+    private static String searchPreview(String line, int match, int length) {
+        if (line.length() <= PREVIEW_CHARS) return line;
+        // Keep the original prefix when it fits the match. Otherwise show context on both sides.
+        int start = 0;
+        if (match + length > PREVIEW_CHARS) {
+            int before = Math.max(0, PREVIEW_CHARS - length) / 2;
+            start = Math.min(match - before, line.length() - PREVIEW_CHARS);
+        }
+        int end = start + PREVIEW_CHARS;
+        if (Character.isLowSurrogate(line.charAt(start))) start++;
+        if (Character.isHighSurrogate(line.charAt(end - 1))) end--;
+        return line.substring(start, end);
     }
 
     private String mutate(JsonNode args, RunContext context, boolean create) throws Exception {
