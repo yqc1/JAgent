@@ -17,51 +17,48 @@
 }
 .ja .crew {
   --mist: light-dark(#f8f9ff, #1c2032);
-  --orb-glow: light-dark(#967bf35c, #8063f34f);
   --mist-line: light-dark(#dcdffa, #47425d);
   min-width: 0;
   color: var(--text);
 }
-.ja .crew .mission {
+/* Use the same surface, type and action colours as the conversation. */
+.ja .crew :is(.mission, .crew-lead) {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 20px;
+  border-radius: 17px;
+  color: var(--text);
   border: 1px solid var(--mist-line);
-  box-shadow:
-    0 7px 22px #24156809,
-    inset 0 1px 1px light-dark(#fff, #ffffff10);
-  background: var(--mist);
+  background:
+    radial-gradient(ellipse at 18% 38%, light-dark(#7549fc0b, #6241cc2c), transparent 52%),
+    radial-gradient(ellipse at 86% 51%, light-dark(#1d97f709, #17699520), transparent 54%),
+    light-dark(#ffffff, #101528);
+  box-shadow: 0 8px 24px light-dark(#37277108, #0002);
 }
 .ja .crew .mission::before {
   content: '';
   position: absolute;
-  inset: 0;
-  z-index: -2;
-  background:
-    radial-gradient(ellipse at 49% 33%, light-dark(#c6b9ff90, #634cbc64), transparent 43%),
-    radial-gradient(ellipse at 7% 57%, light-dark(#d3f3ffab, #1369a638), transparent 46%),
-    radial-gradient(ellipse at 91% 45%, light-dark(#ffe0e6b5, #8339624a), transparent 39%),
-    linear-gradient(
-      115deg,
-      light-dark(#edf5ffab, #27315280),
-      transparent 49%,
-      light-dark(#fff8f969, #241d3b90)
-    );
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 3%,
+    #9472ff77 25%,
+    #7e68ff12 51%,
+    #6ee9ff70 75%,
+    transparent 97%
+  );
 }
-.ja .crew .mission::after {
-  content: '';
+.ja .crew .crew-scene {
   position: absolute;
-  inset: 0;
   pointer-events: none;
+  height: 100%;
+  inset: 0 auto 0 calc(var(--owner) / 2);
+  width: calc(100% - var(--owner) / 2 - var(--target));
   z-index: -1;
-  background-size: 13px 13px;
-  background-position: 50% 44%;
-  background-image: radial-gradient(var(--mist-line) 0.84px, transparent 0.94px);
-  mask-image: linear-gradient(transparent 8%, #000 40%, #000 55%, transparent 86%);
 }
 .ja .crew .flight-head {
-  padding: 14px 16px 0 19px;
+  padding: 12px 15px 0 19px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -91,198 +88,145 @@
   display: block;
 }
 .ja .crew .constellation {
+  --owner: 25%;
+  --people: clamp(252px, 40%, 310px);
+  --target: var(--people);
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  padding: 0 8px 18px;
+  grid-template-columns: var(--owner) var(--people);
+  justify-content: space-between;
   isolation: isolate;
+  margin: 6px 20px 16px;
+  min-height: 152px;
 }
-.ja .crew .cables {
+.ja .crew .constellation::before {
+  content: '';
   position: absolute;
-  width: 100%;
-  height: 103px;
-  top: 1px;
-  left: 0;
-  z-index: -1;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: radial-gradient(light-dark(#736cca2a, #7aa3fc40) 0.8px, transparent 1px);
+  background-position: center;
+  background-size: 13px 13px;
+  mask-image: radial-gradient(ellipse at center, black, transparent 77%);
 }
-.ja .crew .pulse-flow {
-  animation: crew-surge 4s linear infinite;
-  filter: drop-shadow(0 0 5px #8775fb);
-}
-@keyframes crew-surge {
-  to {
-    stroke-dashoffset: -85;
-  }
+.ja .crew .constellation[data-count='1'] {
+  --people: var(--owner);
+  --target: calc(var(--people) / 2);
 }
 .ja .crew .crew-node {
+  display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 0 2px 5px;
-  align-self: stretch;
-  justify-content: flex-start;
+  min-width: 0;
+  border-radius: 13px;
+  gap: 0;
   position: relative;
-  text-align: center;
-}
-.ja .crew button.crew-node:hover {
-  background: transparent;
-  color: var(--action);
+  padding: 0;
 }
 .ja .crew .crew-node strong {
   font-size: 14px;
-  font-weight: 630;
-  line-height: 1.6;
+  line-height: 23px;
+  font-weight: 620;
 }
 .ja .crew .crew-node small {
   font-size: 12px;
-  color: var(--muted);
+  line-height: 21px;
 }
-.ja .crew .node-b small {
+.ja .crew .crew-node:is(:hover, [aria-pressed='true']) strong {
   color: var(--action);
 }
+.ja .crew .crew-node .clip {
+  max-width: 100%;
+  min-width: 0;
+}
+.ja .crew .crew-workers {
+  min-width: 0;
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.ja .crew .crew-worker > svg {
+  display: none;
+}
 .ja .crew .orb-shell {
+  --diameter: 74px;
+  --pool: light-dark(#3799f8, #38c9fe);
   position: relative;
   display: grid;
   place-items: center;
-  height: 100px;
+  height: 108px;
   width: 100%;
-  transition: transform 0.3s ease;
   isolation: isolate;
+  transition: transform 0.25s ease;
 }
-.ja .crew .crew-node:hover .orb-shell {
-  transform: translateY(-4px) scale(1.06);
+.ja .crew .node-main .orb-shell {
+  --pool: light-dark(#7354ed, #9b79ff);
 }
-.ja .crew .orb-shell:after {
+.ja .crew .orb-shell::before {
   content: '';
   position: absolute;
-  top: 81%;
-  width: 56px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--pool);
-  filter: blur(7px);
-  z-index: -1;
-}
-.ja .crew .node-a {
-  --pool: #23a5f569;
-  --light-ring: light-dark(#57b9ebaa, #78ccffac);
-}
-.ja .crew .node-b {
-  --pool: #fe7e8c64;
-  --light-ring: light-dark(#ffaca9cc, #ffa5aea6);
-}
-.ja .crew .node-main {
-  --pool: #7958f780;
-  --light-ring: light-dark(#b6adff, #9a8aff);
-}
-.ja .crew .orb-shell:before {
-  content: '';
-  position: absolute;
-  width: 74px;
-  height: 74px;
+  width: var(--diameter);
+  height: var(--diameter);
   border-radius: 50%;
   z-index: -1;
-  border: 1px solid light-dark(#ffffffbd, #ffffff30);
+  border: 1px solid color-mix(in srgb, var(--pool) 37%, transparent);
   background: radial-gradient(
-    ellipse at 49% 34%,
-    light-dark(#ffffffda, #ffffff24),
-    light-dark(#ffffff8c, #ffffff09)
+    circle at 50% 65%,
+    color-mix(in srgb, var(--pool) 24%, transparent),
+    light-dark(#fffe, #141d47e8) 66%
   );
   box-shadow:
-    0 3px 15px -6px var(--light-ring),
-    0 0 0 5px light-dark(#ffffff38, #ffffff06);
-}
-.ja .crew .node-main .orb-shell:before {
-  width: 82px;
-  height: 82px;
-  box-shadow:
-    0 2px 16px 7px var(--orb-glow),
-    0 0 0 5px light-dark(#ffffff35, #ffffff08);
+    inset 0 0 8px color-mix(in srgb, var(--pool) 22%, transparent),
+    0 0 0 5px color-mix(in srgb, var(--pool) 6%, transparent),
+    0 0 28px color-mix(in srgb, var(--pool) 31%, transparent);
 }
 .ja .crew .orb-shell > svg {
-  width: 62px;
-  height: 62px;
+  width: calc(var(--diameter) - 12px);
+  height: calc(var(--diameter) - 12px);
   position: relative;
-  filter: drop-shadow(0 2px 6px var(--pool));
-  animation: crew-float 4s ease-in-out infinite;
-}
-.ja .crew .node-b .orb-shell > svg {
-  animation-delay: -2s;
+  filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--pool) 45%, transparent));
 }
 .ja .crew .node-main .orb-shell > svg {
-  width: 76px;
-  height: 76px;
-  animation: crew-orb 14s ease-in-out infinite alternate;
-}
-@keyframes crew-float {
-  0%,
-  100% {
-    transform: translateY(2px);
-  }
-  50% {
-    transform: translateY(-2px);
-  }
-}
-@keyframes crew-orb {
-  from {
-    transform: rotate(-16deg);
-  }
-  to {
-    transform: rotate(38deg);
-  }
+  width: calc(var(--diameter) - 4px);
+  height: calc(var(--diameter) - 4px);
 }
 .ja .crew .ring,
 .ja .crew .dust {
   position: absolute;
   display: block;
-  width: 110px;
-  height: 110px;
+  width: calc(var(--diameter) + 10px);
+  height: calc(var(--diameter) + 10px);
   border-radius: 50%;
-  border: 1px solid var(--mist-line);
-  transform: rotate(16deg);
-  animation: crew-turn 17s linear infinite;
+  border: 1.4px solid color-mix(in srgb, var(--pool) 61%, transparent);
+  border-inline-color: transparent;
+  pointer-events: none;
 }
 .ja .crew .dust {
-  width: 126px;
-  height: 126px;
-  border: 1px dashed var(--mist-line);
-  opacity: 0.68;
-  animation-direction: reverse;
-  animation-duration: 29s;
+  width: calc(var(--diameter) + 26px);
+  height: calc(var(--diameter) + 26px);
+  border: 1px dashed color-mix(in srgb, var(--pool) 34%, transparent);
 }
 .ja .crew .ring::after,
-.ja .crew .ring::before,
-.ja .crew .dust::after {
-  position: absolute;
+.ja .crew .ring::before {
   content: '';
-  width: 5px;
-  height: 5px;
-  background: light-dark(#8c6dff, #c9bfff);
-  box-shadow: 0 0 6px 1px var(--orb-glow);
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: light-dark(#7949fc, #f5f8ff);
   border-radius: 50%;
-  top: 50%;
-  left: -3px;
+  top: -2.5px;
+  left: 50%;
+  box-shadow: 0 0 6px 1px #927aff;
 }
 .ja .crew .ring::before {
-  left: auto;
-  right: -3px;
-  background: light-dark(#fff, #aeccff);
-}
-.ja .crew .dust::after {
-  background: light-dark(#7474ed, #d1c5ff);
-  top: -3px;
-  left: 50%;
-}
-@keyframes crew-turn {
-  to {
-    transform: rotate(376deg);
-  }
+  top: auto;
+  bottom: -2.5px;
 }
 .ja .crew .agent-flag {
   position: absolute;
   display: grid;
   place-items: center;
-  left: calc(50% + 16px);
-  top: 64px;
+  left: calc(50% + var(--diameter) * 0.19);
+  top: calc(50% + var(--diameter) * 0.19);
   width: 19px;
   height: 19px;
   border: 2px solid var(--surface);
@@ -302,7 +246,7 @@
   align-items: center;
   gap: 10px;
   justify-content: space-between;
-  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  background: light-dark(#f8f9ff77, #050d1f5c);
   border-top: 1px solid var(--mist-line);
 }
 .ja .crew .progress-note {
@@ -497,55 +441,176 @@
 .ja .crew .crew-brief:hover {
   border-color: var(--action);
 }
-.ja .crew details[open] > .crew-brief {
-  margin-bottom: 8px;
+.ja .crew .crew-history {
+  position: relative;
 }
-.ja .crew details[open] > .crew-brief > svg:last-child {
-  transform: rotate(180deg);
+.ja .crew .crew-history[open] > .crew-brief {
+  position: absolute;
+  z-index: 1;
+  top: 11px;
+  left: 12px;
+  width: fit-content;
+  max-width: calc(100% - 246px);
+  height: 32px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+  gap: 7px;
+  padding: 0 7px;
+  border-radius: 9px;
+  white-space: nowrap;
+  outline-color: var(--action);
 }
-.ja .crew .crew-node {
-  display: flex;
-  min-width: 0;
-  max-width: 100%;
-  border-radius: 14px;
-  z-index: 0;
+.ja .crew .crew-history[open] > .crew-brief:hover {
+  background: var(--field);
 }
-.ja .crew .crew-node .clip {
-  max-width: 100%;
-  min-width: 0;
+.ja .crew .crew-history[open] > .crew-brief > :is(small, span) {
+  display: none;
 }
-.ja .crew .crew-node[aria-pressed='true'] strong,
-.ja .crew .crew-node[data-state='running'] small {
+.ja .crew .crew-history[open] > .crew-brief > svg:first-child {
   color: var(--action);
 }
-.ja .crew .crew-node:not([data-state='running']) small {
+.ja .crew[data-phase='settled'] .crew-history[open] > .crew-brief > svg:first-child {
+  color: var(--green);
+}
+.ja .crew details[open] > .crew-brief > svg:last-child {
   color: var(--muted);
+  transform: rotate(180deg);
 }
-.ja .crew .node-main :is(.ring, .dust) {
-  mask-image: linear-gradient(#000 80%, transparent 100%);
+.ja .crew .crew-menu {
+  margin-left: auto;
 }
-.ja .crew .constellation[data-count='1'] .cables {
-  width: 72%;
-  left: 14%;
+.ja .crew .crew-meter {
+  display: flex;
+  gap: 3px;
 }
-.ja .crew .constellation:is([data-count='3'], [data-count='4']) .cables {
-  width: 116%;
-  left: -8%;
+.ja .crew .crew-meter i {
+  height: 5px;
+  width: 12px;
+  border-radius: 1.5px;
+  background: var(--strong);
+}
+.ja .crew .crew-meter [data-state='running'] {
+  background: var(--action);
+}
+.ja .crew .crew-meter [data-state='done'] {
+  background: light-dark(#0eac88, #52e5c0);
+}
+.ja .crew .crew-meter :is([data-state='denied'], [data-state='failed']) {
+  background: var(--red);
+}
+.ja .crew .crew-meter [data-approval='true'] {
+  background: var(--amber);
+}
+.ja .crew .crew-worker[data-state='running'] small {
+  color: var(--action);
+}
+.ja .crew .crew-worker[data-approval='true'] small {
+  color: var(--amber);
+}
+.ja .crew .crew-worker:is([data-state='denied'], [data-state='failed']) small {
+  color: var(--red);
+}
+.ja .crew .crew-worker[data-state='done'] small {
+  color: var(--green);
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker {
+  flex-direction: row;
+  padding: 6px 10px;
+  margin-block: 3px;
+  gap: 10px;
+  justify-content: flex-start;
+  min-height: 48px;
+  border: 1px solid var(--mist-line);
+  background: light-dark(#ffffffdb, #181f34e6);
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker::before {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--blue);
+  background: var(--surface);
+  left: -4px;
+}
+.ja .crew .constellation .crew-worker[data-route='still']::before {
+  border-color: var(--sub);
+}
+.ja
+  .crew
+  .constellation:not([data-count='1'])
+  .crew-worker:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: var(--action);
+  background: var(--surface);
+  box-shadow: 0 3px 13px #4833ad14;
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker strong {
+  font-size: 13px;
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker small {
+  margin-left: auto;
+  flex-shrink: 0;
+  max-width: 44%;
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker > svg {
+  display: block;
+  color: var(--sub);
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker .orb-shell {
+  --diameter: 34px;
+  height: 34px;
+  width: 34px;
+  flex-shrink: 0;
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker .orb-shell > svg {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 2px 4px #55449b24);
+}
+.ja .crew .constellation:not([data-count='1']) .crew-worker .orb-shell::before {
+  display: none;
+}
+.ja .crew .constellation:not([data-count='1']) .agent-flag {
+  width: 15px;
+  height: 15px;
+  border-width: 1px;
+}
+.ja .crew .constellation:not([data-count='1']) .agent-flag svg {
+  width: 9px;
+  height: 9px;
+}
+@container mission (width < 560px) {
+  .ja .crew .crew-history[open] > .crew-brief {
+    top: 8px;
+    left: 5px;
+    max-width: calc(100% - 195px);
+  }
+}
+@container mission (width < 422px) {
+  .ja .crew .crew-motion-toggle span {
+    display: none;
+  }
+  .ja .crew .crew-history[open] > .crew-brief {
+    max-width: calc(100% - 155px);
+  }
+}
+@container mission (width < 354px) {
+  .ja .crew .crew-history[open] .flight-head {
+    padding-top: 39px;
+  }
+  .ja .crew .crew-history[open] > .crew-brief {
+    max-width: calc(100% - 16px);
+  }
 }
 .ja .crew .agent-flag[data-state='running'] {
-  background: var(--action);
+  background: #5a4bdf;
 }
 .ja .crew .agent-flag:is([data-state='waiting'], [data-state='skipped'], [data-state='stopped']) {
   background: #777891;
 }
 .ja .crew .agent-flag:is([data-state='failed'], [data-state='denied']) {
   background: #c03e57;
-}
-.ja .crew[data-live='false'] :is(.ring, .dust, .orb-shell svg, .pulse-flow) {
-  animation: none;
-}
-.ja .crew[data-live='false'] .pulse-flow {
-  opacity: 0.5;
 }
 .ja .crew .flight-actions button,
 .ja .crew .crew-details,
@@ -568,7 +633,8 @@
 }
 .ja .crew .flight-actions .crew-read {
   color: var(--action);
-  background: var(--tint);
+  border: 1px solid var(--mist-line);
+  background: var(--surface);
   gap: 5px;
 }
 .ja .crew .crew-more {
@@ -648,13 +714,9 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 6px;
-  background: radial-gradient(ellipse at 50% 40%, var(--orb-glow), transparent 64%);
-  padding: 13px 12px 22px;
-}
-.ja .crew-panel .crew-lead .ring {
-  transform: scaleX(1.4) scaleY(0.7) rotate(27deg);
-  animation: none;
+  gap: 2px;
+  margin: 12px 12px 0;
+  padding: 0 0 15px;
 }
 .ja .crew-panel .crew-list {
   list-style: none;
@@ -736,15 +798,26 @@
   }
 }
 @container mission (width < 560px) {
-  .ja .crew .orb-shell {
-    scale: 0.78;
-    height: 88px;
+  .ja .crew .constellation {
+    margin: 6px 12px 10px;
+    min-height: 130px;
+    --people: 55%;
+    --owner: 27%;
   }
-  .ja .crew .cables {
-    height: 90px;
+  .ja .crew .constellation[data-count='1'] {
+    --owner: 33%;
+  }
+  .ja .crew .orb-shell {
+    --diameter: 61px;
+    height: 86px;
   }
   .ja .crew .crew-node strong {
     font-size: 13px;
+  }
+  .ja .crew .constellation:not([data-count='1']) .crew-worker {
+    min-height: 42px;
+    gap: 6px;
+    padding: 3px 7px;
   }
   .ja .crew .flight-head {
     padding: 9px 9px 0 13px;
@@ -755,45 +828,46 @@
     gap: 3px;
   }
 }
+@container mission (width < 462px) {
+  .ja .crew .constellation:not([data-count='1']) {
+    --people: 58%;
+    --owner: 29%;
+  }
+  .ja .crew .constellation:not([data-count='1']) .crew-worker {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: 1fr 1fr;
+    gap: 0 7px;
+    padding: 3px 6px;
+  }
+  .ja .crew .constellation:not([data-count='1']) .crew-worker .orb-shell {
+    grid-row: 1 / -1;
+  }
+  .ja .crew .constellation:not([data-count='1']) .crew-worker > svg {
+    grid-column: 3;
+    grid-row: 1 / -1;
+  }
+  .ja .crew .constellation:not([data-count='1']) .crew-worker small {
+    grid-column: 2;
+    max-width: 100%;
+    margin: 0;
+    line-height: 17px;
+  }
+  .ja .crew .constellation:not([data-count='1']) .crew-worker strong {
+    line-height: 19px;
+  }
+}
 @container mission (width < 398px) {
-  .ja .crew .constellation:is([data-count='3'], [data-count='4']) {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px;
+  .ja .crew .constellation {
+    margin-inline: 8px;
   }
-  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .crew-node {
-    flex-direction: row;
-    gap: 7px;
-    padding: 1px 7px;
-  }
-  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .orb-shell {
-    scale: 0.54;
-    width: 48px;
-    height: 52px;
-    display: flex;
-    justify-content: center;
-  }
-  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .crew-node small {
-    margin-left: auto;
-    flex: none;
-  }
-  .ja .crew .constellation:is([data-count='3'], [data-count='4']) .crew-node.node-main {
-    order: -1;
-  }
-  .ja .crew .constellation:is([data-count='3'], [data-count='4']) :is(.cables, .agent-flag, .ring, .dust) {
-    display: none;
+  .ja .crew .orb-shell {
+    --diameter: 52px;
   }
   .ja .crew .flight-head > .r {
     gap: 1px;
   }
   .ja .crew .crew-details {
     padding-inline: 5px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ja .crew :is(.ring, .dust, .pulse-flow, .orb-shell, .orb-shell svg) {
-    animation: none !important;
-    transition: none;
   }
 }

@@ -117,7 +117,7 @@ try {
     await page.goto(base + '?lang=en')
     const desktop = page.locator('[data-download=desktop]')
     await desktop.waitFor()
-    const { version } = JSON.parse(
+    const { publishedVersion: version } = JSON.parse(
       readFileSync(new URL('../../../desktop/package.json', import.meta.url), 'utf8'),
     )
     assert.equal(
@@ -135,6 +135,14 @@ try {
       })
     await loaded()
     await image('desk-home')
+    assert.equal(await page.locator('.d-home video').count(), 0)
+    await click('Watch a handoff')
+    await page.waitForFunction(() => {
+      const video = document.querySelector('dialog[open] video')
+      return video?.readyState >= 2 && video.currentTime > 0 && video.videoWidth > 1000
+    })
+    await page.keyboard.press('Escape')
+    await page.locator('.d-home video').waitFor({ state:'detached' })
     await fit()
     for (const [name, file] of [
       ['Web assistant', 'web-handoff'],

@@ -17,7 +17,7 @@ type Tag =
   | 'tr'
   | 'th'
   | 'td'
-export type Fragment = string | { tag: Tag; children: Fragment[] }
+export type Fragment = string | { tag: Tag; children: Fragment[]; start?: number }
 
 function node(tag: Tag, children: Fragment[]): Fragment {
   return { tag, children }
@@ -86,7 +86,8 @@ export function parseAnswer(value: string): Fragment[] {
         next = lines[i + 1]?.match(listItem) ?? null
         if (next && next[1].endsWith('.') === ordered) i++
       }
-      result.push(node(ordered ? 'ol' : 'ul', children))
+      const start = ordered ? Number(item[1].slice(0,-1)) : 1
+      result.push(ordered && start !== 1 ? {tag:'ol',children,start} : node(ordered ? 'ol' : 'ul', children))
       continue
     }
     if (line.startsWith('> ')) {

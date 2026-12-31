@@ -1,4 +1,5 @@
-// Static vector artwork shared by the conversation, progress cards and inspector.
+// Separate the moving ribbons and eyelids from the stationary glass highlights.
+// Animate the visible <use> instances, never the shared symbol in <defs>.
 export function AgentSymbols() {
   return (
     <svg width="0" height="0" aria-hidden="true" className="crew-symbols">
@@ -64,6 +65,8 @@ export function AgentSymbols() {
             strokeWidth="1.5"
             opacity=".88"
           />
+        </symbol>
+        <symbol id="ja3-core-glass" viewBox="0 0 100 100">
           <circle cx="50" cy="50" r="45" fill="url(#ja3-aurora)" stroke="url(#ja3-water)" strokeWidth="2.4" />
           <path
             d="M18 24Q34 5 59 11"
@@ -144,24 +147,9 @@ export function AgentSymbols() {
           />
           <path d="M17 63C24 81 65 90 83 65C71 92 29 91 17 63Z" fill="#c7ffff" opacity=".55" />
           <ellipse cx="83" cy="37" rx="4.5" ry="14" transform="rotate(-21 83 37)" fill="url(#ja3-shine)" />
-          <g fill="url(#ja3-eye)" stroke="#4659b8" strokeWidth=".65">
-            <rect x="31.5" y="42" width="10.2" height="23" rx="5.1" />
-            <rect x="61.2" y="42" width="10.2" height="23" rx="5.1" />
-          </g>
-          <g fill="#fff" opacity=".94">
-            <ellipse cx="35" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 35 46)" />
-            <ellipse cx="64.7" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 65 46)" />
-          </g>
           <ellipse cx="25" cy="65" rx="8" ry="5" fill="url(#ja3-shine)" opacity=".68" />
           <path d="M15 65Q24 89 57 88" stroke="#84fbff" strokeWidth="1.4" strokeLinecap="round" fill="none" />
         </symbol>
-        <linearGradient id="ja3-cable" x1="0" y1="0" x2="1" y2="0">
-          <stop stopColor="#4acdfc" />
-          <stop offset=".27" stopColor="#649cfd" />
-          <stop offset=".5" stopColor="#8563ff" />
-          <stop offset=".75" stopColor="#946deb" />
-          <stop offset="1" stopColor="#ef9382" />
-        </linearGradient>
         <linearGradient id="ja3-nova" x1=".3" y1="0" x2=".55" y2="1">
           <stop stopColor="#fff5ee" />
           <stop offset=".24" stopColor="#ffcdab" />
@@ -206,13 +194,28 @@ export function AgentSymbols() {
             />
             <path d="M21 36Q24 30 34 29" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" fill="none" />
             <path d="M16 64Q28 80 52 79Q79 78 87 61Q83 83 54 85Q20 85 16 64" fill="#fff4c6" opacity=".48" />
+            <ellipse cx="78" cy="34" rx="9" ry="16" fill="url(#ja3-shine)" opacity=".5" />
+          </g>
+        </symbol>
+        <symbol id="ja3-drop-eyes" viewBox="0 0 100 100">
+          <g fill="url(#ja3-eye)" stroke="#4659b8" strokeWidth=".65">
+            <rect x="31.5" y="42" width="10.2" height="23" rx="5.1" />
+            <rect x="61.2" y="42" width="10.2" height="23" rx="5.1" />
+          </g>
+          <g fill="#fff" opacity=".94">
+            <ellipse cx="35" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 35 46)" />
+            <ellipse cx="64.7" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 65 46)" />
+          </g>
+        </symbol>
+        <symbol id="ja3-ember-eyes" viewBox="0 0 100 100">
+          <g transform="rotate(-5 50 52)">
+            {' '}
             <rect x="28" y="44" width="10" height="20.5" rx="5" fill="url(#ja3-nova-eye)" />
             <rect x="57" y="44" width="10" height="20.5" rx="5" fill="url(#ja3-nova-eye)" />
             <g fill="white">
               <ellipse cx="31.5" cy="48" rx="1.5" ry="2.2" />
               <ellipse cx="60.5" cy="48" rx="1.5" ry="2.2" />
             </g>
-            <ellipse cx="78" cy="34" rx="9" ry="16" fill="url(#ja3-shine)" opacity=".5" />
           </g>
         </symbol>
       </defs>
@@ -223,31 +226,20 @@ export function AgentSymbols() {
 export function AgentArt({ index = 0, size = 30 }: { index?: number; size?: number }) {
   const symbol = index === 0 ? 'core' : index % 2 ? 'drop' : 'ember'
   return (
-    <svg className="crew-avatar" data-person={index} width={size} height={size} aria-hidden="true">
-      <use href={'#ja3-' + symbol} />
-    </svg>
-  )
-}
-export function FlowLines() {
-  return (
-    <svg viewBox="0 0 580 112" preserveAspectRatio="none" className="cables" fill="none" aria-hidden="true">
-      <g stroke="url(#ja3-cable)" strokeWidth="1">
-        <path d="M89 56C150 -7 215 109 290 56S417 -8 491 56" opacity=".32" />
-        <path d="M89 56C155 125 222 2 290 56S424 116 491 56" opacity=".3" />
-        <path d="M89 56C171 -23 201 145 290 56S426 -25 491 56" opacity=".16" />
-        <path d="M89 56C147 34 201 76 290 56S429 75 491 56" opacity=".34" />
-        <path d="M89 56C171 78 213 30 290 56S433 27 491 56" opacity=".24" />
-        <path d="M89 56Q138 22 190 56T290 56Q340 23 390 56T491 56" strokeWidth="1.8" opacity=".78" />
-      </g>
-      <path
-        d="M89 56Q138 22 190 56T290 56Q340 23 390 56T491 56"
-        pathLength="170"
-        stroke="url(#ja3-cable)"
-        strokeLinecap="round"
-        strokeWidth="4"
-        className="pulse-flow"
-        strokeDasharray="1 41.5"
-      />
+    <svg
+      viewBox="0 0 100 100"
+      className="crew-avatar"
+      data-person={index}
+      width={size}
+      height={size}
+      aria-hidden="true"
+    >
+      <use href={'#ja3-' + symbol} className="agent-body" />
+      {index === 0 ? (
+        <use href="#ja3-core-glass" />
+      ) : (
+        <use href={'#ja3-' + symbol + '-eyes'} className="agent-eyes" />
+      )}
     </svg>
   )
 }

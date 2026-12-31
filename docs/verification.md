@@ -4,6 +4,7 @@ The default checks use controlled inputs and local providers. [CI](https://githu
 
 ## Desktop release checks
 
+- `npm --prefix desktop test` includes [state transitions](../desktop/tests/crew-motion.test.ts), approval retention and long transcripts. `npm --prefix desktop run test:auto-team` checks actual canvas frames in Electron, system and manual motion controls, keyboard focus, handoff direction, and restoring reports without replay.
 - `npm --prefix desktop run test:workspace` covers tool-based hiring, decline, a real temporary Git repository, approved writes and edits, Bash and roster migration. Have Git and Bash installed.
 - `npm --prefix desktop run test:employees` adds voluntary hiring, automatic delegation, manual-only profiles, stopping and taking over, local business forms, stale previews and [private drafts](../desktop/tests/web-handoff.mjs).
 - `npm --prefix desktop run test:access` includes [native permission decisions](../desktop/tests/session-access.mjs), sign-in, profile isolation, workspace tools and [in-chat delegation](../desktop/tests/auto-team.mjs). [Java checks](../jagent-server/src/test/java/dev/jagent/server/DesktopCollaborationTest.java) cover permission narrowing, changes to an employee during approval, declined operations and dependent tasks.

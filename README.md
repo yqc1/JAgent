@@ -11,7 +11,9 @@
 
 [![Two assistants compare costs and risks while the reviewer waits for their reports](docs/images/desktop-auto-live.png)](docs/images/desktop-auto-result.png)
 
-A real desktop window with three user-created profiles and scripted model responses. [Open the side panel](docs/images/desktop-auto-side.png) · [Inspect session permissions](docs/images/desktop-session-access.png) · [See how delegation works](docs/auto-team.md)
+[Watch a handoff](https://yqc1.github.io/JAgent/?lang=en&watch=motion) · [Open the side panel](docs/images/desktop-auto-side.png) · [Inspect session permissions](docs/images/desktop-session-access.png) · [See how delegation works](docs/auto-team.md)
+
+The screenshot shows a real desktop window with three user-created profiles. The clip shows the same collaboration component with scripted data. A new workspace starts with the main agent.
 
 Extract the full ZIP and run `JAgent\JAgent.exe`. It includes Java, Electron and GitHub CLI. Windows preview builds are unsigned. Verify the [SHA-256 checksum](https://github.com/yqc1/JAgent/releases/download/v0.12.0/JAgent-Desktop-0.12.0-windows-x64-portable.zip.sha256) before opening. [All artifacts](https://github.com/yqc1/JAgent/releases/tag/v0.12.0)
 
@@ -42,6 +44,12 @@ Extract the full ZIP and run `JAgent\JAgent.exe`. It includes Java, Electron and
 **Full access lets terminal commands run as your OS user.** They can affect files outside the folder and use the network. Full access requires confirmation, follows only this chat's main agent and assigned employees, and resets for a new chat, a fork or a restarted app. Employee creation, MCP and website actions keep their own checks.
 
 The model receives your request and relevant context. Tool calls may send file excerpts, paths and other results to the selected provider. Keep secrets out of prompts and workspaces. [Security and storage](SECURITY.md) · [Verification](docs/verification.md)
+
+## Check a claim against the original evidence
+
+In the source preview, open **知识库** and select a repository, branch and folders. Search a local snapshot, click through to the exact lines, then send just the selected excerpts to your model. Review changes to linked Wiki pages and compare rules on the same records before publishing them. Employees need a separate, scoped summary grant.
+
+The [knowledge guide and reproducible checks](docs/knowledge.md) follow [PR #2](https://github.com/yqc1/JAgent/pull/2) from a Java method to a release note. They cover source updates, revocation, a dated business rule and a Vue 3 review panel. Build the preview from this checkout.
 
 ## Integrate with a business system
 

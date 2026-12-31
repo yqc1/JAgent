@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Index approved files, records and Git branches locally. Review changed evidence before updating a Wiki or sharing its summary with an assistant.
+- Link business objects to source passages, compare rules against real records and preserve approved cases across revisions.
+- Embed knowledge review and citations in Vue 3 applications with a Java endpoint scoped to one review.
+
+### Desktop 0.12.1 preview
+
+- Follow each assistant in the conversation. Light and dark views show independent work, approval waits and the return of completed results. Select a person for details or open the side panel and press Esc to return.
+- Pause motion without stopping a task. The desktop follows the system's reduced-motion setting by default and stops drawing links outside the viewport.
+- Keep pending approvals visible through bursts of other workers’ events. Preserve the right report and keyboard focus in long conversations.
+- Public downloads still point to 0.12.0. The new features are available from source.
+
 ## 0.12.0
 
 - Start with one main agent. Create assistants in chat with approval or through **我的员工**. The personal desktop starts empty. Old trigger phrases no longer dispatch work.

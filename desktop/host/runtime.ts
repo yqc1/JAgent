@@ -8,6 +8,7 @@ import { basename, join, resolve } from 'node:path'
 import type { Runtime } from '../shared/contracts'
 import { request } from './transport'
 import { serviceEnvironment } from './service-environment'
+import { trustedGitHubCli } from './trusted-cli'
 import type { ModelCheck } from '../shared/models'
 import { execFile } from 'node:child_process'
 
@@ -183,6 +184,7 @@ export async function connect(
   const token = randomBytes(36).toString('base64url')
   const authority = personal ? randomBytes(36).toString('base64url') : undefined
   const args = [
+    ...(personal && trustedGitHubCli ? ['-Djagent.knowledge.gh=' + trustedGitHubCli] : []),
     '-Dstdout.encoding=UTF-8',
     '-Dstderr.encoding=UTF-8',
     '-jar',

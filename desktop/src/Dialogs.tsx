@@ -355,7 +355,7 @@ function BackendDetails() {
 }
 
 function Settings() {
-  const { runtime, setModal, mode, setMode, connect, working } = useDesk()
+  const { runtime, setModal, mode, setMode, crewMotion, connect, working } = useDesk()
   const [busy, setBusy] = useState(false)
   async function select(kind: 'config' | 'startup') {
     setBusy(true)
@@ -388,6 +388,19 @@ function Settings() {
               ['system', '跟随系统', 'monitor'],
             ]}
           />
+        </Field>
+        <Field label="协作动效">
+          <Options
+            label="协作动效"
+            value={crewMotion.preference}
+            change={crewMotion.change}
+            items={[
+              ['system', '跟随系统', 'monitor'],
+              ['on', '开启', 'play'],
+              ['off', '关闭', 'pause'],
+            ]}
+          />
+          <small>控制会话和分栏中的协作动画，不影响任务执行。</small>
         </Field>
         <Account />
         <div className="divider" />

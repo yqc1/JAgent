@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
-import { liveSteps, retainTeamEvents, transcript } from '../src/auto-team.ts'
+import { chatWindow, liveSteps, retainTeamEvents, transcript } from '../src/auto-team.ts'
 
 const tasks = [
   { id: 't1', title: '成本', after: [], status: 'done', text: 'value' },
@@ -90,4 +90,24 @@ test('an actual denied action is never counted as a delivery and blocks the revi
   const items = tasks.map((step, i) => ({ ...step, text: '', status: i ? 'skipped' : 'denied' }))
   const saved = { ...tool, text: JSON.stringify({ kind: 'jagent.team.v1', tasks: items }) }
   assert.deepEqual(transcript([request, saved])[0].team, items)
+})
+
+test('a sliding chat window never reuses the previous receipt or its split-panel identity', () => {
+  const turn = [
+    { role: 'USER', text: 'compare' },
+    ...transcript([request, tool]),
+    { role: 'ASSISTANT', text: 'done' },
+  ]
+  const history = Array.from({ length: 20 }, () => turn).flat()
+  const first = chatWindow(history, 0)
+  const next = chatWindow([...history, ...turn], 0)
+  const expanded = chatWindow([...history, ...turn], 60)
+  assert.equal(first.rows.length, 60)
+  assert.equal(first.hasMore, false)
+  assert.equal(next.hasMore, true)
+  assert.equal(next.teamCount, 21)
+  assert.equal(next.rows.at(-2)?.teamIndex, first.teamCount)
+  assert.notEqual(next.rows.at(-2)?.index, first.rows.at(-2)?.index)
+  assert.deepEqual(next.rows.at(-5), first.rows.at(-2))
+  assert.deepEqual(expanded.rows.at(-5), next.rows.at(-5))
 })

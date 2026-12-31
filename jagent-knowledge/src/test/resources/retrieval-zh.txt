@@ -1,0 +1,66 @@
+github|一次性验证码|网页授权的一次性验证码会写到哪里？
+github|取消登录|取消登录后还会继续等待授权吗？
+github|SHA-256|如何检查内置的 GitHub CLI 程序？
+github|API Key|API Key 在连接自己模型时在哪里填写？
+github|重置此账号|模型设置迁移后无法解密可以怎么重置？
+github|%APPDATA%|Windows 下 GitHub 用户资料存储在哪里？
+github|退出登录|退出登录后哪些内容还会保留？
+github|OAuth|自己注册的 OAuth 应用怎么接入？
+employees|新账号|新账号一开始有哪些数字员工？
+employees|周报助理|怎样给周报助理填写日常职责？
+employees|上游报告|委派时员工能读到上游报告吗？
+employees|在本机继续|主 Agent 推荐网页员工后怎么打开业务窗口？
+employees|12 列|在网页员工里每个页面最多能选多少列？
+employees|两分钟|网页转填预览多久后失效？
+employees|标准 HTML|业务页面里没有识别到字段要检查什么？
+employees|网页改版|网页改版后是否需要重新配置？
+desktop|Ctrl+Enter|桌面端发送消息的快捷键是什么？
+desktop|已启用员工|自动协作时主 Agent 如何决定分工？
+desktop|光点|协作连线上的光点朝员工移动表示什么？
+desktop|暂停或重新开启动画|暂停协作卡动效会停止执行任务吗？
+desktop|接手后的草稿|接手协作后由谁继续处理草稿？
+desktop|已执行的命令|按下停止键会取消已经执行的命令吗？
+desktop|明确负责人|什么场景适合用协作看板？
+desktop|Ctrl+K|怎么按首条用户消息查找历史会话？
+desktop|草稿清空|关闭窗口后未发送草稿还会保留吗？
+desktop|手填|模型列表读取失败能手填模型 ID 吗？
+desktop|当前连接生效|桌面端外部目录选择能否一直生效？
+api|512 KiB|本地 API 请求体的尺寸上限是多少？
+api|/health|哪个接口能看 Java 版本和监听端口？
+api|/workers|怎样列出服务注册的角色和依赖图？
+api|/panels|面板的 spec 和 items 从哪里读取？
+api|/session-summaries|会话摘要里的 updated 是什么时间单位？
+api|/api/jagent|Vue SDK 默认使用什么同源前缀？
+api|usage.modelCalls|健康检查会消耗模型额度吗？
+api|run.model|一次执行实际使用的模型别名在哪里查看？
+api|employee-directory|个人桌面服务怎样读取账号名册？
+local-tasks|提交短哈希|写 Git 日报时要保留哪些提交信息？
+local-tasks|请求批准（默认）|默认请求批准权限允许直接写入文件吗？
+local-tasks|重启应用|新会话和分支会继承完全访问吗？
+local-tasks|当前系统账号|完全访问的终端命令用哪个系统账号执行？
+local-tasks|SKILL.md|SKILL.md 文件放在技能根目录哪一级？
+local-tasks|1 到 64|技能名称允许哪些字符和长度？
+local-tasks|工作目录以外|本地任务的 MCP 配置文件能放工作目录里吗？
+local-tasks|AgentPlugin|Java 的业务插件怎样组合到 Agent 里？
+configuration|safeStorage|桌面端手动输入的密钥用什么保存？
+configuration|endpoint 必须|模型 endpoint 能否只写域名？
+configuration|thinking|DeepSeek 的 thinking 默认会开启吗？
+configuration|max_completion_tokens|OpenAI 的 maxTokens 发送成哪个字段？
+configuration|JAGENT_MODEL|如何用环境变量选择模型而不写配置文件？
+configuration|tools/list|MCP stdio 支持工具列表分页吗？
+configuration|run_command|启用预设命令要加什么工具名？
+configuration|jagent-spring-boot-starter|Spring Boot 集成需要添加哪个依赖？
+collaboration|Last-Event-ID|工作区事件断线后怎样用 Last-Event-ID 继续？
+collaboration|task.revision|任务指派版本和任务板并发版本怎么区分？
+collaboration|2000 字|POST /v1/plans 的目标允许多少字？
+collaboration|skillVersions|编辑技能后要同步哪个版本字段？
+collaboration|broadcast|普通通信的消息种类包含广播吗？
+collaboration|/impact|按依赖重做之前怎么预览可用交付？
+architecture|最小执行单元|Java 的最小执行单元是什么？
+architecture|HistoryPolicy|历史裁剪属于什么设计模式？
+architecture|ModelTape|怎么严格回放单角色的模型边界？
+architecture|BoardStore|任务板的命令和快照由哪些组件负责？
+architecture|SessionStore|会话仓储与写租约有哪些实现？
+business-workflows|@AgentAction|什么样的业务方法能用 @AgentAction 生成面板？
+business-workflows|@Field|面板字段注解 @Field 支持什么类型？
+business-workflows|Tool.Preview|前端和模型可以设置注入的 RunContext 吗？

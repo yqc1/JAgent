@@ -6,7 +6,9 @@
 
 [![成本和风险分析并行处理，复核员等待两份结果](docs/images/desktop-auto-live.png)](docs/images/desktop-auto-result.png)
 
-这是桌面端真实窗口，三位员工由测试人员创建，模型回复使用固定测试数据。新账号只有主 Agent。[查看分栏](docs/images/desktop-auto-side.png) · [查看权限菜单](docs/images/desktop-session-access.png) · [创建员工](docs/employees.md)
+[观看协作过程](https://yqc1.github.io/JAgent/?lang=zh&watch=motion) · [查看分栏](docs/images/desktop-auto-side.png) · [查看权限菜单](docs/images/desktop-session-access.png) · [创建员工](docs/employees.md)
+
+截图来自真实桌面窗口，短片使用同一套协作组件和固定测试数据。三位员工由测试人员创建，新账号只有主 Agent。
 
 用 Windows「全部解压」或 PowerShell `Expand-Archive` 将完整 ZIP 解压到用户应用目录（如 `%LOCALAPPDATA%\Programs`），打开 `JAgent\JAgent.exe`。内置 Java、Electron 和 GitHub CLI，无需安装开发环境。当前 Windows 预览包未签名，请核对 [SHA-256](https://github.com/yqc1/JAgent/releases/download/v0.12.0/JAgent-Desktop-0.12.0-windows-x64-portable.zip.sha256)。
 
@@ -35,6 +37,12 @@
 | 控制本地操作 | 输入框左下角可选「只读」「请求批准」「工作区自动」「完全访问」。默认逐次确认写文件和终端命令。查看[四档权限边界](docs/local-tasks.md#当前目录的权限)。 |
 
 完全访问需二次确认，终端命令会以你的系统账户执行，可能修改其他目录或访问网络。授权只覆盖此次会话的主 Agent 和受派员工。新会话、分支或重启恢复「请求批准」。创建员工、MCP 和网页操作保留各自的确认步骤。读取的文件和工具结果可能发送给所选模型。详见[使用边界](SECURITY.md)。
+
+## 让回答能回到原文
+
+源码预览版的「知识库」可以收录文件、网页选段、结构化记录和指定分支的代码。先在本机检索，再选择发给模型的片段。更新前能看到受影响的 Wiki、草稿和员工授权。规则调整时，用同一批记录核对新旧判断。
+
+[从真实 PR 核对一条版本说明](docs/knowledge.md) · [在业务系统里嵌入核对面板](sdk/vue/README.md#嵌入知识核对面板)
 
 ## 给集成人员
 

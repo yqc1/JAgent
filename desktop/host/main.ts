@@ -14,7 +14,7 @@ import {
 } from 'electron'
 import { readFile } from 'node:fs/promises'
 import { mkdtempSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { createHash } from 'node:crypto'
 import { ModelWorkspace } from './model-workspace'
 import { identity, loginRequired } from './login-policy'
@@ -281,6 +281,32 @@ function installModels() {
       return changed
     },
   )
+  ipcMain.handle('knowledge:choose', async (event, namespace: string, database: boolean) => {
+    const win = authorize(event)
+    const profile = workspace()
+    const target = service
+    const folder = target?.info.workspace?.path
+    if (
+      !target?.info.personal ||
+      !target.authority ||
+      !profile.ready ||
+      switching ||
+      namespace !== target.info.namespace ||
+      !folder
+    )
+      throw Error('请先连接个人工作区')
+    const selection = await dialog.showOpenDialog(win, {
+      defaultPath: folder,
+      title: database ? '选择工作区 SQLite 数据库' : '选择工作区资料',
+      properties: ['openFile'],
+      filters: database ? [{ name: 'SQLite', extensions: ['sqlite', 'sqlite3', 'db'] }] : undefined,
+    })
+    if (selection.canceled || target !== service || active !== profile || switching) return null
+    const path = relative(folder, selection.filePaths[0])
+    if (!path || isAbsolute(path) || path === '..' || path.startsWith('..' + sep))
+      throw Error('请选择当前工作目录中的文件。其他项目请先在会话中切换目录。')
+    return path.split(sep).join('/')
+  })
   ipcMain.handle('local:choose', async (event, kind: LocalKind) => {
     const win = authorize(event)
     const { local } = workspace()
@@ -432,8 +458,40 @@ function installApi() {
       if (active !== p || !p.ready || target !== service) throw Error('此会话已结束')
       return snapshot
     }
+    if (method === 'knowledge') {
+      const req = payload as Methods['knowledge'][0]
+      if (
+        switching ||
+        target !== service ||
+        !target.info.personal ||
+        !target.authority ||
+        req?.namespace !== target.info.namespace ||
+        !/^[a-z]{3,12}$/.test(req.operation)
+      ) {
+        throw Error('知识库仅限当前个人工作区')
+      }
+      const response = await request(
+        target.root,
+        target.token,
+        ['/knowledge/' + req.operation, req.input],
+        target.authority,
+      )
+      if (active !== p || !p.ready || target !== service || switching) throw Error('此工作区已关闭')
+      return response
+    }
     const outgoing = route(method, payload)
     let authority: string | undefined
+    const knowledge = method === 'start' && (payload as Methods['start'][0]).knowledge
+    if (
+      knowledge &&
+      (!target.grants ||
+        !target.info.personal ||
+        knowledge.namespace !== target.info.namespace ||
+        (payload as Methods['start'][0]).worker !== 'assistant' ||
+        !(payload as Methods['start'][0]).session ||
+        (payload as Methods['start'][0]).record)
+    )
+      throw Error('引用范围已失效，请重新选择')
     if (method === 'start' && target.grants && target.info.personal) {
       if (target !== service || switching) throw Error('会话已过期，请重新发送。')
       const body = outgoing[1] as Methods['start'][0]
@@ -443,10 +501,15 @@ function installApi() {
           level !== 'read' && body.autoTeam && !body.employees
             ? webProfiles((payload as Methods['start'][0]).webEmployees ?? [])
             : []
-        if (level !== 'ask' || web.length) {
+        if (level !== 'ask' || web.length || knowledge) {
           if (!target.authority) throw Error('未授权的工作区。')
           authority = target.authority
-          outgoing[1] = { ...body, desktopAccess: level, ...(web.length ? { webEmployees: web } : {}) }
+          outgoing[1] = {
+            ...body,
+            desktopAccess: level,
+            ...(web.length ? { webEmployees: web } : {}),
+            ...(knowledge ? { knowledge } : {}),
+          }
         }
       }
     }

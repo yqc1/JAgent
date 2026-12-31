@@ -129,12 +129,3 @@ html {
 .ja .gap16 {
   gap: 16px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .ja *,
-  .ja *::before,
-  .ja *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
-}

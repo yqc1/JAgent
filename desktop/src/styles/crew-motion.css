@@ -1,0 +1,181 @@
+.ja .crew .crew-menu {
+  gap: 3px;
+}
+.ja .crew .crew-motion-toggle {
+  border-radius: 9px;
+  height: 27px;
+  padding: 0 8px;
+  gap: 4px;
+  border: 1px solid var(--mist-line);
+  background: var(--field);
+}
+.ja .crew .crew-motion-toggle:hover {
+  color: var(--action);
+  border-color: currentColor;
+}
+.ja .crew .agent-flag[data-approval='true'] {
+  background: #b36816;
+}
+.ja .crew[data-phase='settled'] .stage-status {
+  background: light-dark(#089977, #31cea6);
+  box-shadow: 0 0 0 4px light-dark(#08b48619, #19cf9b25);
+}
+.ja .crew .node-main .agent-body {
+  transform-origin: 50% 50%;
+}
+.ja .crew .agent-eyes {
+  transform-origin: 50% 54%;
+}
+.ja .crew .crew-node:is(:hover, :focus-visible) .orb-shell::before {
+  border-color: var(--pool);
+}
+.ja .crew .crew-node[aria-pressed='true'] .orb-shell::before {
+  outline: 2px solid var(--pool);
+  outline-offset: 3px;
+}
+.ja .crew[data-motion='on'] .crew-node:is(:hover, :focus-visible) .orb-shell {
+  transform: translateY(-2px) scale(1.05);
+}
+@container mission (width < 470px) {
+  .ja .crew .crew-menu {
+    gap: 0;
+  }
+  .ja .crew .crew-details {
+    padding-inline: 5px;
+  }
+  .ja .crew .flight-head {
+    flex-wrap: wrap;
+  }
+}
+
+@keyframes crew-shimmer {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Leave the outer glass still while the silk turns inside the lead orb. */
+.ja .crew:not([data-phase='quiet']) .node-main .agent-body {
+  animation: crew-turn 9s linear infinite;
+}
+.ja .crew:not([data-phase='quiet']) .ring {
+  animation: crew-turn 6s linear infinite;
+}
+.ja .crew:not([data-phase='quiet']) .dust {
+  animation: crew-turn 14s linear infinite reverse;
+}
+.ja .crew[data-phase='settled'] .node-main .agent-body {
+  animation-duration: 19s;
+}
+.ja .crew[data-phase='settled'] .ring {
+  animation-duration: 11s;
+}
+.ja .crew[data-phase='collecting'] .ring {
+  animation-duration: 3.5s;
+}
+.ja .crew:not([data-phase='quiet']) .node-main .orb-shell::before {
+  animation: crew-breathe 2.1s ease-in-out infinite alternate;
+}
+.ja .crew :is([data-route='send'], [data-route='return'], [data-route='delivered']) .crew-avatar {
+  animation: crew-hover 3.1s ease-in-out var(--drift) infinite;
+}
+.ja .crew :is([data-route='send'], [data-route='return'], [data-route='delivered']) .agent-eyes {
+  animation: crew-blink 5.9s linear var(--drift) infinite;
+}
+.ja .crew[data-phase='settled'] .crew-avatar {
+  animation-duration: 4.2s;
+}
+.ja .crew .crew-node[data-route='send'] .orb-shell::before {
+  animation: crew-breathe 1.35s ease-in-out var(--drift) infinite alternate;
+}
+.ja .crew :is([data-route='return'], [data-route='delivered']) .agent-flag {
+  animation: crew-arrived 0.52s cubic-bezier(0.2, 0.85, 0.25, 1.24) both;
+}
+.ja .crew:is([data-phase='active'], [data-phase='collecting']) .stage-status {
+  animation: crew-shimmer 1s ease-in-out infinite alternate;
+}
+.ja .crew .crew-more,
+.ja .crew .mission {
+  animation: crew-open 0.28s cubic-bezier(0.24, 0.78, 0.26, 1);
+}
+.ja .crew-panel .crew-scroll {
+  animation: crew-reveal 0.28s cubic-bezier(0.24, 0.78, 0.26, 1);
+}
+@keyframes crew-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes crew-breathe {
+  from {
+    transform: scale(0.97);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.075);
+    opacity: 1;
+  }
+}
+@keyframes crew-hover {
+  0%,
+  100% {
+    transform: translateY(2px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(2deg);
+  }
+}
+@keyframes crew-blink {
+  0%,
+  28%,
+  32%,
+  84%,
+  88%,
+  100% {
+    transform: scaleY(1);
+  }
+  30%,
+  86% {
+    transform: scaleY(0.09);
+  }
+}
+@keyframes crew-arrived {
+  from {
+    transform: scale(0.58);
+    opacity: 0.5;
+  }
+  65% {
+    transform: scale(1.13);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes crew-open {
+  from {
+    opacity: 0.3;
+    transform: translateY(6px);
+  }
+}
+@keyframes crew-reveal {
+  from {
+    opacity: 0.38;
+    transform: translateX(10px);
+  }
+}
+.ja .crew[data-motion='off'] *,
+.ja .crew[data-motion='off'] *::before,
+.ja .crew[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.ja .crew[data-suspended] .stage-status,
+.ja .crew[data-suspended] :is(.constellation, .crew-lead, .crew-list) *,
+.ja .crew[data-suspended] :is(.constellation, .crew-lead, .crew-list) *::before,
+.ja .crew[data-suspended] :is(.constellation, .crew-lead, .crew-list) *::after {
+  animation-play-state: paused !important;
+}

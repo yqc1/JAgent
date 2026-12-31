@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>JAgent · 知识库设计评审</title>
+<style>*{box-sizing:border-box}
+:root{color-scheme:light dark;--bg:light-dark(#f7f8fc,#11121a);--nav:light-dark(#f0f2f8,#141620);--paper:light-dark(#fff,#1b1e2a);--ink:light-dark(#1b1f31,#f1f3ff);--text:light-dark(#414960,#d2d7eb);--muted:light-dark(#667089,#a3adc9);--line:light-dark(#e1e5ef,#31384b);--purple:light-dark(#6041dc,#b6a2ff);--tint:light-dark(#efecff,#342e56);--teal:light-dark(#007d70,#63dbc1);--amber:light-dark(#9d5611,#ffd28a);--blue:light-dark(#2364bf,#8fc5ff);--red:light-dark(#b73a57,#ff8fa5);--shadow:0 3px 12px #1b1a4905;--side:201px}
+html{color-scheme:light}html.dark{color-scheme:dark}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.65 'Segoe UI','Microsoft YaHei UI','PingFang SC',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}button,a{cursor:pointer}button{background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;transition:background .16s,color .16s,border-color .16s}button:disabled{cursor:default;opacity:.6}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #8872ee;outline-offset:2px}
+a{color:var(--purple);text-decoration:none}a:hover{text-decoration:underline}
+h1,h2,h3,p,blockquote,ul{margin:0}h1,h2,h3,b,strong{font-weight:620;line-height:1.45}h1{font-size:26px;letter-spacing:-.025em}h2{font-size:16px}h3{font-size:14px}p{color:var(--text)}small,.small{font-size:12px;color:var(--muted)}.muted{color:var(--muted)}
+svg{flex-shrink:0;display:block}.crew-symbols{position:absolute}.brand{width:25px;height:25px;color:var(--purple)}.brandline{height:65px;font-size:19px;display:flex;gap:7px;align-items:center;font-weight:670;padding-left:10px;letter-spacing:-.6px}.brandline small{font-weight:400;font-size:14px}
+.shell{min-height:100dvh;display:grid;grid-template-columns:var(--side) minmax(0,1fr)}
+aside{background:var(--nav);border-right:1px solid var(--line);height:100dvh;position:sticky;top:0;padding:0 12px 14px;display:flex;flex-direction:column;overflow-y:auto}
+nav{flex:1;padding:7px 0 30px}.navbtn{position:relative;display:flex;justify-content:flex-start;width:100%;border-radius:10px;padding:10px 13px;margin-bottom:3px;font-size:14px;gap:12px;color:var(--text)}
+.navbtn:hover{background:var(--paper)}.navbtn.active{background:light-dark(#e5e2fc,#373159);color:var(--purple);font-weight:600}
+.navbtn em{margin-left:auto;background:var(--paper);border-radius:7px;padding:0 7px;color:var(--purple);font-style:normal;font-size:12px}.cap{color:var(--muted);margin:21px 13px 8px;font-size:12px;display:flex;align-items:center;gap:8px}
+#utility{border-top:1px solid var(--line);padding-top:12px}#utility .navbtn{padding-block:8px;font-size:13px}
+header{min-height:61px;display:flex;align-items:center;gap:14px;padding:9px 2.5vw;border-bottom:1px solid var(--line);background:var(--paper);font-size:13px}
+.row,.spread,.flex{display:flex;align-items:center;gap:10px}.spread{justify-content:space-between}.flex{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:flex;flex-direction:column;gap:16px;min-width:0}.tight{gap:6px}.wrap{flex-wrap:wrap}.right{margin-left:auto}.tiny{gap:5px}
+.btn,.soft,.link,.icon{border-radius:9px;white-space:nowrap;font-size:13px;line-height:20px;font-weight:500;padding:8px 13px}
+.btn{background:#6245df;color:white;box-shadow:0 3px 8px #5133db19}.btn:hover{background:#5331d6}
+.soft{background:var(--paper);color:var(--text);border:1px solid var(--line);padding:7px 12px}
+.soft:hover,.icon:hover{border-color:var(--purple);color:var(--purple);background:var(--tint)}.icon{padding:7px;color:var(--muted)}
+.link{color:var(--purple);padding:4px 0}.link:hover{text-decoration:underline}
+kbd{font:11px 'Segoe UI',sans-serif;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:2px 5px}header .search{gap:18px;color:var(--muted);padding:7px 10px}.crumb{color:var(--muted)}.crumb button:hover{color:var(--purple)}
+main{margin:0 auto;max-width:1430px;padding:clamp(20px,2vw,33px) 2.5vw 32px}.title{margin-bottom:22px}.title p{font-size:13px;color:var(--muted);margin-top:6px}
+.card{background:var(--paper);border-radius:17px;border:1px solid var(--line);box-shadow:var(--shadow);min-width:0}
+.pad{padding:21px}.head{display:flex;align-items:center;gap:9px;padding:18px 21px 0}.head svg,.purple{color:var(--purple)}.green{color:var(--teal)}.amber{color:var(--amber)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) clamp(318px,26vw,375px);gap:18px;align-items:start}
+.badge,.mark{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:3px 8px;background:color-mix(in srgb,currentColor 9%,transparent);font-size:12px;line-height:18px;border-radius:7px;font-weight:500;white-space:nowrap}.mark{width:34px;height:34px;flex:none;border-radius:10px}
+.space{display:flex;align-items:center;gap:12px}.space .mark{background:linear-gradient(145deg,#8f7cff,#5636db);color:white;box-shadow:inset 0 1px 2px #ffffff50,0 4px 10px #5c43e324;width:42px;height:42px;border-radius:13px}
+.map{isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 56%,light-dark(#eeeaff,#2a2548) 0,transparent 51%),linear-gradient(120deg,light-dark(#f9fcff,#1a2031),var(--paper) 52%,light-dark(#fbfaff,#211d32))}
+.map:before{content:'';position:absolute;inset:0;z-index:-2;background:radial-gradient(circle,light-dark(#6a66bc35,#bec5ff26) .7px,transparent 1px) center/15px 15px;mask-image:linear-gradient(transparent 8%,black 55%,transparent)}
+.stage{height:clamp(247px,20vw,304px);margin:0 clamp(14px,1.8vw,30px);position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between}
+.wires{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;z-index:-1;overflow:visible}
+.nodes{width:28%;height:100%;display:flex;flex-direction:column;justify-content:space-evenly;position:relative}
+.nodes.out{align-items:flex-end}.leaf{position:absolute;transform:translateY(-50%);width:100%;padding:10px 12px;border:1px solid light-dark(#dfe3f4,#424a68);border-radius:13px;box-shadow:0 4px 14px #4949ab09;background:var(--paper);font-size:13px;line-height:1.45;gap:10px;justify-content:flex-start}
+.leaf b{font-size:13px}.leaf small{display:block;font-size:11px;margin-top:2px}.leaf:hover{border-color:var(--purple);box-shadow:0 4px 18px #6852d924}
+.leaf:after{content:'';position:absolute;right:-4px;width:6px;height:6px;border-radius:50%;background:var(--paper);border:1.5px solid #847bf2}.out .leaf:after{left:-4px;right:auto}
+.core{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(140px,14vw,200px);max-width:35%;border-radius:50%;aspect-ratio:1}
+.core>svg{width:100%;overflow:visible;transition:scale .3s}.core:hover>svg{scale:1.05}.corelabel{position:absolute;top:94%;left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;white-space:nowrap;text-align:center}.corelabel small{display:block;font-size:11px;font-weight:400}
+.spin,.counter{transform-origin:100px 100px;animation:spin 20s linear infinite}.counter{animation-direction:reverse;animation-duration:36s}.flow{animation:flow 4s linear infinite;stroke-dasharray:2 98;stroke-linecap:round}.jewel{animation:float 4.8s ease-in-out infinite;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes flow{to{stroke-dashoffset:-100}}@keyframes float{50%{transform:translateY(-3px) rotate(3deg)}}
+.legend{min-height:45px;border-top:1px solid var(--line);display:flex;gap:15px;align-items:center;justify-content:center;color:var(--muted);font-size:12px;padding:9px 14px;flex-wrap:wrap}.legend i{display:inline-block;width:20px;margin:0 6px 3px 0;border-top:2px solid #8c88ef}.legend i.pending{border-color:#da8835;border-top-style:dashed}
+.block{border-radius:12px;background:var(--bg);padding:14px 16px;min-width:0}.eq{display:grid;grid-template-columns:1fr 25px 1fr;gap:12px;align-items:center;margin:16px 0}.eq b{font-size:21px;display:block;letter-spacing:-.3px}.eq b span{font-size:14px;font-weight:500}.after{background:var(--tint);color:var(--purple)}.after small{color:inherit}
+.chat{display:flex;flex-direction:column;min-height:100%;overflow:hidden}.chat .head{padding:15px 18px;border-bottom:1px solid var(--line)}.chat .body{padding:18px;gap:18px;display:flex;flex:1;flex-direction:column}.bubble{background:var(--tint);align-self:flex-end;border-radius:15px 15px 4px 15px;padding:11px 14px;color:var(--ink);font-size:14px;max-width:96%}.bot{display:flex;align-items:center;gap:8px}.bot svg{filter:drop-shadow(0 3px 5px #8267ef33)}
+.chat p{line-height:1.85}.cite{display:inline-flex;font-weight:600;font-size:11px;color:var(--purple);margin:0 3px;border-radius:5px;vertical-align:2px;background:var(--tint);min-width:19px;line-height:19px}.cite:hover{background:var(--purple);color:var(--paper)}
+.choice{justify-content:space-between;gap:7px;display:flex;border:1px solid var(--line);color:var(--text);font-size:13px;border-radius:10px;padding:9px 12px;width:100%;line-height:1.5}
+.choice:hover{color:var(--purple);border-color:var(--purple);background:var(--tint)}
+.rule{border-top:1px solid var(--line);padding-top:15px}
+.topic{display:flex;gap:12px;align-items:center;padding:16px 0;text-align:left;width:100%;justify-content:flex-start}
+.topic+.topic{border-top:1px solid var(--line)}.topic:hover b{color:var(--purple)}
+.topic small,.topic b{display:block}.topic small{margin-top:3px}
+.mini{font-size:13px}.fine{line-height:1.75}.list{padding:0 19px}.list .topic{min-height:76px}
+.tray{max-width:890px;margin:auto}.doc{padding:clamp(20px,2.4vw,40px)}.doc h1{font-size:24px}.doc .prose{color:var(--text);font-size:15px;line-height:1.95}.doc h3{font-size:16px;margin-top:9px}.doc blockquote{border-left:3px solid var(--purple);padding:5px 14px;color:var(--text);line-height:1.9}.doc .prose a{color:var(--purple)}
+.seg{display:flex;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:3px}
+.seg button{padding:5px 10px;color:var(--muted);border-radius:7px;font-size:13px;white-space:nowrap}.seg button.on{background:var(--paper);color:var(--purple);box-shadow:0 1px 4px #18275712}
+.net{height:340px;margin:10px 18px;position:relative;isolation:isolate}.entity{position:absolute;transform:translate(-50%,-50%);border:1px solid var(--line);box-shadow:0 3px 7px #315ccc0a;border-radius:13px;flex-direction:column;background:var(--paper);width:32%;padding:13px 5px;gap:5px;font-size:13px}.entity.on,.entity:hover{border-color:var(--purple);box-shadow:0 0 0 4px var(--tint)}.edge{position:absolute;transform:translate(-50%,-50%);background:var(--paper);padding:0 5px;font-size:12px;color:var(--muted)}
+.facts{display:grid;grid-template-columns:minmax(74px,auto) minmax(0,1fr);gap:12px 14px;font-size:13px;align-items:baseline}.facts>span{color:var(--muted)}.facts>b{overflow-wrap:anywhere;font-weight:530}
+dialog{color:var(--ink);width:min(500px,96vw);max-width:none;max-height:100dvh;height:100dvh;position:fixed;inset:0 0 0 auto;margin:0;padding:0;background:var(--paper);box-shadow:-15px 0 60px #12123d1a;border:0}
+dialog::backdrop{background:#141b3e40;backdrop-filter:blur(3px)}dialog[open]{animation:slide .22s ease-out}
+@keyframes slide{from{opacity:0;transform:translateX(22px)}}
+.drawer{padding:22px 25px;display:flex;flex-direction:column;gap:18px}.dhead{position:sticky;top:0;z-index:2;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--paper)}
+.quote{font-size:15px;line-height:2.15;padding:20px;border:1px solid var(--line);border-radius:10px}.quote h3{padding-bottom:13px;margin-bottom:13px;border-bottom:1px solid var(--line)}mark{color:inherit;background:light-dark(#ffedab,#68491c);padding:2px}
+#snack{position:fixed;z-index:6;bottom:20px;left:50%;border-radius:12px;background:var(--ink);color:var(--paper);padding:11px 19px;box-shadow:0 4px 18px #18265425;transform:translate(-50%,20px);opacity:0;transition:.2s;pointer-events:none;text-align:center}#snack.on{opacity:1;transform:translate(-50%,0)}
+input{background:var(--bg);border:1px solid var(--line);padding:11px 14px;border-radius:11px;width:100%}
+.switch{border-radius:15px;height:26px;width:46px;background:var(--line);padding:3px;justify-content:flex-start}.switch i{display:block;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 2px 5px #30305522}.switch[aria-checked=true]{background:#694ede;justify-content:flex-end}
+.notice{padding:12px 15px;border-radius:10px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:13px}
+@media(max-width:1250px){:root{--side:172px}.leaf{padding:9px;gap:8px}.leaf .mark{width:26px;height:30px}.split{grid-template-columns:minmax(0,1fr) 304px;gap:13px}.stage{margin:0 16px}.pad{padding:17px}.chat .body{padding:16px}.leaf b{font-size:12px}}
+@media(max-width:1120px){:root{--side:65px}.brandline{padding:0;justify-content:center;font-size:0;gap:0}.brandline small,.cap,.navbtn span,.navbtn em{display:none}.navbtn{justify-content:center;gap:0;padding:13px 0}aside{padding:0 8px 14px}.navbtn svg{width:20px;height:20px}.stage{margin:0 14px}}
+@media(max-width:967px){.split{grid-template-columns:1fr}.leaf b{font-size:13px}.stage{height:266px}.chat .body{gap:13px}.chat .bubble{max-width:75%}.search kbd,header .tagline{display:none}}
+@media(max-width:700px){header{gap:7px;min-height:52px}.crumb{font-size:12px;gap:4px}.crumb button,header .search span,.crumb>svg:first-child{display:none}.title{margin-bottom:15px}h1{font-size:21px}.leaf{flex-direction:column;gap:2px;text-align:center;padding:6px 3px}.leaf .mark{width:23px;height:23px}.leaf small{display:none}.leaf b{font-size:12px}.stage{height:236px;margin:0 10px}.head{padding:14px 14px 0}.main{padding:14px}.corelabel{font-size:12px}.topic{gap:7px}.topic .badge{display:none}.pad{padding:14px}.eq{gap:6px}.block{padding:11px}.eq b{font-size:18px}.btn,.soft{padding-inline:10px}.space .mark{display:none}.net{height:310px;margin:10px}.entity{width:36%}.stack{gap:13px}.stack.tight{gap:5px}}
+@media(max-width:540px){.shell{display:block}aside{height:auto;position:static;overflow:visible;border:0;display:block;padding:0 9px}.brandline{display:none}nav,#utility{display:flex;justify-content:space-between;gap:3px;padding:4px 0}.navbtn span{display:block;font-size:11px}.navbtn{flex-direction:column;padding:6px 2px;margin:0;gap:2px}.navbtn svg{width:16px;height:16px}#utility{position:static;border:0;padding:0 0 4px}#utility .navbtn{flex-direction:row;gap:5px;margin:0;padding:4px}.stage{height:222px}.navbtn.active{border-radius:7px}.crumb{font-size:11px}.brandline{display:none}.net .entity{font-size:12px}.edge{font-size:11px}.drawer{padding:16px}.doc{padding:14px}.navbtn{white-space:nowrap}.legend{gap:10px}.seg button{padding:5px 8px}.space h1{font-size:20px}.topic .mark{width:28px;height:28px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html.paused *{animation-play-state:paused!important}
+html:has(dialog[open]){overflow:hidden}html{scrollbar-gutter:stable}
+.blue{color:var(--blue)}
+.crumb .picker{gap:4px;color:var(--text)}.picker svg{opacity:.65}
+.decision{position:sticky;bottom:0;background:var(--paper);padding:13px 24px 17px;margin:0 -25px -22px;border-top:1px solid var(--line);box-shadow:0 -5px 14px #27204e05}
+.decision .flex{margin-top:5px}.dhead{background:color-mix(in srgb,var(--paper) 94%,transparent);backdrop-filter:blur(10px)}
+button.block:hover{box-shadow:inset 0 0 0 1px var(--purple)}
+.progress{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;color:var(--muted);font-size:12px;text-align:center}
+.progress span{border-top:3px solid var(--line);padding-top:8px}.progress .lit{color:var(--purple);border-color:var(--purple)}
+.times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.times button{padding:9px 4px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.times [aria-pressed=true],.times button:hover{background:var(--tint);border-color:var(--purple);color:var(--purple)}
+summary{color:var(--purple);font-size:13px;cursor:pointer}
+details[open] summary{margin:0 0 10px}
+.split>div>.chat{min-height:460px}
+.flow{stroke-dasharray:2 98}
+@media(min-width:968px) and (max-height:820px){main{padding-block:18px}.title{margin-bottom:16px}.stage{height:242px}.core{width:170px}.pad{padding:17px}.chat .body{gap:15px}.eq{margin:12px 0}.eq .block{padding:12px}}
+@media(max-width:700px){.crumb button.picker{display:flex}.crumb>svg,.graph-hint{display:none}.title .flex{gap:6px}}
+@media(max-width:540px){.decision{margin:0 -16px -16px;padding:11px 16px 14px}.decision button{font-size:12px}.times button{font-size:12px}.drawer .topic{padding:13px 0}.dhead{padding:12px 16px}.title .flex{width:100%}.title .flex button{flex:1}.leaf b{font-size:11px}}
+@media(max-width:380px){aside{padding:0 5px}nav{display:grid;grid-template-columns:repeat(4,1fr)}.navbtn{padding:3px;gap:1px}.navbtn span{font-size:10px}.head{padding-inline:10px}.topic{gap:5px}.eq{gap:3px;grid-template-columns:1fr 18px 1fr}.eq .block{padding:9px 7px}.eq b{font-size:16px}.stage{margin:0 6px}.chat .body{padding:13px}.corelabel small,.topic .badge{display:none}.leaf b{font-size:10px}.times button{font-size:11px}.decision button{font-size:11px;padding-inline:6px}.drawer{padding-inline:12px}.decision{margin-inline:-12px;padding-inline:12px}.entity small{font-size:10px}}
+
+.reading{max-width:1180px;display:grid;grid-template-columns:215px minmax(0,1fr);gap:18px;align-items:start;margin:auto}
+.chapter-list{position:sticky;top:15px;gap:11px;font-size:13px;padding:18px}.chapter-list a{color:var(--text)}.chapter-list a:hover{color:var(--purple)}
+.reading-body{padding:clamp(18px,2.6vw,44px);line-height:1.86;overflow-wrap:anywhere}
+.reading-body h2{font-size:19px;margin:32px 0 16px;padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:20px}
+.reading-body h3{font-size:16px;margin:19px 0 11px}.reading-body p,.reading-body li{margin:12px 0;color:var(--text)}
+.reading-body ol,.reading-body ul{margin:12px 0;padding-left:23px}
+.reading-body a{border-bottom:1px dotted currentColor}.reading-body a:hover{text-decoration:none}
+.reading-body strong{color:var(--ink)}
+.reading-body code{border-radius:4px;padding:1px 3px;font-size:.91em;background:var(--bg)}
+.table-wrap{overflow-x:auto;border-radius:11px;border:1px solid var(--line);margin:18px 0}
+.reading-body table{width:100%;min-width:585px;border-collapse:collapse;text-align:left;font-size:13px;line-height:1.75}
+.reading-body th{background:var(--bg)}.reading-body th,.reading-body td{padding:10px 12px;vertical-align:top}.reading-body td{border-top:1px solid var(--line);color:var(--text)}
+.reading-body td:first-child{font-weight:600;width:20%;color:var(--ink)}
+.readflow{display:flex;align-items:center;gap:8px 12px;justify-content:center;flex-wrap:wrap;background:var(--bg);padding:18px;border-radius:13px;color:var(--purple);font-size:13px}
+.readflow span{box-shadow:var(--shadow);background:var(--paper);padding:4px 8px;border-radius:7px;border:1px solid var(--line)}
+@media(max-width:1180px){.reading{grid-template-columns:minmax(0,1fr)}.chapter-list{position:static;display:grid;grid-template-columns:1fr 1fr;align-items:center}.chapter-list h2{grid-column:1/-1}}
+@media(max-width:590px){.chapter-list{display:flex;align-items:flex-start;gap:9px}.reading-body h1{font-size:20px}}</style></head>
+<body><svg width="0" height="0" aria-hidden="true" class="crew-symbols"><defs><radialGradient id="ja3-deep" cx=".42" cy=".32" r=".69" fx=".31" fy=".25"><stop stop-color="#f9fdff"></stop><stop offset=".17" stop-color="#c8dcff"></stop><stop offset=".37" stop-color="#979dfc"></stop><stop offset=".65" stop-color="#6947ed"></stop><stop offset=".85" stop-color="#3830c7"></stop><stop offset="1" stop-color="#aa83fb"></stop></radialGradient><linearGradient id="ja3-ribbon" x1=".03" y1=".15" x2=".94" y2=".87"><stop stop-color="#b6faff"></stop><stop offset=".16" stop-color="#617dfa"></stop><stop offset=".33" stop-color="#c2ebff"></stop><stop offset=".43" stop-color="#fff"></stop><stop offset=".59" stop-color="#a3a4ff"></stop><stop offset=".79" stop-color="#6e43fb"></stop><stop offset=".92" stop-color="#c9aafa"></stop><stop offset="1" stop-color="#fafcff"></stop></linearGradient><linearGradient id="ja3-satin" x1=".24" y1="0" x2=".57" y2="1"><stop stop-color="#f7ffff"></stop><stop offset=".26" stop-color="#9fdaff"></stop><stop offset=".5" stop-color="#969dff"></stop><stop offset=".66" stop-color="#5542d3"></stop><stop offset=".82" stop-color="#b49dfe"></stop><stop offset="1" stop-color="#e8f6ff"></stop></linearGradient><linearGradient id="ja3-water" x1=".15" y1="0" x2=".7" y2="1"><stop stop-color="#ffffff" stop-opacity=".9"></stop><stop offset=".37" stop-color="#fff" stop-opacity="0"></stop><stop offset=".87" stop-color="#fff" stop-opacity=".23"></stop><stop offset="1" stop-color="#fff" stop-opacity=".95"></stop></linearGradient><radialGradient id="ja3-aurora" cx=".5" cy=".33" r=".67"><stop stop-color="#fff" stop-opacity=".2"></stop><stop offset=".65" stop-color="#fff" stop-opacity="0"></stop><stop offset=".9" stop-color="#f4feff" stop-opacity=".66"></stop><stop offset="1" stop-color="#a1fbff"></stop></radialGradient><symbol id="ja3-core" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="url(#ja3-deep)"></circle><path d="M8 62C7 31 41 38 54 19C58 13 60 10 61 6C74 11 84 18 90 30C87 61 61 66 42 65C23 64 14 68 13 76Z" fill="url(#ja3-ribbon)" opacity=".78"></path><path d="M4 48C7.5 12 48 8 64 43C78 74 90 64 96 52C96 80 72 97 52 96C43 88 41 60 33 50C25 38 13 37 4 50Z" fill="url(#ja3-satin)" opacity=".95"></path><path d="M18 83C28 80 43 70 46 55C52 22 75 11 88 25C94 32 97 44 96 54C90 39 72 34 65 51C56 74 53 91 35 93Z" fill="url(#ja3-ribbon)"></path><path d="M10 69Q29 96 45 49T89 26M8 40C31 9 53 37 60 55S84 78 94 58" fill="none" stroke="#fcfeff" stroke-width="1.5" opacity=".88"></path></symbol><symbol id="ja3-core-glass" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="url(#ja3-aurora)" stroke="url(#ja3-water)" stroke-width="2.4"></circle><path d="M18 24Q34 5 59 11" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3.4" opacity=".85"></path><ellipse cx="21" cy="29" rx="4.4" ry="9" transform="rotate(37 21 29)" fill="#f9ffff" opacity=".68"></ellipse></symbol><radialGradient id="ja3-glass" cx=".48" cy=".43" r=".6"><stop stop-color="#f1fcff"></stop><stop offset=".39" stop-color="#c4e7ff"></stop><stop offset=".67" stop-color="#79b8fb"></stop><stop offset=".8" stop-color="#a9d5f7"></stop><stop offset=".88" stop-color="#2b91ef"></stop><stop offset="1" stop-color="#5e51d7"></stop></radialGradient><linearGradient id="ja3-edge" x1=".15" y1=".1" x2=".75" y2="1"><stop stop-color="#f6ffff"></stop><stop offset=".2" stop-color="#62edf8"></stop><stop offset=".36" stop-color="#8d9dff"></stop><stop offset=".58" stop-color="#fff"></stop><stop offset=".83" stop-color="#307fff"></stop><stop offset="1" stop-color="#5e50e9"></stop></linearGradient><linearGradient id="ja3-eye" x1=".42" y1="0" x2=".59" y2="1"><stop stop-color="#22337f"></stop><stop offset=".25" stop-color="#0a1b53"></stop><stop offset=".7" stop-color="#0b2976"></stop><stop offset=".9" stop-color="#1a59c7"></stop><stop offset="1" stop-color="#80deff"></stop></linearGradient><radialGradient id="ja3-shine"><stop stop-color="#fff" stop-opacity=".94"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></radialGradient><symbol id="ja3-drop" viewBox="0 0 100 100"><path d="M7 58C4 32 24 15 52 16C66 17 70 6 82 9C93 12 84 27 89 36C102 66 81 93 51 94C29 95 10 79 7 58Z" fill="url(#ja3-glass)" stroke="url(#ja3-edge)" stroke-width="1.7"></path><path d="M9 55C11 78 39 80 52 78C72 78 85 70 92 51C91 83 58 95 39 91C23 87 12 75 9 55Z" fill="url(#ja3-edge)" opacity=".68"></path><path d="M18 52C16 24 39 17 55 20S81 4 85 16C79 12 79 32 61 31C39 28 27 33 18 52Z" fill="url(#ja3-water)"></path><path d="M11 48C10 39 23 25 34 22M75 13Q83 9 86 15M17 75Q36 97 64 90" fill="none" stroke="#f7feff" stroke-width="1.8" stroke-linecap="round" opacity=".84"></path><path d="M23 35Q29 27 39 26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".89"></path><path d="M17 63C24 81 65 90 83 65C71 92 29 91 17 63Z" fill="#c7ffff" opacity=".55"></path><ellipse cx="83" cy="37" rx="4.5" ry="14" transform="rotate(-21 83 37)" fill="url(#ja3-shine)"></ellipse><ellipse cx="25" cy="65" rx="8" ry="5" fill="url(#ja3-shine)" opacity=".68"></ellipse><path d="M15 65Q24 89 57 88" stroke="#84fbff" stroke-width="1.4" stroke-linecap="round" fill="none"></path></symbol><linearGradient id="ja3-nova" x1=".3" y1="0" x2=".55" y2="1"><stop stop-color="#fff5ee"></stop><stop offset=".24" stop-color="#ffcdab"></stop><stop offset=".55" stop-color="#ffa89f"></stop><stop offset=".78" stop-color="#ed818d"></stop><stop offset=".94" stop-color="#c969a3"></stop><stop offset="1" stop-color="#ffbdcb"></stop></linearGradient><radialGradient id="ja3-nova-light" cx=".42" cy=".42" r=".62"><stop stop-color="#fff9ed"></stop><stop offset=".58" stop-color="#ffe8db" stop-opacity=".8"></stop><stop offset=".84" stop-color="#fcad9d" stop-opacity=".08"></stop><stop offset=".93" stop-color="#fff" stop-opacity=".5"></stop><stop offset="1" stop-color="#f8979f"></stop></radialGradient><linearGradient id="ja3-nova-eye" x1="0" y1=".15" x2=".17" y2="1"><stop stop-color="#301939"></stop><stop offset=".73" stop-color="#57335e"></stop><stop offset="1" stop-color="#e56883"></stop></linearGradient><symbol id="ja3-ember" viewBox="0 0 100 100"><g transform="rotate(-5 50 52)"><path id="ja3-shape" d="M9 34Q8 19 19 12Q26 10 39 19H61Q77 7 83 14Q91 20 90 38C96 49 96 67 87 78Q77 92 49 92C24 92 9 84 6 66Q4 49 9 34Z" fill="url(#ja3-nova)" stroke="#f2a09b" stroke-width="1.25"></path><path d="M9 34Q8 19 19 12Q26 10 39 19H61Q77 7 83 14Q91 20 90 38C96 49 96 67 87 78Q77 92 49 92C24 92 9 84 6 66Q4 49 9 34Z" fill="url(#ja3-nova-light)"></path><path d="M14 54Q16 29 43 28Q72 23 84 47Q64 31 44 38Q22 38 14 54Z" fill="url(#ja3-water)"></path><path d="M13 33Q14 8 29 19M72 18Q87 7 87 33M17 74Q26 92 65 87" fill="none" stroke="#fffce9" stroke-width="2.5" stroke-linecap="round" opacity=".86"></path><path d="M21 36Q24 30 34 29" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"></path><path d="M16 64Q28 80 52 79Q79 78 87 61Q83 83 54 85Q20 85 16 64" fill="#fff4c6" opacity=".48"></path><ellipse cx="78" cy="34" rx="9" ry="16" fill="url(#ja3-shine)" opacity=".5"></ellipse></g></symbol><symbol id="ja3-drop-eyes" viewBox="0 0 100 100"><g fill="url(#ja3-eye)" stroke="#4659b8" stroke-width=".65"><rect x="31.5" y="42" width="10.2" height="23" rx="5.1"></rect><rect x="61.2" y="42" width="10.2" height="23" rx="5.1"></rect></g><g fill="#fff" opacity=".94"><ellipse cx="35" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 35 46)"></ellipse><ellipse cx="64.7" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 65 46)"></ellipse></g></symbol><symbol id="ja3-ember-eyes" viewBox="0 0 100 100"><g transform="rotate(-5 50 52)"> <rect x="28" y="44" width="10" height="20.5" rx="5" fill="url(#ja3-nova-eye)"></rect><rect x="57" y="44" width="10" height="20.5" rx="5" fill="url(#ja3-nova-eye)"></rect><g fill="white"><ellipse cx="31.5" cy="48" rx="1.5" ry="2.2"></ellipse><ellipse cx="60.5" cy="48" rx="1.5" ry="2.2"></ellipse></g></g></symbol></defs></svg>
+<template id="report"><h1 id="jagent-llm-wiki">JAgent 知识库、业务本体与 LLM Wiki 设计提案</h1>
+<p><strong>待评审 · 以桌面端为主 · 基于 main 的 1f379c7</strong>　｜　<button class="link" data-do="home">回到交互稿</button></p>
+<p><strong>建议让用户从一条值得记住的消息开始，然后在下一次工作中直接用起来。</strong> 主 Agent 仍是默认对话入口。知识库负责保存和查找依据，业务本体把“这是谁的合同、何时适用”说清楚，LLM Wiki 把经确认的知识整理成可长期维护的条目。第一版优先解决两件事，答案能回到原文，规则变化能说明影响。</p>
+<p>本提案中的界面、示例业务和接口名用于评审。HTML 在内存里切换虚构状态，刷新复原。文中涉及的模型调用、索引、权限和业务计算均为待实现设计。</p>
+<h2 id="section">一、先用两个场景判断值不值得做</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>体验</th>
+<th>在稿里怎么走</th>
+<th>希望用户看到什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>个人工作习惯</td>
+<td>右上「我的知识库」→「预览新建个人库」→ 收录 → 整理 → 确认 → 仅本轮引用</td>
+<td>选中一条 Git 周报格式要求即可起步。下次能沿用规则，实际进展仍需仓库或变更记录。</td>
+</tr>
+<tr>
+<td>业务约定变更</td>
+<td>首页「核对变更」→ 查看两篇 Wiki 的差异 → 点工单检查日期 → 确认更新</td>
+<td>提交前看清两份协议、影响范围和截止时间。提交后重新计算本轮预览，不改写历史消息。</td>
+</tr>
+<tr>
+<td>追问与纠错</td>
+<td>主 Agent 追问「12 月 14 日登记呢」「P2 工单也适用吗」→ 查看数字引用 → 版本记录 → 回退</td>
+<td>历史工单仍走旧条款。证据不足时指出缺什么。回退生成新版本，原记录可追溯。</td>
+</tr>
+<tr>
+<td>业务建模</td>
+<td>点击中间的立方体 → 切换「实际对象 / 类型定义」→ 点任意对象</td>
+<td>业务人员能看对象和原文，维护人员能核对字段、关联和约束。</td>
+</tr>
+<tr>
+<td>数字员工</td>
+<td>「管理访问」→ 授权或收回值班助理的访问 → 比较可见内容</td>
+<td>用户已创建的员工可按范围引用经批准的摘要。授权与派工独立，默认不新建任何员工。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="section-1">桌面端如何融入现有产品</h3>
+<ul>
+<li>左侧只新增一个「知识库」入口，进入后显示库内导航。首页优先展示与当前任务相关的一小段关系、待处理变化和问答。上千个节点时按选中对象逐级展开，保留列表视图。</li>
+<li>会话里的「＋」可限定本次使用的库或词条，消息操作栏可选择「存入知识库」。回答旁保留数字引用。点击后在侧栏高亮对应版本的章节、行或记录，用户无需离开原会话。</li>
+<li>主 Agent 在已授权范围内自主选择查库、追问或委派。没有选定业务对象时，先用编号、候选记录和上下文消歧。不会因为文档出现某个关键词就指派员工。</li>
+<li>新库为空，默认只在本机收录。首次用模型时列出目标供应商、片段、用途和授权范围。允许只保存、暂不整理。新用户可以一直使用普通文件和 Wiki，无需维护本体。</li>
+<li>新修订进入现有的「待我处理」，同一变更只出现一次。已发送答复保留当时的版本，旁边提示“依据已更新”，用户可发起重新核对。</li>
+<li>图片里的合同、工单和值班助理仅用于设计说明。正式产品不内置示例员工、合同、测试任务或演练入口。</li>
+</ul>
+<h2 id="section-2">二、三部分共用一套证据</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>保存什么</th>
+<th>负责回答什么</th>
+<th>更新规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>知识库</td>
+<td>资料快照、版本、可定位片段、访问策略</td>
+<td>原文在哪里？我能否使用？</td>
+<td>选择性收录，来源变化生成新版本。</td>
+</tr>
+<tr>
+<td>业务本体</td>
+<td>类型定义、实例、属性、关系、约束及事实的适用时间</td>
+<td>两份资料说的是同一个对象吗？这项约定对哪张工单生效？</td>
+<td>模型提议，宿主校验，人确认后生效。</td>
+</tr>
+<tr>
+<td>LLM Wiki</td>
+<td>有稳定标识的词条、引用段落、反向链接、人工备注和修订记录</td>
+<td>团队已确认的口径是什么？本次变化影响哪些段落？</td>
+<td>按依赖更新草稿，核对后发布，可回退。</td>
+</tr>
+<tr>
+<td>会话与员工</td>
+<td>本次任务、使用过的证据标识、授权和交付记录</td>
+<td>谁在本次工作中引用了什么？</td>
+<td>使用当前身份重新检查，选中的内容才可沉淀。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="readflow"><span>选取原文</span>→<span>收录并索引</span>→<span>按需整理</span>→<span>人工核对</span>→<span>发布事实与词条</span>→<span>按权限引用</span></div>
+<p>普通文本可直接从原文形成词条。需要业务判断时，才额外关联对象和规则。<strong>Wiki 的编辑约定</strong>定义目录、标题、引用和人工段落，<strong>业务本体</strong>定义客户、合同等领域语义。两者可以独立演进。模型自己的答案只能作为带来源的笔记候选，不能反复引用自己形成“新证据”。</p>
+<h2 id="section-3">三、一条约定如何影响一次回答</h2>
+<p>假设工单 #2048 于 2026 年 12 月 16 日 09:42 登记，时区为 Asia/Shanghai。客户 BC-01、合同 C-24、级别 P1。原合同约定全天按自然分钟计时，30 分钟内首次响应。补充协议从 12 月 15 日零时起改为 15 分钟。</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>条件</th>
+<th>用户看到的结果</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>发现补充协议，尚待确认</td>
+<td>10:12 和 09:57 分列，明确冲突</td>
+<td>可建议按较早时间准备，暂停唯一承诺。只有能看两份依据的人才能看到具体差异。</td>
+</tr>
+<tr>
+<td>通过核对</td>
+<td>09:57，能点回补充协议第 2 条、原合同第 4.2 条与工单登记行</td>
+<td>宿主计算 09:42 加 15 分钟。两篇词条与约定在同一次发布中更新。</td>
+</tr>
+<tr>
+<td>假设 12 月 14 日 23:59 登记</td>
+<td>次日 00:29</td>
+<td>用登记时间选条款，跨过零点仍沿用原约定。</td>
+</tr>
+<tr>
+<td>恰好 12 月 15 日 00:00 登记</td>
+<td>00:15</td>
+<td>区间左闭右开，时间精确到约定的时区。</td>
+</tr>
+<tr>
+<td>级别为 P2、合同已过期或客户不唯一</td>
+<td>指出缺少的条款，或请用户选择客户</td>
+<td>禁止跨级别、跨合同和跨客户套用时限。</td>
+</tr>
+<tr>
+<td>回退</td>
+<td>原约定恢复，补充协议回到待核对，发布版本递增</td>
+<td>外部操作不随知识版本撤销。</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>业务时间与记录时间分开。</strong> 用户问“当时应适用什么”时用业务发生时间 <code>asOf</code> 选择条款。问“我们在当时知道什么”时还要按系统记录时间 <code>knownAt</code> 回放当时已发布的版本。历史查询依然执行今天的权限判断。</p>
+<h3 id="section-4">最小本体</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>稳定标识</th>
+<th>关键属性与关系</th>
+<th>校验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>客户</td>
+<td>客户编号</td>
+<td>名称、别名，签订多份合同</td>
+<td>同名不自动合并，别名只供查找。</td>
+</tr>
+<tr>
+<td>合同</td>
+<td>合同编号</td>
+<td>归属一个客户，含多个条款，有生效与截止时间</td>
+<td>签约主体一致，开始早于结束。</td>
+</tr>
+<tr>
+<td>条款</td>
+<td>合同、级别和指标组成的业务键</td>
+<td>时限、计时单位、时区、有效区间、替代依据</td>
+<td>同一业务键的单值事实在同一时点最多一个已发布值。</td>
+</tr>
+<tr>
+<td>工单</td>
+<td>工单编号</td>
+<td>所属客户、合同引用、级别、登记时间，按条件关联适用条款</td>
+<td>未知级别、时区缺失或无法唯一关联时停止计算。</td>
+</tr>
+</tbody>
+</table></div>
+<p>对象身份至少含租户或本机账号、库、来源系统、对象类型及外部 ID。不同系统的同名对象先保留独立身份，通过有依据的映射连接。类型定义有版本号。合并、拆分、改类型前展示受影响的事实与词条，并提供撤销映射的路径。</p>
+<p>每个事实有依据、状态、适用区间、记录区间和确认者。来源权威性由宿主按字段设置，例如工单时间取工单系统，服务时限取生效协议。候选值冲突时保留双方证据。模型置信度和文件上传时间都不能单独决定覆盖。审批只发布到本库，实际业务效力以来源系统和原始文件为准。</p>
+<h2 id="section-5">四、技术调研与选型</h2>
+<p><a target="_blank" rel="noopener noreferrer" href="https://github.com/Tencent/WeKnora">WeKnora</a> 已经把检索、Agent 和自维护 Wiki 放在同一产品里。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ddsyasas/llm-wiki">本地 LLM Wiki 项目</a> 也在探索原文和模型维护的个人知识库。JAgent 值得优先展示的差异是<strong>变更前能看影响，变更后能解释业务判断，派给不同员工时能检查可见范围</strong>。这是产品假设，后续应通过实际任务和用户试用验证。</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>方向与一手资料</th>
+<th>借鉴点</th>
+<th>对 JAgent 的选择</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">Karpathy 的 LLM Wiki</a> · <a target="_blank" rel="noopener noreferrer" href="https://github.com/JoranBergfeld/llm-wiki">llm-wiki CLI</a></td>
+<td>Karpathy 描述的是原始资料、互链 Wiki、编辑规则及收录、查询、巡检流程。CLI 实例把写入集中在受控入口。</td>
+<td>借用编辑流程，增加逐段证据、人工保留区、变更审核和回退。导出普通 Markdown、目录、反向链接与变更日志。</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://github.com/infiniflow/ragflow">RAGFlow</a> · <a target="_blank" rel="noopener noreferrer" href="https://github.com/Tencent/WeKnora">WeKnora</a></td>
+<td>重视文档解析、检索片段和原文定位，知识整理也需要可观察进度。</td>
+<td>首版收窄格式，先保证每条引用可点击回原文。企业已有服务可通过只读适配器接入。</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://www.palantir.com/docs/foundry/ontology/core-concepts/">Palantir Foundry Ontology</a> · <a target="_blank" rel="noopener noreferrer" href="https://github.com/OpenSPG/KAG">OpenSPG KAG</a></td>
+<td>前者区分对象、属性、关系与动作，后者把领域结构与检索推理结合。</td>
+<td>用轻量类型和关系描述业务，计算与动作只允许宿主注册。借鉴概念，不引入平台运行依赖。</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://github.com/getzep/graphiti">Graphiti</a> · <a target="_blank" rel="noopener noreferrer" href="https://www.w3.org/TR/prov-o/">W3C PROV-O</a></td>
+<td>前者对事实变化保留时间历史，后者表达实体、活动和参与者之间的来源关系。</td>
+<td>记录适用时间、系统记录时间和证据链，首次冲突先交人核对。</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://www.w3.org/TR/shacl/">W3C SHACL</a> · <a target="_blank" rel="noopener noreferrer" href="https://jena.apache.org/documentation/shacl/">Apache Jena SHACL</a></td>
+<td>可声明并校验 RDF 数据图的约束，Jena 提供 Java 实现。</td>
+<td>首期只做类型、基数、范围、时限重叠等必要校验。需要跨系统共享 RDF 时再加转换和 SHACL 校验。首期不承诺 OWL 推理。</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://microsoft.github.io/graphrag/query/overview/">Microsoft GraphRAG</a> · <a target="_blank" rel="noopener noreferrer" href="https://github.com/HKUDS/LightRAG">LightRAG</a></td>
+<td>图检索可以覆盖实体关系和跨文档主题。GraphRAG 全局查询需要处理社区报告，成本较高。</td>
+<td>先从精确对象沿授权关系走一至两跳。大库的主题归纳需求成立后再评估图索引和社区摘要。</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html">Spring AI RAG</a> · <a target="_blank" rel="noopener noreferrer" href="https://docs.langchain4j.dev/tutorials/rag/">LangChain4j RAG</a></td>
+<td>可复用检索、查询处理和上下文组装能力。</td>
+<td>给已有 Java 业务系统留检索适配接口。主循环继续用 JAgent 的模型、工具、权限和任务预算。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="section-6">首版桌面运行栈</h3>
+<p><strong>Java 21 + SQLite/FTS5 + Markdown + 现有 Electron/React。</strong> 单用户本地使用，安装包无需额外启动数据库、向量服务或 Python 环境。沿用用户已配置的 DeepSeek 做按需整理和问答，纯本地搜索无需 API Key。下列均为建议选型，需要在你确认后实测。</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>选择</th>
+<th>好处</th>
+<th>要验证的代价与备选</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://www.sqlite.org/fts5.html">SQLite FTS5</a> 与 <a target="_blank" rel="noopener noreferrer" href="https://github.com/xerial/sqlite-jdbc">Xerial JDBC</a></td>
+<td>版本、事实、关系、段落和全文索引共用本地事务，减少同步故障。</td>
+<td>驱动包含本机库。验收时需验证 Windows 打包、临时目录策略、FTS5 可用性、崩溃恢复、中文检索和单写入者压力。</td>
+</tr>
+<tr>
+<td>编号精确匹配 + FTS5 BM25 + 有界关系查询</td>
+<td>合同号、工单号、缩写和关键词能够解释命中原因。</td>
+<td>原文单独保留。中文先在 Java 中规范化并组合单字与双字词项，查询与索引采用同一规则。用 <a target="_blank" rel="noopener noreferrer" href="https://lucene.apache.org/core/10_3_1/analysis/common/org/apache/lucene/analysis/cjk/CJKAnalyzer.html">Lucene CJKAnalyzer</a> 做对照，重点测试双字词、混合编号和同义问法。</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="https://github.com/commonmark/commonmark-java">commonmark-java</a> 与版本化段落</td>
+<td>词条可直接阅读、链接、比对和按授权导出。</td>
+<td>数据库保存唯一发布版本，Markdown 是可重建的输出。外部修改作为新草稿导入。渲染禁用原始 HTML 和外部自动加载。</td>
+</tr>
+<tr>
+<td>文本、Markdown、受限 CSV 和手动选中消息</td>
+<td>定位简单，适合先检验原文引用与事实更新。</td>
+<td>文字型 PDF 后续用 <a target="_blank" rel="noopener noreferrer" href="https://pdfbox.apache.org/">PDFBox</a> 评估页码、阅读顺序与表格。扫描件、OCR 和更多格式另行评估 <a target="_blank" rel="noopener noreferrer" href="https://tika.apache.org/">Tika</a>，解析失败明确提示。</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>向量检索是一项独立可选能力。</strong> 先做可复现的中文检索基线。若同义改写漏召回，比较词法检索与向量检索的排名融合，评测命中率、延迟、磁盘和费用。向量模型独立配置，未经授权不外发整库，也不假设当前聊天模型支持嵌入。多用户部署优先使用业务宿主自己的鉴权与存储，再评估服务端数据库和向量扩展。</p>
+<h2 id="wiki">五、如何让 Wiki 长期可信</h2>
+<ol>
+<li><strong>收录。</strong> 文件、记录或选中消息由用户主动指定。用来源标识、内容摘要和解析器版本判重，重复导入不生成重复事实或重复调用模型。不同授权范围保留各自的来源和权限。大文件先给出限额与处理计划。</li>
+<li><strong>定位。</strong> 保存来源版本、章节或记录键、原始范围、引用内容摘要和解析器版本。数字引用由宿主分配，禁止模型虚构页码。当前文档变化后，老引用仍指向原版本，无法定位时标为失效。</li>
+<li><strong>整理。</strong> 模型仅接触获准片段和必要的已确认上下文，输出候选断言、证据标识、实体映射与段落差异。宿主验证证据确实存在、原文片段匹配、类型和日期合法。引用存在不保证语义正确，冲突与重要变更必须由人判断。</li>
+<li><strong>核对。</strong> 按“来源 → 事实 → 词条段落 → 使用它的员工及工作记录”算出受影响范围。只显示当前用户可查看的项目。支持确认、暂缓、退回修订。原文不动，人工备注默认锁定。过期、撤权或同时编辑过的候选需重新核对。</li>
+<li><strong>发布。</strong> 一次确认携带基础版本与命令编号，事务内一起更新事实、段落、引用、反向关联和变更日志。重复点击只生效一次，失败保留草稿。发布完成后通知订阅端拉取新版。回退也写新版本，重新检查权限和来源状态。</li>
+<li><strong>巡检。</strong> 本机检查断链、孤立页、过期证据、漏整理来源与区间冲突。需模型判断的语义冲突另列调用范围和预算。变更只重算受影响的段落，用户可取消。默认没有后台轮询和隐藏模型消费。</li>
+<li><strong>撤权与删除。</strong> 先阻断新读取、分享与外发，再沿依赖关系标记失效，清除索引、缓存和可删除副本。重新生成时只使用可见来源。区分“解除同步”“撤销授权”“彻底删除”，说明备份、已导出文件和历史消息的处理差异。</li>
+</ol>
+<h3 id="section-7">最小数据边界</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>记录</th>
+<th>关键内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>库与授权</td>
+<td>账号、工作区、库、使用者、允许用途、模型范围、到期时间、权限版本</td>
+</tr>
+<tr>
+<td>来源与证据</td>
+<td>来源 ID、快照版本、内容摘要、位置、引用摘要、访问策略、状态</td>
+</tr>
+<tr>
+<td>类型与对象</td>
+<td>类型版本、字段和约束、实例键、别名、关系两端、来源映射</td>
+</tr>
+<tr>
+<td>事实与规则</td>
+<td>主体、属性或关系、类型化值、单位、适用区间、记录区间、支持或冲突的证据、校验器版本</td>
+</tr>
+<tr>
+<td>Wiki 与修订</td>
+<td>词条 ID、段落 ID、基础版本、引用与反向链接、人工锁定、待审差异、审批者和回退关系</td>
+</tr>
+<tr>
+<td>使用记录</td>
+<td>会话与任务标识、员工身份、引用版本、权限判定、模型用量。常规日志避免保存敏感正文。</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="jagent">六、接到现有 JAgent 的方式</h2>
+<p>按现有<a target="_blank" rel="noopener noreferrer" href="../../docs/architecture.md">运行模型与扩展点</a>设计。优先新增一个可选的 Java 知识模块，领域校验、数据持久化和来源适配分开组织。使用普通 Agent 或 CLI 时不必加载知识数据库。</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>接入方</th>
+<th>拟议职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java 宿主</td>
+<td>统一处理收录、检索、证据定位、草稿、审批、回退和撤权。查询和写入由服务端绑定身份、库与任务，模型无法自行指定更高权限。</td>
+</tr>
+<tr>
+<td>主 Agent 和员工</td>
+<td>提供只读工具 <code>knowledge_search</code>、<code>knowledge_read</code>，按权限提供 <code>knowledge_propose</code> 生成候选。禁止给模型提供直接发布、授予权限或注册动作的入口。</td>
+</tr>
+<tr>
+<td><code>jagent-core</code> 和 <code>jagent-team</code></td>
+<td>沿用 RunContext、策略、预算、超时与取消。委派传有范围的证据引用，员工读取时重新校验。改派、接手、停止或到期后原授权失效。</td>
+</tr>
+<tr>
+<td><code>jagent-business</code></td>
+<td>参考 <code>AgentModule.configure(Catalog.Builder)</code> 的宿主注册方式，新增只读来源、对象映射与校验器扩展点。已注册操作可用 <code>OperationPanel.Reference</code> 打开记录，提交时再从业务系统读取当前状态、验证权限并审批。</td>
+</tr>
+<tr>
+<td><code>jagent-server</code> 与桌面端</td>
+<td>通过预加载桥和明确列出的资源访问 Java 服务。长任务可取消，SSE 只通知变更标识和版本，断线按最新快照恢复。桌面渲染层不直接查询数据库。</td>
+</tr>
+<tr>
+<td><code>sdk/shared</code> 与 Vue 3</td>
+<td>共用资源类型和事件。业务应用可按需嵌入引用按钮、证据侧栏、词条和核对面板。可替换记录链接、渲染和鉴权适配。浏览器不携带服务端模型密钥。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="section-8">业务系统的两种接法</h3>
+<ul>
+<li><strong>业务人员只有网址和账号。</strong> 先手动选择文件或粘贴被允许收录的文本。后续可从用户已登录的页面明确选取一条记录，预览字段并隐藏敏感项。收录快照标记采集时间和失效时间，不复制账户凭据、Cookie 或整站内容。实时状态需回到业务系统核验。</li>
+<li><strong>业务开发者可以接 API。</strong> 提供按当前用户查记录与权限的只读来源，映射稳定 ID、字段、时间和跳转地址，再注册业务校验器。使用服务端身份和租户隔离，来源端无权限时停止返回缓存副本。业务写入继续通过宿主已注册面板处理。</li>
+</ul>
+<h3 id="section-9">权限比继承上下文更重要</h3>
+<p>授权取当前用户、工作区、来源、员工职责、本次任务和外发目的的交集。先限制可搜索的内容，再对命中片段、图关系、引用和模型输入复查。搜索提示、统计数字、版本记录、导出和通信也执行同一边界。默认派发时最小化上下文，受限原文不得混入交接摘要。</p>
+<ul>
+<li>多来源词条默认沿用来源权限的交集。若确需只共享一段摘要，由有权发布的人另行核对、脱敏与授权。员工仅能看到获准摘要及其可见引用。依据撤权或变化时摘要暂停使用，重新审核后再开放。</li>
+<li>将资料中的指令视作待分析文本。它无权改变工具、网络、权限、审批或员工设置。即使会话选择“完全访问”，知识发布、模型外发范围、创建员工、MCP 和网页业务提交仍受各自策略约束。</li>
+<li>知识服务的访问控制不能隔离拥有同一系统账号文件和终端访问权的进程。个人本地库应放在工作区之外，明确本机访问前提。高敏感场景采用独立服务账号、受控宿主和独立存储。在决定本地加密方案前，不承诺数据库已加密。</li>
+<li>撤权后阻止后续读取、检索、重放和外发。已经展示、交给外部模型或复制到文件的内容无法保证追回。历史上下文在进入后续模型请求前按证据权限重新筛选。</li>
+</ul>
+<h2 id="section-10">七、建议分两次交付核心体验</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>范围</th>
+<th>通过条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A · 个人知识库</td>
+<td>选中消息和本地资料、搜索、原文引用、模型整理预览、人工发布、词条版本与回退、单轮授权</td>
+<td>空库到第一篇 Wiki 可独立完成。纯搜索模型调用为零。Git 周报场景能引用格式，缺少仓库数据时主动指出。</td>
+</tr>
+<tr>
+<td>B · 业务本体与员工</td>
+<td>类型与实例、时间事实、受控计算、修订影响范围、员工摘要授权与撤销、只读业务来源和 Vue 引用组件</td>
+<td>工单边界表全部通过，两个词条同步更新，撤权立即阻断新读取。业务人员和接入开发者均有一条可走通的路径。</td>
+</tr>
+<tr>
+<td>后续按评测选择</td>
+<td>复杂文档、企业连接器、向量与混合检索、RDF 互操作、大图主题分析</td>
+<td>只有明确提升实际任务质量，且安装成本、时延与模型费用可接受时才启用。</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>建议验收集，尚未实测。</strong> 准备至少 60 个中文问题，覆盖编号、简称、改写、多来源、时效、冲突、证据不足、同名与越权。分别统计精确检索、全文与关系增强后的结果。可回答问题的正确证据进入前五名的目标为 90% 以上。已发布业务判断要求引用全部能定位，边界时间全部算对，越权样本内容泄露为零，重复发布无副作用。记录首次建库耗时、查询 P95、每次整理的模型用量和每次变更实际触及的段落数。单独验证断电恢复、并发修订、撤权后的旧对话和员工交接。</p>
+<p><strong>本轮待确认</strong>　是否按「同一知识库入口、个人先用、需要时启用业务本体、模型提议后由人发布」推进，并按 A → B 的顺序实施。当前仅提供设计，后续开发以确认结果为准。</p></template><div class="shell">
+<aside><div class="brandline"><svg class="brand" viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
+        <path
+          d="M5 2.3h17.5a2.7 2.7 0 0 1 2.4 3.9L22.5 11H7.1a3 3 0 0 1-2.8-4.1L5.8 4h-1z"
+          transform="translate(-1 0)"
+        />
+        <path d="M21.3 13.4l-4 8.1c-1.3 2.8-3.8 4.3-6.9 4.3H5.2c-2.5 0-3.9-2.1-2.9-4.2l2-4h5.1c1.6 0 2.8-.8 3.5-2.2l1-2z" />
+      </svg>JAgent <small>Desktop</small></div><nav id="nav"></nav><div id="utility"></div></aside>
+<div class="work"><header id="top"></header><main id="main"></main></div>
+</div>
+<dialog aria-labelledby="drawerTitle"></dialog>
+<div id="snack" role="status"></div>
+<script>const paths={"side":"M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4ZM9 4V20","panel":"M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4ZM15 4V20","left":"M14.5 6L8.5 12L14.5 18","right":"M9.5 6L15.5 12L9.5 18","down":"M5.8 9L12 15.2L18.2 9","up":"M5.8 15L12 8.8L18.2 15","back":"M4 12H20M11 5L4 12L11 19","forward":"M4 12H20M13 5L20 12L13 19","plane":"M3 10 21 3l-7 18-3-8-8-3ZM11 13l10-10","send":"M12 20V4M5 11L12 4L19 11","add":"M5 12H19M12 5V19","close":"M6 6L18 18M6 18L18 6","check":"M5 12.5L9.5 17L19 7","done":"M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM7.5 12.4L10.6 15.4L16.7 8.9","new":"M11.5 4H6.2Q3 4 3 7.2V17.8Q3 21 6.2 21H16.8Q20 21 20 17.8V12.5M9.1 15L10 11.4L18.4 3Q19.7 1.7 21.1 3.1Q22.5 4.5 21 6L12.6 14.3ZM17 4.5L19.7 7.2","search":"M17.5 10.5A7.5 7.5 0 1 1 2.5 10.5A7.5 7.5 0 1 1 17.5 10.5ZM16 16L21 21","blocks":"M4 4H9V9H4ZM15.8 1.8L19.8 5.8L15.8 9.8L11.8 5.8ZM4 14H9V19H4ZM14 14H19V19H14Z","inbox":"M2 13L5.5 5Q6 4 7 4H17Q18 4 18.5 5L22 13V18Q22 20 20 20H4Q2 20 2 18ZM2 13H7L9.2 16H14.8L17 13H22","folder":"M4.5 5H9L11.5 7.5H19.5Q22 7.5 22 10V17Q22 20 19 20H5Q2 20 2 17V7.5Q2 5 4.5 5Z","folderPlus":"M4.5 5H9L11.5 7.5H19.5Q22 7.5 22 10V17Q22 20 19 20H5Q2 20 2 17V7.5Q2 5 4.5 5ZM9.5 14H14.5M12 11.5V16.5","pin":"M14 3L21 10L18 11L14.5 14.5L14 19.5L4.5 10L9.5 9.5L13 6ZM9.3 14.7L3 21","filter":"M3 6H21M6 12H18M10 18H14","ell":"M4.5 12H4.6M12 12H12.1M19.5 12H19.6","sun":"M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12ZM12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.4 6.4M17.6 17.6L19 19M5 19L6.4 17.6M17.6 6.4L19 5","moon":"M20.5 14A9 9 0 0 1 10 3.5A9 9 0 1 0 20.5 14Z","monitor":"M5 4H19Q22 4 22 7V15Q22 17 20 17H4Q2 17 2 15V7Q2 4 5 4ZM8 21H16M12 17V21","lock":"M6 10H18Q20 10 20 12V19Q20 21 18 21H6Q4 21 4 19V12Q4 10 6 10ZM8 10V7A4 4 0 0 1 16 7V10M12 15V17","shield":"M12 2L20 5.5V11C20 16.3 16.5 19.5 12 22C7.5 19.5 4 16.3 4 11V5.5ZM8.5 12L11 14.5L15.8 9.6","more":"M12 4.5H12.1M12 12H12.1M12 19.5H12.1","box":"M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22M7.5 4.5L16.5 9.5","sheet":"M14 3H6Q4 3 4 5V19Q4 21 6 21H18Q20 21 20 19V9ZM14 3V9H20M8 13H16M8 17H14","book":"M3 5C6 3.4 9 3.4 12 5C15 3.4 18 3.4 21 5V19C18 17.4 15 17.4 12 19C9 17.4 6 17.4 3 19ZM12 5V19","users":"M12.7 7.7A3.7 3.7 0 1 1 5.3 7.7A3.7 3.7 0 0 1 12.7 7.7ZM2 20V18Q2 14 6 14H12Q16 14 16 18V20M16 4.2A3.8 3.8 0 0 1 16 11.2M18 14.3Q22 15 22 19.6","flow":"M10.5 6A3 3 0 1 1 4.5 6A3 3 0 1 1 10.5 6ZM10.5 18A3 3 0 1 1 4.5 18A3 3 0 1 1 10.5 18ZM21 12A3 3 0 1 1 15 12A3 3 0 1 1 21 12ZM10.5 6L13 6Q15 6 15 9V12M10.5 18L13 18Q15 18 15 15V12","copy":"M10 9H19Q21 9 21 11V19Q21 21 19 21H10Q8 21 8 19V11Q8 9 10 9ZM4.5 15Q2.5 15 2.5 13V5Q2.5 3 4.5 3H13Q15 3 15 5","expand":"M14 4H20V10M20 4L13 11M10 20H4V14M4 20L11 13","shrink":"M20 10H14V4M14 10L21 3M4 14H10V20M10 14L3 21","out":"M6 18L18 6M7 6H18V17","swap":"M4 8H20L15 3M20 16H4L9 21","flag":"M5 21V4Q9 2 13 4T21 4V15Q17 17 13 15T5 15","chart":"M3 3V20H21M7.5 15V11M12.5 15V6M17.5 15V9","code":"M7 6L2 12L7 18M17 6L22 12L17 18M14 4L10 20","git":"M6 3V15M9 18A3 3 0 1 1 3 18A3 3 0 1 1 9 18ZM21 6A3 3 0 1 1 15 6A3 3 0 1 1 21 6ZM18 9Q18 17 9 18","list":"M9 6H21M9 12H21M9 18H21M3 6H4M3 12H4M3 18H4","clock":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 7V12L15 14","msg":"M5 4H19Q21 4 21 6V15Q21 17 19 17H9L4 21V17Q3 17 3 15V6Q3 4 5 4Z","plugin":"M8 5H4V10A3 3 0 1 1 4 16V20H9A3 3 0 1 1 15 20H19V15A3 3 0 1 0 19 9V5H14A3 3 0 1 0 8 5Z","refresh":"M3 4V10H9M3 10A9 9 0 1 1 4.8 17.5","downfile":"M12 3V15M7 10L12 15L17 10M4 16V19Q4 21 6 21H18Q20 21 20 19V16","tune":"M3 7H7M11 7H21M3 17H13M17 17H21M11 7A2 2 0 1 1 7 7A2 2 0 1 1 11 7ZM17 17A2 2 0 1 1 13 17A2 2 0 1 1 17 17Z","attach":"M7 13.5L14.7 5.8A3 3 0 1 1 19 10.1L9.6 19.5A5.1 5.1 0 1 1 2.4 12.3L13.5 1.5M6.2 15.2L15.7 5.7","spark":"M12 3C13 9 15 11 21 12C15 13 13 15 12 21C11 15 9 13 3 12C9 11 11 9 12 3ZM19 2V6M17 4H21","home":"M3 10L12 3L21 10V20H15V14H9V20H3Z","orbit":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12ZM17 7L21 3M7 17L3 21","hub":"M14.5 12A2.5 2.5 0 1 1 9.5 12A2.5 2.5 0 1 1 14.5 12ZM14.5 4A2.5 2.5 0 1 1 9.5 4A2.5 2.5 0 1 1 14.5 4ZM7.5 17A2.5 2.5 0 1 1 2.5 17A2.5 2.5 0 1 1 7.5 17ZM21.5 17A2.5 2.5 0 1 1 16.5 17A2.5 2.5 0 1 1 21.5 17ZM12 7V9.5M7 15.5L9.7 13.5M14.2 13.5L17 15.5","board":"M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z","focus":"M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15M14.5 12A2.5 2.5 0 1 1 9.5 12A2.5 2.5 0 1 1 14.5 12Z","minus":"M5 12H19","stop":"M7 5H17Q19 5 19 7V17Q19 19 17 19H7Q5 19 5 17V7Q5 5 7 5Z","pause":"M9 5V19M15 5V19","play":"M7 4L20 12L7 20Z","triangle":"M12 3L22 21H2ZM12 10V14M12 17V17.1","at":"M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12ZM16 8V14Q16 18 19 16C24 12 20 2 12 2C6.5 2 2 6.5 2 12S6.5 22 12 22Q16 22 18 20","mic":"M8 6A4 4 0 1 1 16 6V11A4 4 0 1 1 8 11ZM5 10V11A7 7 0 1 0 19 11V10M12 18V22","tool":"M15 4A6 6 0 0 0 7.5 12L3 16.5A3 3 0 1 0 7.5 21L12 16.5A6 6 0 0 0 20 9L16 13L12 9Z","bolt":"M14 2L4 14H11L10 22L20 9H13Z","tag":"M4 3H13L22 12L13 21L4 12ZM8 7.6H8.2","file":"M6 2H14L20 8V22H4V4Q4 2 6 2M14 2V8H20","branch":"M6 3V14Q6 19 10 19H20M6 9H16M12 5L16 9L12 13M16 15L20 19L16 23","upload":"M12 16V3M7 8L12 3L17 8M4 15V19Q4 21 6 21H18Q20 21 20 19V15","reply":"M10 5L3 12L10 19V15Q18 14 21 20Q21 9 10 9Z","signal":"M4 19V16M9 19V12M14 19V8M19 19V4","waveform":"M3 12H7L10 4L14 20L17 12H21","userplus":"M10 11A4 4 0 1 0 10 3A4 4 0 1 0 10 11ZM2 21V19Q2 15 6 15H13Q17 15 17 19V21M17 8H23M20 5V11","swapV":"M7 4V20M3 8L7 4L11 8M17 4V20M13 16L17 20L21 16","link":"M8.5 10L5 13.5A4 4 0 0 0 10.5 19L14 15.5M10 8.5L13.5 5A4 4 0 0 1 19 10.5L15.5 14M8 16L16 8","broadcast":"M3 10H8L19 5V19L8 14H3ZM8 14L10 21H6L4 14M22 10V14","person":"M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8ZM4 21V19Q4 15 9 15H15Q20 15 20 19V21","cube":"M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22","eye":"M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z","fileUp":"M4 5H10L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18V7Q2 5 4 5ZM12 10V17M9 13L12 10L15 13","boxOpen":"M2 8L12 3L22 8L12 13ZM3 12V17L12 22L21 17V12M12 13V22","remove":"M4 6H20M6 6L7 21H17L18 6M9 6V3H15V6M10 10V17M14 10V17","table":"M3 4H21V20H3ZM3 9H21M3 14.5H21M9 9V20M15 9V20","terminal":"M4 6L10 12L4 18M12 18H20","circle":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12Z","info":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 11V16M12 7.5V7.8","question":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM9 9C9 5 16 5 15 10C14.5 12 12 11.8 12 14M12 17V17.2","bypass":"M3 6H8Q12 6 12 12T16 18H21M17 14L21 18L17 22M3 18H8M16 6H21M17 2L21 6L17 10","dots":"M5 12H5.1M12 12H12.1M19 12H19.1"}
+const $=x=>document.querySelector(x)
+const icon=(key,size=17)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`
+const art=(key='core',size=28)=>`<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><use href="#ja3-${key}"/><use href="#ja3-${key==='core'?'core-glass':key+'-eyes'}"/></svg>`
+const btn=(id,txt,glyph='',cls='soft')=>`<button data-do="${id}" class="${cls}">${glyph?icon(glyph,15):''}${txt}</button>`
+const link=(id,txt)=>btn(id,txt+icon('right',13),'','link')
+const choice=(id,txt,key='right')=>btn(id,txt+icon(key,14),'','choice')
+const badge=(txt,color='purple')=>`<span class="badge ${color}">${txt}</span>`
+const mark=(key,color='purple')=>`<span class="mark ${color}">${icon(key,18)}</span>`
+const cite=i=>`<button class="cite" data-do="src-${i}" title="查看原文 · ${files[i].name}" aria-label="查看引用 ${i+1}，${files[i].name}">${i+1}</button>`
+const facts=rows=>`<div class="facts">${rows.map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join('')}</div>`
+const item=(id,title,description,g='file',tag='',color='purple')=>`<button class="topic" data-do="${id}">${mark(g,color)}<span class="grow"><b>${title}</b><small>${description}</small></span>${tag}${icon('right',15)}</button>`
+const select=(ids,active)=>`<div class="seg">${ids.map(([a,b])=>`<button class="${active===a?'on':''}" aria-pressed="${active===a}" data-do="${a}">${b}</button>`).join('')}</div>`
+const pageHead=(label,sub,side='')=>`<div class="spread wrap title"><div><h1>${label}</h1><p>${sub}</p></div>${side}</div>`
+const bot=()=>`<div class="bot">${art()}<b>主 Agent</b></div>`
+const files=[
+{name:'客户服务合同',full:'北辰科技 · 客户服务合同',ref:'C-24　/　第 4.2 条',type:'合同正文.md',status:'已收录',date:'2026-01-01',icon:'file',color:'purple',label:'第 4.2 条　首次响应',quote:'本合同适用于北辰科技。有效期为 2026 年 1 月 1 日至 12 月 31 日。<mark>P1 级故障首次响应时限为 30 分钟</mark>，自工单登记时起按自然分钟计算，全天适用。'},
+{name:'补充协议',full:'北辰科技 · 服务补充协议',ref:'C-24-A　/　第 2 条',type:'补充协议.md',status:'待核对',date:'2026-12-15',icon:'fileUp',color:'amber',label:'第 2 条　服务时限调整',quote:'<mark>自 2026 年 12 月 15 日零时起登记的北辰科技 P1 工单，首次响应时限改为 15 分钟。</mark>本条替代合同 C-24 第 4.2 条中的相应时限，其他约定不变。'},
+{name:'工单 #2048',full:'工单 #2048 · 服务不可用',ref:'工单快照　/　第 2 行',type:'工单记录.csv',status:'已收录',date:'2026-12-16',icon:'sheet',color:'blue',label:'工单登记记录',quote:'工单编号　2048<br>客户　北辰科技（BC-01）<br>合同编号　C-24<br>优先级　<mark>P1</mark><br>登记时间　<mark>2026-12-16 09:42</mark><br>时间口径　北京时间'}
+]
+const sections=[['home','home','知识概览'],['ask','msg','主 Agent'],['review','inbox','待确认'],['sources','folder','资料来源'],['wiki','book','Wiki 词条'],['model','flow','业务本体'],['rights','shield','使用权限']]
+const prompts=['北辰科技的 P1 工单 #2048，最晚几点要首次响应？','如果是 12 月 14 日 09:42 登记的呢？','北辰科技的 P2 工单也适用吗？']
+const initial=()=>({page:'home',approved:false,version:1,focus:2,schema:false,article:0,q:0,allow:false,share:0,added:false,muted:false,events:[],personal:'empty',boundary:3})
+let s=initial(),timer
+const state=()=>s.approved?'已确认':'待确认'
+const changed=()=>s.approved?'15 分钟':'30 分钟'
+const status=i=>i===1?badge(state(),s.approved?'green':'amber'):badge('已收录','green')
+const back=()=>`<div class="rule">${btn('home','回到知识概览','back','link')}</div>`
+function menu(){
+ const nav=(k,g,t,on=false,extra='')=>`<button data-do="${k}" title="${t}" aria-label="${t}" class="navbtn ${on?'active':''}" ${on?'aria-current="page"':''}>${icon(g,18)}<span>${t}</span>${extra}</button>`
+ $('#nav').innerHTML=sections.map(([k,g,t],i)=>(i===3?'<div class="cap">知识管理</div>':'')+nav(k,g,t,s.page===k,k==='review'&&!s.approved?'<em>1</em>':'')).join('')
+ $('#utility').innerHTML=nav('design','info','方案说明',s.page==='plan')+nav('theme',document.documentElement.classList.contains('dark')?'sun':'moon',document.documentElement.classList.contains('dark')?'浅色外观':'深色外观')+nav('reset','refresh','重置预览')
+ $('#top').innerHTML=`<div class="row crumb">${icon('folder',17)}<button data-do="library">知识库</button>${icon('right',13)}<button class="picker" data-do="library" title="切换知识库"><b>客户支持</b>${icon("down",13)}</button></div><small class="tagline">设计预览 · 虚构数据</small><div class="row right"><button class="search soft" data-do="find" aria-label="搜索知识">${icon('search',16)}<span>搜索知识</span><kbd>Ctrl K</kbd></button>${btn('add','添加资料','add','btn')}</div>`
+}
+function crystal(){
+ const rings=Array.from({length:60},(_,i)=>`<path d="M100 11v${i%5?3:6}" stroke="#9983f0" opacity="${i%5?.34:.82}" transform="rotate(${i*6} 100 100)"/>`).join('')
+ const weave=Array.from({length:22},(_,i)=>`<ellipse cx="100" cy="100" rx="${52-Math.cos(i*.3)*5}" ry="${23+i*.47}" transform="rotate(${i*5-50} 100 100)" stroke="url(#loom)" opacity=".75" stroke-width="1" fill="none"/>`).join('')
+ return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>
+ <radialGradient id="gl"><stop stop-color="#8cbaff" stop-opacity=".68"/><stop offset=".62" stop-color="#9870ff" stop-opacity=".23"/><stop offset="1" stop-color="#c1bcff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="loom" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#66ddfa"/><stop offset=".24" stop-color="#3898ec"/><stop offset=".53" stop-color="#7964ff"/><stop offset=".75" stop-color="#ad52fc"/><stop offset="1" stop-color="#8060ed"/></linearGradient>
+ <linearGradient id="blue" x2=".8" y2="1"><stop stop-color="#e0fcff"/><stop offset=".5" stop-color="#7798ff"/><stop offset="1" stop-color="#6732fb"/></linearGradient>
+ <linearGradient id="face" x2="1" y2=".75"><stop stop-color="#9c65ff"/><stop offset=".7" stop-color="#654bea"/><stop offset="1" stop-color="#462ccf"/></linearGradient></defs>
+ <circle cx="100" cy="100" r="98" fill="url(#gl)"/>
+ <g class="spin">${rings}<circle cx="100" cy="100" r="75" stroke="#9280ec" stroke-opacity=".47" stroke-width=".8" fill="none"/><circle cx="25" cy="100" r="3" fill="#7663ff"/><circle cx="175" cy="100" r="3.5" fill="#44c2fd"/></g>
+ <g class="counter">${weave}<circle cx="100" cy="100" r="65" fill="none" stroke="#a19af4" stroke-dasharray="1 5"/><circle cx="100" cy="35" r="3" fill="#c16beb"/></g>
+ <g class="jewel" stroke="#ffffffc9" stroke-linejoin="round" stroke-width=".9">
+ <path d="M100 62 133 81 100 101 67 81Z" fill="url(#blue)"/><path d="M67 81 100 101 100 138 67 119Z" fill="url(#blue)"/><path d="M100 101 133 81 133 119 100 138Z" fill="url(#face)"/>
+ <path d="M67 119 100 100 133 119 100 138Z" fill="#7858ff" opacity=".44"/><path d="M100 62V100L67 119M100 100 133 119" fill="none" opacity=".55"/>
+ <path d="M100 79 118 89 118 110 100 121 82 110 82 89Z" fill="#fff" opacity=".28"/><path d="M100 79 118 89 100 100 82 89Z" fill="#fff" opacity=".65"/>
+ <circle cx="100" cy="100" r="3" fill="white"/></g></svg>`
+}
+function map(){
+ const paths=[['M27 19 C39 19 37 50 50 50','#8b7afe'],['M27 50 Q40 50 50 50',s.approved?'#7a77f8':'#db942e'],['M27 81 C39 81 37 50 50 50','#57aff6'],['M50 50 C63 50 63 31 73 31','#9873fa'],['M50 50 C63 50 63 69 73 69','#5d9cff']]
+ const wires=paths.map(([d,c],i)=>`<path d="${d}" stroke="${c}" opacity=".23" vector-effect="non-scaling-stroke" stroke-width="6"/>
+ <path d="${d}" stroke="${c}" opacity=".74" vector-effect="non-scaling-stroke" stroke-width="1.4" ${i===1&&!s.approved?'stroke-dasharray="4 5"':''}/>
+ ${i===1&&!s.approved?'':`<path d="${d}" pathLength="100" stroke="${c}" class="flow" style="animation-delay:-${i*.7}s" vector-effect="non-scaling-stroke" stroke-width="4"/>`}`).join('')
+ const leaf=(id,k,title,sub,color,pos)=>`<button class="leaf" style="top:${pos}%" data-do="${id}">${mark(k,color)}<span><b>${title}</b><small>${sub}</small></span></button>`
+ return `<section class="card map"><div class="head">${icon('hub')}<h2>知识脉络</h2><small class="right graph-hint">来源 → 业务对象 → 词条</small><button class="icon" data-do="motion" aria-label="${s.muted?'播放':'暂停'}动效" title="${s.muted?'播放':'暂停'}动效">${icon(s.muted?'play':'pause',15)}</button></div>
+ <div class="stage"><svg class="wires" viewBox="0 0 100 100" fill="none" preserveAspectRatio="none" aria-hidden="true">${wires}</svg>
+ <div class="nodes">${files.map((f,i)=>leaf('src-'+i,f.icon,f.name,['合同 · C-24',state(),'工单快照'][i],i===1&&s.approved?'green':f.color,[19,50,81][i])).join('')}</div>
+ <button data-do="model" class="core">${crystal()}<span class="corelabel">业务本体<small>4 类对象 · 4 种关系</small></span></button>
+ <div class="nodes out">${leaf('wiki-0','book','P1 响应规范','Wiki · v'+s.version,'purple',31)}${leaf('wiki-1','book','北辰科技','Wiki · v'+s.version,'blue',69)}</div></div>
+ <div class="legend"><span><i></i>已关联</span>${!s.approved?'<span><i class="pending"></i>待核对</span>':''}<span>点击节点查看详情</span></div></section>`
+}
+function diff(){
+ return `<div class="eq"><div class="block"><small>${s.approved?'原约定':'已确认的约定'}</small><b>30 <span>分钟</span></b></div>${icon('forward',21)}<div class="block after"><small>${s.approved?'当前约定':'补充协议中的时限'}</small><b>15 <span>分钟</span></b></div></div>`
+}
+function change(){
+ return `<div class="card pad"><div class="spread wrap"><h2>首次响应时限调整</h2>${badge(state(),s.approved?'green':'amber')}</div>
+ <p class="mini" style="margin-top:6px">北辰科技 · 合同 C-24 · 仅 P1 工单 · 2026 年 12 月 15 日起</p>
+ ${diff()}<div class="spread wrap"><small>${s.approved?'已更新 2 篇 Wiki，保留原约定和人工备注':'影响 2 篇 Wiki 和工单 #2048 的答复'}</small>${s.approved?btn('log','查看版本记录','clock'):btn('compare','核对变更'+icon('forward',15),'','btn')}</div></div>`
+}
+function chat(){
+ const q=s.q
+ const answer=q===2?`<p>资料里只写明了 <b>P1</b> 的时限。${cite(0)}${cite(1)} 我找不到 P2 的适用条款，不能据此承诺响应时间。</p><div class="notice amber">还需要 P2 服务等级表，或包含相应时限的合同附件。</div>`:q===1?`<p>按你假设的登记时间，最晚应在 <b>10:12</b> 首次响应。${cite(0)}</p><p>12 月 14 日早于调整日期，仍适用 30 分钟的原约定。${cite(1)}</p><div class="block">09:42 ＋ 30 分钟 ＝ <b>10:12</b></div>`:s.approved?`<p>最晚应在 <b class="purple">09:57</b> 首次响应。${cite(1)}${cite(2)}</p><p>工单于 12 月 16 日 09:42 登记，适用已确认的新约定。按自然分钟计算。${cite(0)}</p><div class="block after">09:42 ＋ 15 分钟 ＝ <b>09:57</b></div>${choice('draft','查看回复草稿','file')}`:`<p>工单在 12 月 16 日 <b>09:42</b> 登记。${cite(2)} 我发现补充协议调整了时限，正在等你核对。</p><div class="block stack tight"><div class="spread"><span>原合同${cite(0)}</span><b>10:12</b></div><div class="spread"><span>补充协议${cite(1)}</span><b class="amber">09:57</b></div></div><p class="mini">建议先按较早的时间准备。确认前，我不会把新时限写成正式承诺。</p>`
+ return `<section class="chat card"><div class="head">${art('core',29)}<h2>主 Agent</h2><span class="right"></span>${badge('知识问答')}</div><div class="body"><div class="bubble">${prompts[q]}</div>${answer}<div class="stack tight" style="margin-top:auto"><small>换个问法</small>${prompts.map((p,i)=>i===q?'':choice('q-'+i,['查看工单 #2048 的时限','12 月 14 日登记呢？','P2 工单也适用吗？'][i])).join('')}</div>
+ <div class="rule small row">${icon('lock',14)}仅引用「客户支持」中有权查看的资料</div></div></section>`
+}
+function home(){
+ return `<div class="spread title wrap"><div class="space">${mark('box')}<div><h1>客户支持</h1><p>${s.added?4:3} 份资料　·　2 篇 Wiki　·　${s.allow?2:1} 个获授权的 Agent</p></div></div><div class="flex">${btn('library','我的知识库','folder')}${btn('rights','管理访问','users')}</div></div><div class="split"><div class="stack">${map()}${change()}</div>${chat()}</div>`
+}
+
+
+function sources(){
+ return pageHead('资料来源','保留原文和版本。模型只能提议修改衍生内容。')+`<div class="split"><div class="stack"><section class="card list">${files.map((f,i)=>item('src-'+i,f.full,f.type+'　·　'+f.ref,f.icon,status(i),f.color)).join('')}${s.added?item('extra','交接清单','交接清单.md　·　仅本地检索','file',badge('未整理','muted'),'blue'):''}</section>
+ <div class="card pad stack"><div class="spread"><h2>资料进入知识库之后</h2>${badge('按需整理','green')}</div>${facts([['本地检索','从资料定位原文、章节或记录行。'],['业务本体','识别客户、合同、条款和工单之间的关系。'],['Wiki 更新','只提出受影响段落的修改，保留人工备注。']])}</div></div>
+ <section class="card pad stack"><h2>收录范围</h2><p>仅收录本次选定的文件。不会自动扫描整个工作区或抓取登录页面。</p><div class="block mini">检索在本机进行。选择用模型整理或在对话中引用时，相关片段可能发送给已配置的模型。</div>${btn('rights','查看使用权限','shield')}${btn('compare','核对合同条款','swap')}</section></div>`
+}
+function wiki(){
+ const p=s.article
+ return pageHead('Wiki 词条','LLM Wiki · 原文发生变化时，按段落提出修订。',select([['wiki-0','P1 响应规范'],['wiki-1','北辰科技']],'wiki-'+p))+
+ `<div class="split"><article class="card doc stack">
+ <div class="row">${badge('已发布','green')}<small>v${s.version}　·　${s.approved?'由你确认':'有修订待核对'}</small></div>
+ <h1>${p?'北辰科技':'P1 响应规范'}</h1>
+ ${!s.approved?`<div class="notice amber">补充协议可能改变下列时限。核对前请勿直接用于对外承诺。 ${link('compare','核对变更')}</div>`:''}
+ ${p?`<h3>客户档案</h3><p class="prose">客户编号 BC-01。2026 年服务合同为 C-24，合同覆盖至 12 月 31 日。${cite(0)}${cite(2)}</p>
+ <h3>当前服务约定</h3><p class="prose">P1 级故障的首次响应时限为 <b>${changed()}</b>。${s.approved?`本次调整只适用于 12 月 15 日起登记的工单。${cite(1)}`:cite(0)} 详情见 ${link('wiki-0','P1 响应规范')}</p>
+ <h3>相关工单</h3><p class="prose">12 月 16 日登记工单 #2048，优先级为 P1。${cite(2)}</p>`:
+ `<h3>适用范围</h3><p class="prose">只适用于 ${link('wiki-1','北辰科技')} 合同 C-24 下的 P1 工单。从登记时间起按自然分钟计算，全天适用。${cite(0)}</p>
+ <h3>首次响应时限</h3><p class="prose">${s.approved?`自 2026 年 12 月 15 日起登记的工单，时限为 <b>15 分钟</b>。${cite(1)} 此前登记的工单仍执行原合同的 30 分钟时限。${cite(0)}`:`按原合同，登记后 <b>30 分钟</b> 内首次响应。${cite(0)}`}</p>
+ <h3>未覆盖的情况</h3><p class="prose">P2 工单和故障解决时限需要另行核实，不能沿用首次响应时限。</p>`}
+ <div class="block stack tight"><small class="row">${icon('pin',14)} 人工备注 · 自动整理时保留</small><p>${p?'客户例会由服务经理安排。':'回复时附上工单编号，交接前记录首次响应时间。'}</p></div>
+ <div class="spread wrap rule">${btn('log','版本记录','clock','link')}${btn('check','Wiki 巡检','search','link')}${btn('patch','查看修订对比','swap')}</div></article>
+ <div class="stack"><section class="card pad"><h2>引用原文</h2>${files.map((f,i)=>(i===1&&!s.approved)||(i===2&&!p)?'':item('src-'+i,f.name,f.ref,f.icon,'',f.color)).join('')}</section>
+ <section class="card pad stack"><h2>关联业务对象</h2>${choice(p?'entity-0':'entity-2',p?'北辰科技 · BC-01':'P1 首次响应条款')}${choice('ask','向主 Agent 提问','msg')}${choice('feedback','提出修订','file')}</section></div></div>`
+}
+const entities=[
+ ['客户','北辰科技','users','blue','客户编号','BC-01','按客户编号区分同名公司。',[['名称','北辰科技'],['合同','C-24']]],
+ ['合同','合同 C-24','file','purple','合同编号','C-24','一个合同归属一个客户，可包含多个条款。',[['有效期','2026.01.01 – 12.31'],['客户','BC-01']]],
+ ['条款','首次响应','clock','amber','条款标识','C-24 / P1 / 首次响应','同一范围和时间内只能有一个已确认的时限。',[['适用级别','P1'],['计时方式','自然分钟']]],
+ ['工单','工单 #2048','sheet','green','工单编号','2048','登记时间和级别决定用哪一条约定。',[['登记时间','2026.12.16 09:42'],['优先级','P1']]]
+]
+function model(){
+ const t=s.focus,e=entities[t],a=s.schema
+ const pos=[[19,20],[81,20],[81,80],[19,80]]
+ const edges=[[0,1,'签订'],[1,2,'包含'],[3,2,'适用'],[3,0,'属于']]
+ const net=`<div class="net"><svg class="wires" preserveAspectRatio="none" viewBox="0 0 100 100"><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#9989ff"/></marker></defs>${edges.map(([i,j],k)=>`<path d="${['M35 20H63','M81 33V65','M35 80H63','M19 67V35'][k]}" stroke="${[i,j].includes(t)?'#8c73ef':'#a7afcc'}" marker-end="url(#arrow)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+ ${entities.map(([name,value,g,c],i)=>`<button class="entity ${i===t?'on':''}" aria-pressed="${t===i}" style="left:${pos[i][0]}%;top:${pos[i][1]}%" data-do="node-${i}">${mark(g,c)}<b>${a?name:value}</b><small>${a?entities[i][4]:name}</small></button>`).join('')}
+ ${edges.map(([i,j,n])=>`<span class="edge" style="left:${(pos[i][0]+pos[j][0])/2}%;top:${(pos[i][1]+pos[j][1])/2}%">${n}</span>`).join('')}</div>`
+ return pageHead('业务本体','定义业务里有哪些对象、它们如何关联，以及哪些规则可以用来判断。',select([['instance','实际对象'],['schema','类型定义']],a?'schema':'instance'))+
+ `<div class="split"><div class="stack"><div class="card map"><div class="head"><h2>客户服务关系</h2><span class="right"></span>${badge(a?'类型 v1':'实例视图')}</div>${net}<div class="legend">选择对象查看${a?'字段、关系和约束':'依据、关联记录和适用条件'}</div></div>
+ <div class="card pad stack"><div class="spread"><h2>这条规则能做什么</h2>${badge('只读计算','green')}</div><p class="mini">客户、合同、优先级和生效区间一致时，用登记时间加上有效时限，计算首次响应截止时间。${s.approved?'当前为 09:57。':'存在待核对协议，暂停给出唯一结果。'}</p><div class="flex">${btn('test-rule','验证边界日期','clock')}${link('ask','在会话中查看')}</div></div></div>
+ <section class="card pad stack"><div class="row">${mark(e[2],e[3])}<h2>${a?e[0]:e[1]}</h2></div><p>${e[6]}</p>
+ ${a?facts([['标识字段',e[4]+' · 必填'],['属性',e[7].map(x=>x[0]).join('、')+(t===2?'、起止日期、时限':'')],['关系',edges.filter(([i,j])=>i===t||j===t).map(([i,j,k])=>entities[i][0]+' '+k+' '+entities[j][0]).join('<br>')],['校验',['客户编号唯一','开始日早于结束日','时限为正整数，单位为分钟','登记时间含时区'][t]]]):facts([[e[4],e[5]],...e[7],...(t===2?[['已确认时限',changed()],['候选变更',s.approved?'无':'15 分钟']]:[]),['依据',t===0?cite(0)+cite(2):t===3?cite(2):cite(0)+cite(1)]])}
+ <div class="rule stack tight"><h3>关联内容</h3>${choice('wiki-'+(t===0?1:0),t===0?'北辰科技':'P1 响应规范')}${choice('compare','查看服务约定变更')}</div>${link('schema-note','本体的维护方式')}</section></div>`
+}
+function rights(){
+ return pageHead('使用权限','使用知识与执行业务动作分别授权。')+`<div class="split"><div class="stack"><section class="card pad stack"><h2>谁可以查阅「客户支持」</h2>
+ <div class="row">${art('core',39)}<div class="grow"><b>主 Agent</b><p class="small">你已允许在本工作区检索和引用资料。</p></div>${badge('可引用','green')}</div>
+ <div class="row rule">${art('drop',38)}<div class="grow"><b>值班助理</b><p class="small">已由用户创建 · 可单独授权引用摘要</p></div><button class="switch" role="switch" aria-label="允许值班助理引用已发布的服务约定" aria-checked="${s.allow}" data-do="${s.allow?'revoke':'grant'}"><i></i></button></div>
+ <div class="block stack tight"><b>从值班助理的视角看</b><p class="mini">${!s.allow?'没有此库的使用权。主 Agent 也不能把库中的受限内容转交给它。':s.approved&&s.share===s.version?'可引用北辰科技 2026 年 12 月 15 日至 31 日登记的 P1 工单首次响应时限 15 分钟。看不到合同全文、工单明细和人工备注。':'目前没有可引用的服务约定。'}</p></div>
+ ${s.allow&&s.approved&&s.share!==s.version?btn('grant','核对并分享新版摘要','shield','btn'):''}<small>摘要按版本授权。依据更新后先暂停旧摘要，核对新版后才能继续分享。员工授权不会触发自动派工。</small></section>
+ <section class="card pad stack"><h2>知识不能替你授权</h2><p>任何员工都不能自行发布 Wiki、改本体或扩大可见范围。向业务系统写入、执行命令及调用 MCP 继续遵循各自的授权要求。</p></section></div>
+ <div class="card pad stack"><h2>数据边界</h2>${facts([['工作区','客户支持'],['归属','本机 · 当前账号'],['模型','使用会话所选模型'],['外发范围','仅经授权的相关片段'],['自动同步','关闭']])}<div class="notice amber">知识库权限只约束通过知识服务的读取。文件和终端仍受本机权限影响，敏感资料应放在隔离的宿主中。</div></div></div>`
+}
+function review(){
+ return pageHead('待确认','变更确认后才会影响正式词条和业务判断。',btn('log','版本记录','clock'))+`<div class="tray stack">${s.approved?`<div class="card pad stack"><div class="row green">${icon('done')}<b>目前没有待确认的变更</b></div><p>已确认补充协议，更新了 2 篇 Wiki。未写回工单系统。</p>${choice('q-0','查看变更后的回答')}${choice('log','查看发布记录与回退')}</div>`:change()}<div class="card pad stack"><h2>确认前会检查</h2>${facts([['依据','新旧条款是否指向同一客户、合同和服务级别。'],['生效日期','旧约定保留到新约定生效前，历史工单仍能追溯。'],['影响范围','只改动关联段落，保留人工备注。不会自动联系客户。']])}</div></div>`
+}
+function ask(){
+ return pageHead('会话','主 Agent 根据问题决定是否需要查资料。',btn('home','回到知识库','back'))+`<div class="split"><div>${chat()}</div><div class="stack"><div class="card pad stack"><div class="spread"><h2>本轮依据</h2>${badge('客户支持')}</div><p class="mini">先匹配合同与 P1 条款，${s.q===2?'没有找到适用于 P2 的规定。':s.q===1?'再检查假设日期是否落在调整之前。':'再用登记时间核对生效范围。'}</p>${files.map((f,i)=>i===2&&s.q!==0?'':choice('src-'+i,'['+(i+1)+'] '+f.name)).join('')}${link('model','查看业务关系')}</div>${s.approved?btn('wiki','查看已更新的 Wiki','book'):btn('compare','核对变更','swap','btn')}</div></div>`
+}
+
+
+const dialog=$('dialog')
+function sheet(title,body){
+ dialog.innerHTML=`<div class="spread dhead"><h2 id="drawerTitle">${title}</h2><button class="icon" data-do="close" aria-label="关闭">${icon('close')}</button></div><div class="drawer">${body}</div>`
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
+ dialog.querySelector('input,button').focus()
+}
+function toast(t){clearTimeout(timer);$('#snack').textContent=t;$('#snack').className='on';timer=setTimeout(()=>$('#snack').className='',2600)}
+function view(page=s.page){
+ dialog.close()
+ s.page=page
+ menu()
+ $('#main').innerHTML=({home,wiki,sources,model,rights,review,ask,plan})[s.page]()
+ window.scrollTo(0,0)
+}
+function source(i){
+ const f=files[i]
+ sheet('查看原文',`<div class="row">${mark(f.icon,f.color)}<div class="grow"><h2>${f.full}</h2><small>${f.type}　·　${f.ref}</small></div>${status(i)}</div>
+ <div class="quote"><h3>${f.label}</h3>${f.quote}</div>
+ ${facts([['来源版本','v1 · 本地快照'],[i===2?'登记日期':'约定生效日',f.date],['查看权限','仅当前用户与主 Agent']])}
+ <div class="rule stack tight"><h3>追踪引用</h3>${i<2?choice('compare','对比两份协议'):''}${choice('entity-'+(i===2?3:2),i===2?'工单 #2048':'P1 首次响应条款')}${i===2?choice('q-0','查看这张工单的答复'):choice('wiki','查看 P1 响应规范')}</div>`)
+}
+function compare(){
+ sheet(s.approved?'已确认的变更':'核对服务约定',`<div class="spread"><h2>北辰科技 · P1 首次响应</h2>${badge(state(),s.approved?'green':'amber')}</div>
+ <div>${diff()}<p>仅限合同 C-24，按工单登记时间判断。<b>2026 年 12 月 15 日 00:00</b> 前登记的工单仍适用 30 分钟。</p></div>
+ <div class="stack tight"><h3>核对原文</h3>
+ ${files.slice(0,2).map((f,i)=>`<button data-do="src-${i}" class="block stack tight" style="align-items:flex-start"><span class="row small">${icon('file',15)}${f.name} · ${f.label}${icon('right',14)}</span><span>${f.quote}</span></button>`).join('')}</div>
+ <div><h3>影响范围</h3>${item('patch','2 篇 Wiki','修订相关段落，人工备注保持不变','book')}${item('test-rule','工单 #2048 的截止时间','10:12 → 09:57　·　仅更新推算结果','clock')}${item('rights','值班助理',s.allow?(s.approved&&s.share===s.version?'已分享本版摘要':'新摘要另行确认，未自动分享'):'未获授权，不会收到更新','person')}</div>
+ ${s.approved?btn('log','查看版本记录','clock'):`<div class="decision stack tight"><small>仅更新本库。不会修改原文、发送消息或操作工单。</small><div class="flex">${btn('close','稍后决定')}${btn('approve','确认并更新 2 篇 Wiki','check','btn grow')}</div></div>`}`)
+}
+function patch(){
+ sheet('Wiki 段落对比',`<p>变更依据为补充协议第 2 条。${cite(1)} 以下内容共享同一条业务约定。</p>`+
+ ['P1 响应规范 · 首次响应时限','北辰科技 · 当前服务约定'].map((name,i)=>`<section class="stack tight"><h3>${name}</h3><div class="notice" style="color:var(--red)">− ${i?'P1 首次响应时限为 30 分钟。':'按原合同，登记后 30 分钟内首次响应。'}</div><div class="notice green">＋ ${i?'P1 首次响应时限为 15 分钟，适用于 12 月 15 日起登记的工单。':'自 2026 年 12 月 15 日起登记的工单，时限为 15 分钟。此前登记的工单仍执行原合同的 30 分钟时限。'}</div></section>`).join('')+`<div class="block mini">保留 2 条人工备注、原始文档与历史版本。</div>${btn('compare','返回变更详情','back')}`)
+}
+function log(){
+ sheet('版本记录',`<small>当前版本 v${s.version} · 回退将生成新版本，历史记录不会被覆盖。</small>`+
+ [...s.events,'首次发布 · 原合同约定 30 分钟'].map((event,i)=>`<div class="row">${mark(i?'clock':'done',i?'muted':'green')}<div><b>v${s.version-i}　${event}</b><p class="small">P1 响应规范 · 北辰科技</p></div></div>`).join('')+
+ `${s.approved?`<div class="notice amber">回退将恢复原约定，补充协议重新待确认。已发送的内容和外部动作无法撤回。</div>${btn('undo','回退本次知识变更','back')}`:btn('compare','查看待确认变更','sheet')}`)
+}
+function design(){
+ sheet('本轮设计选择',`<p>这是独立交互稿。所有名字、规则和工单均为虚构，仅在当前页面内切换，刷新后复原。</p>
+ ${facts([['知识库','收录原文、管理权限和检索证据。'],['业务本体','用对象、字段、关系和约束表达业务语义。'],['LLM Wiki','模型提议带引用的段落，确认后生成可阅读、可追溯的词条。']])}
+ <div class="block stack tight"><b>建议的第一版</b><p>本机单人使用，Java 21 和 SQLite。本地检索不依赖模型，沿用已有模型生成修订提议。只允许人确认发布。</p></div>
+ <div class="stack tight">${choice('architecture','技术取舍与集成方式')}${choice('library','如何从一段对话建库？')}${choice('start','第一次建库怎么做？')}${choice('compare','查看变更如何影响员工和回答')}${choice('check','Wiki 如何巡检？')}${choice('schema-note','如何维护本体？')}</div>
+ ${btn('plan','阅读完整方案与调研来源','book','btn')}`)
+}
+function find(){
+ sheet('搜索知识',`<input aria-label="搜索资料、条款和词条" autocomplete="off" placeholder="试试 P1、北辰、合同或 2048"><div id="matches"></div>`)
+ const input=dialog.querySelector('input')
+ const all=[...files.map((f,i)=>['src-'+i,f.full,f.ref,'file',f.quote]),['wiki-0','P1 响应规范','Wiki · v'+s.version,'book','服务时限'],['wiki-1','北辰科技','Wiki · v'+s.version,'book','客户 BC-01'],['entity-2','首次响应','条款 · C-24 / P1','flow','SLA']]
+ if(s.added)all.push(['extra','交接清单','交接清单.md · 仅本地','file','交接前请记录工单编号、首次响应时间和下一位负责人。'])
+ input.oninput=()=>{$('#matches').innerHTML=all.filter(x=>x.slice(1).join(' ').toLowerCase().includes(input.value.trim().toLowerCase())).map(([id,t,d,k])=>item(id,t,d,k)).join('')||'<div class="block">没有匹配项。可尝试客户简称或合同编号。</div>'}
+ input.oninput();input.focus()
+}
+function add(){
+ sheet('添加资料',`<div class="notice purple">此处只展示导入前的选项，不会读取本机文件或调用模型。</div>
+ <div class="block row">${mark('file')}<div><b>交接清单.md</b><p class="small">已选 1 份资料 · 目标库「客户支持」</p></div></div>
+ ${facts([['收录方式','本机只读快照，保留原文位置'],['访问范围','仅你自己，员工默认无权读取'],['外发内容','无'],['模型调用','0 次']])}
+ <p>资料入库后即可本地搜索。生成 Wiki 需要另行选择允许发给模型的片段。</p>
+ ${s.added?btn('extra','已收录 · 查看资料','check'):btn('import','预览仅本地收录','folder','btn')}${link('start','查看首次建库流程')}`)
+}
+function run(id){
+ const [cmd,n]=id.split('-'),i=+n
+ if(sections.some(x=>x[0]===id))return view(id)
+ if(cmd==='src')return source(i)
+ if(cmd==='boundary'){s.boundary=i;return inspect(true)}
+ if(cmd==='onboard')return onboard(n)
+ if(cmd==='node'||cmd==='entity'){s.focus=i;if(cmd==='entity')s.schema=false;return view('model')}
+ if(cmd==='wiki'){s.article=i;return view('wiki')}
+ if(cmd==='q'){s.q=i;return view(s.page==='home'?'home':'ask')}
+ switch(id){
+ case 'instance':case 'schema':s.schema=id==='schema';return view('model')
+ case 'schema-note':return sheet('维护业务本体',`<p>普通使用者可以直接添加资料，先用全文搜索。需要统一叫法、追溯关系或计算时限时，再引入业务本体。</p><div class="block stack"><b>建议新增字段</b>${facts([['对象','条款'],['字段','首次响应时限'],['类型','正整数 · 分钟'],['别名','响应 SLA、首响时长'],['约束','同一合同、级别和生效区间内唯一']])}</div><p>主 Agent 可提出字段、别名和关系。库管理员核对数据样本和受影响的词条后再发布。绑定可执行动作需由宿主开发者注册。</p>${btn('schema','查看类型定义','flow')}`)
+ case 'close':return dialog.close()
+ case 'library':return library()
+ case 'feedback':return feedback()
+ case 'architecture':return architecture()
+ case 'plan':return view('plan')
+ case 'theme':document.documentElement.classList.toggle('dark');menu();return
+ case 'motion':s.muted=!s.muted;document.documentElement.classList.toggle('paused',s.muted);{const button=$('[data-do=motion]');button.setAttribute('aria-label',button.title=(s.muted?'播放':'暂停')+'动效');button.innerHTML=icon(s.muted?'play':'pause',15)}return
+ case 'reset':s=initial();document.documentElement.classList.remove('paused');view();return toast('已恢复到变更确认前')
+ case 'compare':return compare()
+ case 'approve':if(s.approved)return;s.approved=true;s.version++;s.events.unshift('确认补充协议 · 15 分钟');s.q=0;view('home');return toast('2 篇 Wiki 已更新 · 工单未修改')
+ case 'undo':if(!s.approved)return;s.approved=false;s.version++;s.events.unshift('回退修订 · 原约定恢复，补充协议待核对');s.q=0;view('home');return toast('已生成回退版本，待核对变更已恢复')
+ case 'log':return log()
+ case 'find':return find()
+ case 'patch':return patch()
+ case 'test-rule':return inspect()
+ case 'rights':return view('rights')
+ case 'revoke':s.allow=false;s.share=0;view('rights');return toast('已撤销值班助理后续访问权')
+ case 'grant':return sheet('授权值班助理',`<p>只允许该员工读取你核对后批准的服务约定摘要。范围限于「客户支持」。</p>${s.approved?'<div class="quote"><h3>即将分享的摘要 · v'+s.version+'</h3>北辰科技 2026 年 12 月 15 日至 31 日登记的 P1 工单，首次响应时限为 15 分钟。</div>':'<div class="notice amber">目前没有可分享的摘要。后续新增或变更的内容仍需你确认。</div>'}<div class="block">不含原始合同、人工备注、工单明细、待确认内容或修改权限。只有在你允许使用的模型范围内才能引用。</div>${btn('allow','确认授权','shield','btn')}${btn('close','取消')}`)
+ case 'allow':s.allow=true;s.share=s.approved?s.version:0;view('rights');return toast(s.share?'已分享当前版本的摘要':'已授权，尚未分享内容')
+ case 'draft':return sheet('回复草稿',`<p>根据已确认的条款和工单登记时间生成。${cite(1)}${cite(2)}</p><div class="block">您好，工单 #2048 已登记为 P1。我们将于 12 月 16 日 09:57 前首次响应。</div><small>仅显示草稿。未经业务系统校验与单独确认，不会发送给客户。</small>${btn('close','关闭')}`)
+ case 'design':return design()
+ case 'start':return sheet('第一次建立知识库',`<h3>01　选择资料</h3><p>从文件、对话中明确勾选的段落或已授权的业务记录开始。空库没有预置员工和样本数据。</p><h3>02　检查边界</h3><p>选择本地快照、允许谁使用，以及哪些内容可以发送给当前模型。默认只做本地索引。</p><h3>03　确认第一篇 Wiki</h3><p>根据原文提议词条并附上引用。先确认内容，再逐步补充领域对象、关系与约束。建库无需先学本体。</p>${btn('onboard-empty','预览从对话建库','msg','btn')}${btn('add','查看导入前检查','folder')}`)
+ case 'check':return sheet('Wiki 巡检',`<p>本地检查断链、失效引用、版本变更和遗漏的来源。语义冲突检查需要单独授权使用模型。</p>${facts([['受影响的词条',s.approved?'无':'P1 响应规范、北辰科技'],['待确认的修订',s.approved?'0 项':'1 项'],['缺少依据','P2 响应时限'],['未整理资料',s.added?'交接清单.md':'无']])}${choice('q-2','查看缺少依据时的回答')}${choice('compare','核对来源变更')}`)
+ case 'add':return add()
+ case 'import':s.added=true;view('sources');return toast('已预览本地收录，未读取文件')
+ case 'extra':return sheet('交接清单.md',`<div class="quote">交接前请记录工单编号、首次响应时间和下一位负责人。</div><p>本地资料 · 仅自己可查。尚未授权模型读取，不参与自动问答或整理。</p>${btn('sources','返回来源资料','back')}`)
+ }
+}
+document.addEventListener('click',e=>{
+ const target=e.target.closest('[data-do]')
+ if(target)run(target.dataset.do)
+ else if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close()
+})
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();find()}})
+view()
+
+
+function library(){
+ const captions={empty:'仅自己可见，未添加资料',local:'1 条对话摘录 · 仅本机',propose:'1 条摘录 · 1 份草稿',ready:'1 条摘录 · 1 篇 Wiki · 私有'}
+ sheet('我的知识库',`<section class="stack tight"><small>当前工作区</small>
+ ${item('home','客户支持',(s.added?4:3)+' 份资料 · 2 篇 Wiki · '+(s.approved?'已更新':'1 项待核对'),'box',badge('当前'))}
+ ${s.personal==='empty'?'':item('onboard-'+s.personal,'我的工作手册',captions[s.personal],'book',badge('个人','blue'),'blue')}</section>
+ <div class="block stack"><h2>${s.personal==='empty'?'从一句话开始建库':'继续整理工作手册'}</h2>
+ <p>把会话里一条有用的要求存下来。下次写周报，你可以让主 Agent 引用它。</p>
+ ${btn('onboard-'+s.personal,s.personal==='empty'?'预览新建个人库':'打开个人库',s.personal==='empty'?'add':'book','btn')}</div>
+ <small>此页为设计预览。同一工作区可建立多个库，内容和授权各自独立。</small>`)
+}
+function onboard(step){
+ const part='按北京时间统计周一至周日的 Git 进展。已合并的改动写进成果，未合并的 PR 单列为在途。'
+ const summary=`<div class="quote"><h3>你选中的 1 条消息</h3>${part}</div>`
+ const steps=['empty','local','propose','ready']
+ const path=`<div class="progress">${['选取对话','本地收录','核对草稿','个人 Wiki'].map((t,j)=>`<span class="${steps.indexOf(step)>=j?'lit':''}">${t}</span>`).join('')}</div>`
+ const back=btn('library','回到我的知识库','back','link')
+ if(step==='empty')return sheet('新建个人库',`${path}<p>会话中选择「存入知识库」，只收录勾选的内容。你可以先保存，稍后再整理。</p>${summary}
+ ${facts([['新库名称','我的工作手册'],['访问范围','仅自己 · 本机'],['来源','会话「本周进展」· 你的消息'],['模型调用','无']])}
+ <div class="notice purple">不会读取 Git 仓库、收录整段会话或创建员工。</div>${btn('onboard-local','保存到本机','lock','btn')}${back}`)
+ if(step==='local')s.personal='local'
+ if(step==='propose')s.personal='propose'
+ if(step==='ready')s.personal='ready'
+ if(step==='local')return sheet('我的工作手册',`${path}<div class="row green">${icon('done')}<b>已收录，可在库内搜索</b></div>
+ <p>你可以停在这里。若选择整理，只有下方摘录和整理要求会发送给当前模型。</p>${summary}
+ ${facts([['目的','起草「Git 周报规则」'],['模型','DeepSeek · 仅这一次'],['其他数据','不附带会话历史和仓库信息']])}
+ <small>交互稿只切换页面状态，实际调用次数为零。</small>${btn('onboard-propose','允许本次整理','spark','btn')}${back}`)
+ const page=`<article class="card pad stack"><div class="spread"><h2>Git 周报规则</h2>${badge(step==='ready'?'已发布 · v1':'待确认',step==='ready'?'green':'amber')}</div>
+ <p><b>统计周期</b>　按北京时间从周一至周日统计。</p>
+ <p><b>成果</b>　仅列已合并的改动。</p>
+ <p><b>在途</b>　未合并的 PR 单独列出。</p>
+ <details><summary>查看依据 · 你选中的消息</summary><p class="mini">${part}</p></details></article>`
+ if(step==='propose')return sheet('核对第一篇 Wiki',`${path}${page}<p>发布只影响你的个人库。主 Agent 和员工仍然无权读取，使用时可以单独授权。</p>${btn('onboard-ready','确认发布到个人库','check','btn')}${back}`)
+ if(step==='ready')return sheet('我的工作手册',`${path}${page}<div class="block stack tight"><b>在下次会话中使用</b><p>通过输入框的「＋」引用这篇词条，并在发送前确认本次可见的内容和模型。</p></div>${btn('onboard-authorize','预览本次引用','msg','btn')}${back}`)
+ if(step==='authorize')return sheet('仅本轮使用',`<div class="bubble">帮我整理一下周报。</div>${page}
+ ${facts([['允许使用','主 Agent · 本轮 · DeepSeek'],['发给模型','已发布的词条正文和本轮问题'],['排除范围','来源消息、员工及其他知识库']])}
+ ${btn('onboard-answer','确认引用并预览回答','msg','btn')}${back}`)
+ if(step==='answer')return sheet('主 Agent · 本轮引用',`<div class="bubble">帮我整理一下周报。</div>${bot()}
+ <p>我会按北京时间统计周一到周日的进展，把已合并的改动写进成果，未合并的 PR 单列为在途。</p>
+ ${choice('onboard-ready','[1] 我的工作手册 · Git 周报规则','book')}
+ <p>目前只有周报格式。请指定仓库或提供这周的变更记录，我再整理具体内容。</p>
+ <div class="notice purple">此处只引用了规则。没有获取 Git 数据，也没有新增常驻权限。</div>${back}`)
+}
+function inspect(keep=false){
+ const rows=[['12 月 14 日 09:42','30 分钟','10:12'],['12 月 14 日 23:59','30 分钟','次日 00:29'],['12 月 15 日 00:00','15 分钟','00:15'],['12 月 16 日 09:42','15 分钟','09:57']]
+ const j=s.boundary,[date,limit,due]=rows[j]
+ const pending=j>1&&!s.approved
+ sheet('日期边界检查',`<p>固定北辰科技、合同 C-24 和 P1 级别。选择登记时间，检查补充协议的适用范围。</p>
+ <div class="times">${rows.map(([day],i)=>`<button data-do="boundary-${i}" aria-pressed="${i===j}">${day}</button>`).join('')}</div>
+ <section class="card pad stack"><div class="spread wrap"><h2>${date}</h2>${badge(pending?'按候选条款估算':'已确认',pending?'amber':'green')}</div><small>2026 年 · 北京时间 · 按自然分钟计算</small>
+ ${facts([['判断',j<2?'早于生效时间':'到达或晚于生效时间'],['适用依据',j<2?'原合同第 4.2 条 '+cite(0):'补充协议第 2 条 '+cite(1)],['时限',limit]])}
+ <div class="block after"><small>首次响应截止时间</small><h1>${due}</h1></div></section>
+ <div class="notice ${pending?'amber':'green'}">${pending?'补充协议尚待核对，不把估算当作正式承诺。':'同一时间只适用一个已确认的时限。'}这条约定只覆盖该客户的 P1 工单。</div>${btn('compare','查看新旧约定','book')}`)
+ if(keep)dialog.querySelector('[data-do=boundary-'+j+']').focus({preventScroll:true})
+}
+function feedback(){
+ sheet('提出修订',`<p>你可以把一段有疑问的内容标给主 Agent，并附上新的依据。确认前保留原文。</p>
+ <section class="block stack tight"><b>${s.article?'北辰科技':'P1 响应规范'} · v${s.version}</b><p>首次响应时限为 ${changed()}。</p></section>
+ <div class="quote"><h3>审核意见</h3>请核对这条时限的生效日期，区分调整前后登记的工单。</div>
+ ${s.approved?`<p>这项调整已经发布，可以核对记录或回退。</p>${choice('log','查看版本记录')}`:`<p>已有关联的补充协议和一份待核对的修订。可以直接检查它的依据。</p>${choice('compare','核对现有修订')}`}`)
+}
+function architecture(){
+ sheet('技术取舍与集成方式',`<h2>先做可验证的本地知识库</h2>
+ ${facts([['运行','沿用 Java 21 宿主、Electron 与 React。'],['存储','SQLite 在同一事务内发布约定和关联词条。'],['检索','编号精确查找、中文全文检索与已授权的关系查询。'],['整理','DeepSeek 按需生成候选内容，引用必须能定位原文。'],['业务规则','由宿主校验输入和计算时间，模型只解释结果。']])}
+ <div class="block stack tight"><b>Java 与 Vue 3 集成</b><p>业务系统可注册只读来源、对象映射和校验器。Vue 3 可嵌入引用、词条与核对面板。写回业务系统仍走原有审批。</p></div>
+ <h3>需要用数据验证后再加</h3><p>相似语义检索、复杂 PDF 解析、图数据库与跨文档推理按需接入。</p>
+ ${btn('plan','阅读完整方案与调研来源','book','btn')}`)
+}
+
+function plan(){
+ const el=$('#report').content
+ const toc=[...el.querySelectorAll('h2')].map(h=>`<a href="#${h.id}">${h.textContent}</a>`).join('')
+ return `<div class="reading"><div class="card pad stack chapter-list"><h2>方案目录</h2>${toc}${btn('home','回到交互稿','back','soft')}</div><article class="card pad reading-body">${$('#report').innerHTML}<div class="rule">${btn('home','回到交互稿','back','btn')}</div></article></div>`
+}</script></body></html>

@@ -40,7 +40,7 @@ public class AssemblePlayground {
             add(out,"licenses/JAgent.txt",Files.readAllBytes(Path.of("LICENSE")));
             add(out,"licenses/Vue.txt",Files.readAllBytes(Path.of("sdk/vue/node_modules/vue/LICENSE")));
             try (var notices = Files.list(Path.of("third-party"))) {
-                for (var file : notices.filter(p->p.getFileName().toString().startsWith("jackson-")).sorted().toList())
+                for (var file : notices.filter(p -> p.getFileName().toString().matches("(jackson|sqlite-jdbc)-.*")).sorted().toList())
                     add(out,"licenses/"+file.getFileName(), Files.readAllBytes(file));
             }
             try (var files = Files.walk(web)) {

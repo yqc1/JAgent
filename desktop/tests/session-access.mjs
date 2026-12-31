@@ -166,6 +166,9 @@ await personalWindow(async (ui) => {
     await access('请求批准').waitFor()
     await send('检查环境')
     await button('拒绝').waitFor()
+    await page
+      .locator('.auto-progress[data-phase="quiet"] .crew-worker[data-approval="true"][data-route="still"]')
+      .waitFor()
     await snap('access-employee-approval')
     await set('请求批准', '完全访问')
     await page
@@ -176,7 +179,9 @@ await personalWindow(async (ui) => {
     await click('拒绝')
     await answered('操作已拒绝，未收到交付')
     await page.locator('.auto-progress summary').filter({ hasText: '操作被拒绝' }).click()
-    await page.locator('.crew-node[data-state="denied"]').waitFor()
+    await page
+      .locator('.auto-progress[data-phase="quiet"] .crew-worker[data-state="denied"][data-route="still"]')
+      .waitFor()
     await snap('access-denied')
     await page.locator('.turn-grant').waitFor({ state: 'hidden' })
     await click('新会话')

@@ -12,6 +12,11 @@
   <dependencies>
     <dependency>
       <groupId>dev.jagent</groupId>
+      <artifactId>jagent-knowledge</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.jagent</groupId>
       <artifactId>jagent-business</artifactId>
       <version>${project.version}</version>
     </dependency>

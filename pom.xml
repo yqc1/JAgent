@@ -16,6 +16,7 @@
     <module>jagent-models</module>
     <module>jagent-tools</module>
     <module>jagent-mcp</module>
+    <module>jagent-knowledge</module>
     <module>jagent-testing</module>
     <module>jagent-spring-boot-starter</module>
     <module>jagent-server</module>

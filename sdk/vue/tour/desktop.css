@@ -192,6 +192,15 @@
   background: #ffffff12;
   border-color: #ffffff55;
 }
+.d-home .d-start {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 14px;
+  color: #c4b6ff;
+}
+.d-home .d-start:hover {
+  text-decoration: underline;
+}
 .d-home small {
   display: block;
   font-size: 13px;
@@ -404,6 +413,12 @@
   background: #050508de;
   backdrop-filter: blur(14px);
 }
+.d-media video {
+  width: min(1120px, 94vw);
+  aspect-ratio: 16 / 9;
+  background: #101116;
+}
+.d-media video,
 .d-media img {
   display: block;
   max-width: 94vw;

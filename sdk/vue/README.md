@@ -431,6 +431,31 @@ const snapshot = await api.call('run', { id }, { signal: controller.signal })
 
 其余变量包括 `--jagent-surface`、`--jagent-text`、`--jagent-muted`、`--jagent-border`、`--jagent-subtle`、`--jagent-font-size`、`--jagent-padding`、`--jagent-list-height` 和 `--jagent-feed-height`。组件使用容器查询适配业务侧栏和窄屏。建议使用支持容器查询和 `light-dark()` 的现代浏览器。
 
+## 嵌入知识核对面板
+
+源码预览提供 `JAgentKnowledgeReview`、`JAgentKnowledgeCitation` 和 `useKnowledgeReview`。已有项目只需绑定当前获准的库、修订和请求函数。[完整 Vue 组件](example/KnowledgeReviewPanel.vue) 包含同源请求、CSRF 令牌和原业务单据的扩展按钮。
+
+```vue
+<JAgentKnowledgeReview
+  :client="client"
+  :library="review.library"
+  :draft="review.draft"
+  :scope-key="review.accessRevision"
+  :can-publish="review.canPublish"
+  @published="onPublished"
+/>
+```
+
+用 `createKnowledgeClient((operation, input) => …)` 适配宿主现有请求层。业务服务器根据登录身份、租户和审批任务创建 Java 端的 `KnowledgeReviewAccess`。示例的 `/api/reviews/{draft}/{operation}` 由宿主路由实现，处理 `review`、`read`、`publish` 三个操作。不要把桌面控制令牌、模型密钥或知识库管理接口交给浏览器。
+
+组件默认只读。服务端还需逐次校验核对、查原文和发布权限。用户、组织、授权范围或当前身份版本变化时更新 `scopeKey`，旧响应会被丢弃。传入 `locale="en"` 切换英文。可用 `source-actions` 自定义来源跳转，`impact` 自定义记录对照，`actions` 和 `published` 扩展操作区或完成态。业务跳转应重新按身份解析记录主键。
+
+单独展示一处引文时，给 `JAgentKnowledgeCitation` 传入 `client`、`library`、`scopeKey` 和 `reference`。引用编号和原文片段可用 `number`、`quote` 提供。第一次展开时才请求原文。完整接入和验证指南见 JAgent 源码中的 `docs/knowledge.md`。
+
+核对超过 8 条记录时，面板按主键和结果筛选、分页显示。换页后仍保留已勾选的案例，服务端发布时核对全部记录。主机同时切换库、修订和权限时，组件先清除上次内容，再读取新任务。
+
+在完整 JAgent 源码中构建 Java 服务与 Vue 包后，可在 `sdk/vue` 运行 `npm run test:knowledge-host`。它将压缩包安装到一个独立项目，经由浏览器和本机 Java 服务核对两份真实的 npm 依赖清单。
+
 ## 无打包工具的宿主
 
 将 Vue 3.5 的全局运行时和包内的 `dist/jagent-vue.global.js`、`dist/style.css` 部署在自己的静态资源目录。下例用渲染函数挂载，避免在浏览器编译模板。

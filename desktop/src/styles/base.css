@@ -295,9 +295,10 @@
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ja *,
-  .ja *:before,
-  .ja *:after {
+  /* Only the collaboration artwork can explicitly opt in on a reduced-motion desktop. */
+  .ja :not(.crew[data-motion='on'] *),
+  .ja :not(.crew[data-motion='on'] *)::before,
+  .ja :not(.crew[data-motion='on'] *)::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;

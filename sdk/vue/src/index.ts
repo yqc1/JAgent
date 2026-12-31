@@ -11,6 +11,13 @@ import Chat from './JAgentChat.vue'
 import Panel from './JAgentPanel.vue'
 import Board from './JAgentBoard.vue'
 import Review from './JAgentTeamReview.vue'
+import JAgentKnowledgeReview from './JAgentKnowledgeReview.vue'
+import JAgentKnowledgeCitation from './JAgentKnowledgeCitation.vue'
+export { JAgentKnowledgeReview, JAgentKnowledgeCitation }
+export { useKnowledgeReview } from './useKnowledge'
+export type { KnowledgeReviewProps, KnowledgeCitationProps, KnowledgeProps } from './useKnowledge'
+export { createKnowledgeClient } from '../../shared/knowledge'
+export type * from '../../shared/knowledge'
 export const JAgentTeamReview: typeof Review = /* @__PURE__ */ scoped(Review, 'JAgentTeamReview')
 export { useTeamReview, type TeamReviewProps } from './useTeamReview'
 import Activity from './JAgentActivity.vue'
@@ -34,6 +41,8 @@ export const JAgentPlugin = {
       JAgentPanel,
       JAgentBoard,
       JAgentTeamReview,
+      JAgentKnowledgeReview,
+      JAgentKnowledgeCitation,
       JAgentActivity,
       JAgentRun,
     }

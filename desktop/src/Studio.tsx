@@ -1,5 +1,5 @@
 import { AgentSymbols } from './AgentArt'
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Context, load, useDesk, useWorkbench, type Page, type Props } from './controller'
 import { Brand, Button, cx, Empty, errorText, Face, Hit, IB, Icon, Modal, Options, states } from './ui'
 import { Graph } from './Graph'
@@ -12,6 +12,7 @@ import { Dialogs } from './Dialogs'
 import { Inspector } from './Inspector'
 
 type Data = Awaited<ReturnType<typeof load>>
+const Knowledge = lazy(async () => ({ default: (await import('./knowledge/Knowledge')).Knowledge }))
 
 export function Studio(props: Props) {
   const [data, setData] = useState<Data>()
@@ -77,6 +78,7 @@ function Sidebar() {
     setMode,
     pending,
     approvals,
+    knowledge,
     sessions,
     sessionTitle,
     chatKey,
@@ -91,6 +93,7 @@ function Sidebar() {
   const [onlyPending, setOnlyPending] = useState(false)
   const visibleBoards = boards.filter((b) => !runtime.personal || b.id !== 'welcome' || b.tasks > 0)
   const count =
+    knowledge.queue.length +
     pending.length +
     approvals.length +
     Number(board.data.approval === 'pending') +
@@ -156,6 +159,7 @@ function Sidebar() {
           count ? <span className="badge amber">{count}</span> : null,
         )}
         {runtime.personal && nav('我的员工', 'users', () => go('employees'), page === 'employees')}
+        {runtime.personal && nav('知识库', 'book', () => knowledge.open(), page === 'knowledge')}
         {nav('Agent 与技能', 'blocks', () => go('agents'), page === 'agents')}
         {nav('模型与服务', 'cube', () => {
           if (compact) close()
@@ -377,9 +381,10 @@ function Topbar() {
     chatKey,
     sent,
   } = useDesk()
-  const personalChat = runtime.personal && (page === 'chat' || page === 'employees')
+  const personalChat = runtime.personal && (page === 'chat' || page === 'employees' || page === 'knowledge')
   const sections: Partial<Record<Page, string>> = {
     employees: '我的员工',
+    knowledge: '知识库',
     messages: '通信中心',
     inbox: '待我处理',
     agents: 'Agent 与技能',
@@ -496,6 +501,18 @@ function Body() {
       return <History />
     case 'employees':
       return <Employees />
+    case 'knowledge':
+      return (
+        <Suspense
+          fallback={
+            <div role="status" className="kb-loading">
+              正在打开本机知识库…
+            </div>
+          }
+        >
+          <Knowledge />
+        </Suspense>
+      )
     case 'agents':
       return <Library />
   }

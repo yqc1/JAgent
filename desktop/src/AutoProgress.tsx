@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon } from './ui'
-import { AgentArt, FlowLines } from './AgentArt'
+import { Icon, vars } from './ui'
+import { AgentArt } from './AgentArt'
+import { useDesk } from './controller'
+import { CrewScene } from './CrewScene'
+import { crewReport, routeFor } from './crew-motion'
 import { localTool } from './local-capabilities'
 import type { AutoStep, StepStatus } from './auto-team'
 import './styles/crew.css'
+import './styles/crew-motion.css'
 
 export type WorkPanel = { target: HTMLDivElement | null; toggle: () => void }
 type Actions = { stop: () => void; take?(): void; busy: boolean }
@@ -21,14 +25,52 @@ const statuses: Record<StepStatus, [string, string]> = {
 
 function description(t: AutoStep) {
   if (t.status === 'running')
-    return t.awaiting ? '等你批准' : (t.tool && localTool(t.tool)?.label) || '正在处理'
+    return t.awaiting ? '等你批准' : (t.toolActive && t.tool && localTool(t.tool)?.label) || '正在处理'
   if (t.status === 'waiting') return t.after.length ? '等待上游交付' : '准备中'
   return statuses[t.status][0]
 }
 
+// Stop compositor work for expanded cards above the visible chat and hidden windows.
+function useSurface() {
+  const [visible, set] = useState(false)
+  const observe = useCallback((node: HTMLElement | null) => {
+    if (!node) return
+    let inView = false
+    const sync = () => set(inView && !document.hidden)
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting
+      sync()
+    })
+    observer.observe(node)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+  return { visible, observe }
+}
+
+function MotionToggle() {
+  const { crewMotion } = useDesk()
+  const label = crewMotion.enabled ? '暂停协作动效' : '开启协作动效'
+  return (
+    <button
+      type="button"
+      className="crew-details crew-motion-toggle"
+      aria-label={label}
+      title={label + ' · 不影响任务执行'}
+      onClick={() => crewMotion.change(crewMotion.enabled ? 'off' : 'on')}
+    >
+      <Icon name={crewMotion.enabled ? 'pause' : 'play'} stroke={2} />
+      <span>动效</span>
+    </button>
+  )
+}
+
 function Orb({ index, step }: { index: number; step?: AutoStep }) {
   return (
-    <span className="orb-shell">
+    <span className="orb-shell" style={vars({ '--drift': -index * 0.83 + 's' })}>
       {!step && (
         <>
           <span className="ring" />
@@ -37,7 +79,11 @@ function Orb({ index, step }: { index: number; step?: AutoStep }) {
       )}
       <AgentArt index={index} />
       {step && (
-        <span className="agent-flag" data-state={step.status}>
+        <span
+          className="agent-flag"
+          data-state={step.status}
+          data-approval={step.awaiting && step.status === 'running'}
+        >
           <Icon name={step.awaiting && step.status === 'running' ? 'shield' : statuses[step.status][1]} />
         </span>
       )}
@@ -74,67 +120,54 @@ function Controls({ actions }: { actions?: Actions }) {
   )
 }
 
-function report(tasks: AutoStep[], live: boolean, interrupted: boolean) {
-  const done = tasks.filter((t) => t.status === 'done').length
-  const active = tasks.filter((t) => t.status === 'running')
-  const stopped = tasks.some((t) => t.status === 'stopped')
-  const summary = stopped
-    ? '已停止'
-    : interrupted
-      ? '本轮未完成'
-      : done === tasks.length
-        ? live
-          ? '主 Agent 正在汇总'
-          : '协作完成'
-        : active.some((t) => t.awaiting)
-          ? '等待批准'
-          : active.length > 1
-            ? '并行处理中'
-            : active.length
-              ? '正在协作'
-              : tasks.some((t) => t.status === 'denied')
-                ? '操作被拒绝'
-                : live
-                  ? '正在协作'
-                  : done
-                    ? '部分任务未完成'
-                    : '未完成交付'
-  return { done, summary }
-}
-
 export function AutoProgress({
   tasks,
+  reveal = false,
   live = false,
   interrupted = false,
+  leadWaiting = false,
   panel,
   actions,
 }: {
   tasks: AutoStep[]
+  reveal?: boolean
   live?: boolean
   interrupted?: boolean
+  leadWaiting?: boolean
   panel?: WorkPanel
   actions?: Actions
 }) {
+  const { crewMotion, theme } = useDesk()
+  const [hovered, highlight] = useState(-1)
+  const { visible, observe } = useSurface()
   const [selected, pick] = useState<string>()
   const [showMore, expand] = useState(false)
-  const [history, unfold] = useState(false)
+  const [history, unfold] = useState(reveal)
   const panelHead = useRef<HTMLButtonElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const wasSplit = useRef(false)
+  const brief = useRef<HTMLElement>(null)
   const rail = panel?.target
   useEffect(() => {
     if (rail) panelHead.current?.focus({ preventScroll: true })
-    else if (
-      trigger.current?.isConnected &&
-      document.activeElement === document.body &&
-      trigger.current.matches('[data-return]')
-    ) {
-      trigger.current.removeAttribute('data-return')
-      trigger.current.focus({ preventScroll: true })
+    else if (wasSplit.current && document.activeElement === document.body) {
+      const origin = trigger.current ?? brief.current
+      origin?.focus({ preventScroll: true })
     }
+    wasSplit.current = !!rail
   }, [rail])
   if (!tasks.length) return null
-  const { done, summary } = report(tasks, live, interrupted)
-  const speaking = tasks.find((t) => t.status === 'running') ?? tasks[0]
+  const { done, summary, mainStatus, phase } = crewReport(tasks, live, interrupted, leadWaiting)
+  const motion = {
+    'data-phase': phase,
+    'data-motion': crewMotion.enabled ? 'on' : 'off',
+    'data-suspended': visible ? undefined : true,
+  }
+  const animate = crewMotion.enabled && visible && phase !== 'quiet'
+  const speaking =
+    tasks.find((t) => t.status === 'running' && t.awaiting) ??
+    tasks.find((t) => t.status === 'running') ??
+    tasks[0]
   const current = tasks.find((s) => s.id === selected) ?? speaking
   const dependencies = (step: AutoStep) =>
     step.after.map((id) => tasks.find((t) => t.id === id)?.title).join('、')
@@ -144,7 +177,7 @@ export function AutoProgress({
   }
   const header = (
     <>
-      <Icon name="flow" size={16} />
+      <Icon name={phase === 'settled' ? 'done' : 'flow'} size={16} />
       <b>{live ? '自动协作' : summary}</b>
       <span>{live ? summary : tasks.map((t) => t.title).join('、')}</span>
       <small>
@@ -152,15 +185,8 @@ export function AutoProgress({
       </small>
     </>
   )
-  const stacking = [...tasks] as (AutoStep | undefined)[]
-  stacking.splice(Math.floor(tasks.length / 2), 0, undefined)
-  const mainStatus = live
-    ? done === tasks.length
-      ? '正在汇总'
-      : '统筹与汇总'
-    : done === tasks.length && !interrupted
-      ? '汇总完成'
-      : summary
+  const lanes = tasks.map((t) => routeFor(t, phase))
+  const selectedIndex = showMore ? tasks.indexOf(current) : -1
   const details = (
     <div className="crew-more">
       <div className="r gap8 crew-tabs" aria-label="查看员工分工">
@@ -202,17 +228,20 @@ export function AutoProgress({
     </div>
   )
   const toggle = () => {
-    if (trigger.current) trigger.current.dataset.return = ''
+    highlight(-1)
     panel?.toggle()
   }
   const record = (
     <section className="mission" aria-label="协作进度">
       <div className="flight-head">
-        <b role="status">
-          <Icon name="flow" />
-          {summary}
-        </b>
-        <div className="r gap10">
+        {(live || interrupted) && (
+          <b role="status">
+            <Icon name="flow" />
+            {summary}
+          </b>
+        )}
+        <div className="r crew-menu">
+          {phase !== 'quiet' && <MotionToggle />}
           <button
             type="button"
             className="crew-details"
@@ -237,37 +266,60 @@ export function AutoProgress({
           )}
         </div>
       </div>
-      <div
-        className="constellation"
-        style={{ gridTemplateColumns: 'repeat(' + stacking.length + ',minmax(0,1fr))' }}
-        data-count={tasks.length}
-      >
-        <FlowLines />
-        {stacking.map((t) => {
-          const index = t ? tasks.indexOf(t) + 1 : 0
-          const name = t ? t.title : '主 Agent'
-          const status = t ? description(t) : mainStatus
-          return (
-            <button
-              type="button"
-              key={t?.id ?? 'main'}
-              className={'crew-node ' + (!t ? 'node-main' : index % 2 ? 'node-a' : 'node-b')}
-              title={name + ' · ' + status}
-              aria-pressed={showMore && !!t && t.id === current.id}
-              data-state={t?.status}
-              onClick={() => (t ? choose(t) : expand(!showMore))}
-            >
-              <Orb index={index} step={t} />
-              <strong className="clip">{name}</strong>
-              <small className="clip">{status}</small>
-            </button>
-          )
-        })}
+      <div className="constellation" ref={observe} data-count={tasks.length}>
+        <CrewScene
+          lanes={lanes}
+          animate={animate}
+          dark={theme === 'dark'}
+          highlighted={hovered < 0 ? selectedIndex : hovered}
+        />
+        <button
+          type="button"
+          className="crew-node node-main"
+          onClick={() => expand(!showMore)}
+          aria-expanded={showMore}
+          title="查看主 Agent 的分工"
+        >
+          <Orb index={0} />
+          <strong>主 Agent</strong>
+          <small>{mainStatus}</small>
+        </button>
+        <div className="crew-workers">
+          {tasks.map((t, i) => {
+            const status = description(t)
+            return (
+              <button
+                type="button"
+                key={t.id}
+                className="crew-node crew-worker"
+                title={t.title + ' · ' + status + (t.after.length ? ' · 依赖 ' + dependencies(t) : '')}
+                aria-pressed={i === selectedIndex}
+                data-state={t.status}
+                data-approval={t.status === 'running' && !!t.awaiting}
+                data-route={lanes[i]}
+                onMouseEnter={() => highlight(i)}
+                onMouseLeave={() => highlight(-1)}
+                onFocus={() => highlight(i)}
+                onBlur={() => highlight(-1)}
+                onClick={() => (i === selectedIndex ? expand(false) : choose(t))}
+              >
+                <Orb index={i + 1} step={t} />
+                <strong className="clip">{t.title}</strong>
+                <small className="clip">{status}</small>
+                <Icon name={i === selectedIndex ? 'down' : 'right'} size={13} />
+              </button>
+            )
+          })}
+        </div>
       </div>
       {showMore && details}
       <div className="flight-note">
         <span className="progress-note">
-          <i className="stage-status" />
+          <span className="crew-meter" aria-hidden="true">
+            {tasks.map((t) => (
+              <i key={t.id} data-state={t.status} data-approval={t.status === 'running' && !!t.awaiting} />
+            ))}
+          </span>
           已交付 {done} / {tasks.length} 项
         </span>
         <div className="flight-actions">
@@ -289,7 +341,7 @@ export function AutoProgress({
     </section>
   )
   return (
-    <div className="crew auto-progress" data-live={live}>
+    <div className="crew auto-progress" data-live={live} {...motion}>
       {rail && panel ? (
         <>
           <button type="button" className="crew-brief" onClick={toggle} title="回到会话内协作">
@@ -297,12 +349,21 @@ export function AutoProgress({
             <Icon name="panel" />
           </button>
           {createPortal(
-            <aside className="crew crew-panel" data-live={live} aria-label="员工动态">
+            <aside
+              className="crew crew-panel"
+              data-live={live}
+              aria-label="员工动态"
+              ref={observe}
+              {...motion}
+            >
               <div className="split crew-panel-title">
                 <b>员工动态</b>
-                <button type="button" ref={panelHead} aria-label="关闭员工动态分栏" onClick={toggle}>
-                  <Icon name="close" />
-                </button>
+                <div className="r gap6">
+                  {phase !== 'quiet' && <MotionToggle />}
+                  <button type="button" ref={panelHead} aria-label="关闭员工动态分栏" onClick={toggle}>
+                    <Icon name="close" />
+                  </button>
+                </div>
               </div>
               <div className="crew-scroll box-scroll">
                 <div className="node-main crew-lead">
@@ -312,7 +373,12 @@ export function AutoProgress({
                 </div>
                 <ol className="crew-list">
                   {tasks.map((t, i) => (
-                    <li key={t.id} data-state={t.status}>
+                    <li
+                      key={t.id}
+                      data-state={t.status}
+                      data-route={routeFor(t, phase)}
+                      style={vars({ '--drift': -(i + 1) * 0.83 + 's' })}
+                    >
                       <button
                         type="button"
                         aria-expanded={showMore && t.id === current.id}
@@ -346,8 +412,8 @@ export function AutoProgress({
       ) : live || interrupted ? (
         record
       ) : (
-        <details open={history} onToggle={(e) => unfold(e.currentTarget.open)}>
-          <summary className="crew-brief">
+        <details className="crew-history" open={history} onToggle={(e) => unfold(e.currentTarget.open)}>
+          <summary className="crew-brief" ref={brief}>
             {header}
             <Icon name="down" size={15} />
           </summary>

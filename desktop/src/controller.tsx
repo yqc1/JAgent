@@ -1,4 +1,5 @@
 import type { PermissionLevel } from '../shared/permissions'
+import { useKnowledgeDesk } from './knowledge/desk'
 import { labelSession } from '../../sdk/shared/sessions'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
@@ -25,7 +26,8 @@ import { loadEmployees, useRoster } from './web/roster'
 import type { Employee, EmployeeIdea } from '../shared/employees'
 import type { WebEmployee, WebMode } from '../shared/web-employee'
 
-export type Page = 'employees' | 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' | 'history'
+export type Page =
+  'employees' | 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' | 'history' | 'knowledge'
 export type Inspector = 'summary' | 'config' | 'messages'
 export type Overlay =
   | {
@@ -138,7 +140,23 @@ function initialTask(view: View) {
       ?.id ?? ''
   )
 }
+type CrewMotion = 'system' | 'on' | 'off'
+
+function useCrewMotion() {
+  const reduced = useMedia('(prefers-reduced-motion: reduce)')
+  const [preference, set] = useState<CrewMotion>(() => {
+    const saved = localStorage.getItem('crew-motion')
+    return saved === 'on' || saved === 'off' ? saved : 'system'
+  })
+  function change(next: CrewMotion) {
+    set(next)
+    localStorage.setItem('crew-motion', next)
+  }
+  return { preference, change, enabled: preference === 'system' ? !reduced : preference === 'on' }
+}
+
 export function useWorkbench(props: Props, initial: Initial) {
+  const crewMotion = useCrewMotion()
   const { runtime } = props
   const roster = useRoster(runtime, initial.employees)
   const refreshRoster = roster.refresh
@@ -201,7 +219,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     return board.tasks.length && last === 'team' ? 'team' : 'chat'
   })
   useEffect(() => {
-    if (page === 'employees') void refreshRoster()
+    if (page === 'employees' || page === 'knowledge') void refreshRoster()
   }, [page, refreshRoster])
   useEffect(() => {
     if (runtime.personal && (page === 'chat' || page === 'team'))
@@ -238,6 +256,7 @@ export function useWorkbench(props: Props, initial: Initial) {
   }, [autoKey, autoTeam, runtime.personal])
   const [chatKey, setChatKey] = useState(() => runtime.arrivalKey ?? newSessionId())
   const session = selectedSession ?? (sessions.includes(chatKey) ? chatKey : undefined)
+  const knowledge = useKnowledgeDesk(runtime, page, go, session ?? chatKey)
   const [chatDrafts, setChatDrafts] = useState(
     () => props.notes.get(runtime.namespace) ?? new Map<string, ChatNote>(),
   )
@@ -642,6 +661,7 @@ export function useWorkbench(props: Props, initial: Initial) {
   }
   return {
     ...props,
+    crewMotion,
     switchFolder,
     roster,
     board,
@@ -662,6 +682,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     boards: catalog.boards,
     planners: catalog.planners ?? [],
     page,
+    knowledge,
     go,
     panel,
     showPanel,

@@ -405,6 +405,7 @@ export interface Session {
     text: string
     calls?: { id: string; name: string }[]
     callId?: string | null
+    localReferences?: string[]
   }[]
 }
 export interface SessionSummary {

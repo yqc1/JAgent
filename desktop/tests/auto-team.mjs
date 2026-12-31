@@ -26,6 +26,7 @@ const final =
 const calls = []
 const errors = []
 const release = Promise.withResolvers()
+const synthesis = Promise.withResolvers()
 let slow = 0
 const server = createServer(async (req, res) => {
   let raw = ''
@@ -81,6 +82,7 @@ const server = createServer(async (req, res) => {
         reports.tasks.map((t) => t.text),
         replies,
       )
+      await synthesis.promise
       message = answer(final)
     } else {
       assert(
@@ -171,12 +173,62 @@ try {
   assert.equal(await page.locator('.result-copy').filter({ hasText: '"employee"' }).count(), 0)
   assert.equal(await page.getByRole('dialog').count(), 0)
   assert(await automation.isDisabled())
+  assert.deepEqual(
+    await card.locator('.crew-worker').evaluateAll((nodes) => nodes.map((n) => n.dataset.route)),
+    ['send', 'send', 'still'],
+  )
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('.auto-progress[data-motion="on"]:not([data-suspended]) canvas').waitFor()
+  const canvasChanges = () =>
+    card.locator('canvas').evaluate(async (el) => {
+      // Hidden desktop windows can throttle their frame clock independently
+      // of timers. Compare rendered frames after the resize observer ran.
+      const tick = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      await tick()
+      const start = await tick()
+      const before = el.toDataURL()
+      let time = start
+      do {
+        time = await tick()
+        if (before !== el.toDataURL()) return true
+      } while (time - start < 120)
+      return false
+    })
+  assert.equal(await canvasChanges(), true)
   await snap('auto-live')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('.auto-progress[data-motion="off"]').waitFor()
+  assert.equal(await canvasChanges(), false)
+  await click('开启协作动效')
+  await page.waitForFunction(() =>
+    document
+      .querySelector('.crew .agent-body')
+      ?.getAnimations()
+      .some((a) => a.playState === 'running'),
+  )
+  assert.equal(await canvasChanges(), true)
+  await click('暂停协作动效')
+  await page.locator('.auto-progress[data-motion="off"]').waitFor()
+  assert.equal(await canvasChanges(), false)
+  assert.equal(calls.length, 4)
+  await click('开启协作动效')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await click('展开员工动态分栏')
   await page.locator('.crew-panel').waitFor()
   assert.equal(await page.locator('.crew-list li').count(), 3)
   await snap('auto-side')
-  await click('关闭员工动态分栏')
+  const focused = (label) =>
+    page.waitForFunction((text) => document.activeElement?.getAttribute('aria-label') === text, label)
+  await focused('关闭员工动态分栏')
+  await page.keyboard.press('Enter')
+  await focused('展开员工动态分栏')
+  await page.keyboard.press('Enter')
+  await focused('关闭员工动态分栏')
+  await page.keyboard.press('Escape')
+  await focused('展开员工动态分栏')
+  console.log(
+    'PASS · directed links, system and explicit motion choices, pause without cancellation, panel keyboard focus',
+  )
   await card.locator('.crew-node').first().waitFor()
   await resize(860, 600)
   await page.waitForFunction(() => {
@@ -187,6 +239,11 @@ try {
   assert(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   await snap('auto-small')
   release.resolve()
+  await page
+    .locator('.auto-progress[data-phase="collecting"] .crew-worker[data-route="return"]')
+    .nth(2)
+    .waitFor()
+  synthesis.resolve()
   await page.locator('.agent-chat').getByText('建议先确认未来一年的平均席位数。', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   assert.equal(calls.length, 6)
@@ -196,12 +253,19 @@ try {
   assert.equal(latest.usage.modelCalls, 5)
   assert.equal(latest.usage.toolCalls, 1)
   await resize(1334, 852)
+  await card.locator('details[open]').waitFor()
+  await card.locator('.crew-worker[data-route="delivered"]').nth(2).waitFor()
+  await card.locator('.crew-node[data-state="done"]').nth(2).waitFor()
+  await card.locator('summary').click()
+  await card.locator('.mission').waitFor({ state: 'hidden' })
   await card.locator('summary').click()
   await card.locator('.crew-node[data-state="done"]').nth(2).waitFor()
   assert.equal(await card.locator('.crew-node[data-state="done"]').count(), 3)
-  await card.locator('.crew-node').first().click()
+  await card.locator('.crew-worker').first().click()
   await card.getByText(replies[0], { exact: true }).waitFor()
   await snap('auto-result')
+  await click('暂停协作动效')
+  assert.equal(await card.getAttribute('data-motion'), 'off')
   await click('自动协作')
   assert.equal(await automation.getAttribute('aria-pressed'), 'false')
   await chat.fill('独立回答')
@@ -232,7 +296,8 @@ try {
   await ui.field('会话输入').waitFor()
   assert.equal(await ui.button('自动协作').getAttribute('aria-pressed'), 'false')
   await ui.page.locator('aside .thread').filter({ hasText: '比较两种订阅' }).first().click()
-  await ui.page.locator('.auto-progress').waitFor()
+  await ui.page.locator('.auto-progress[data-motion="off"]').waitFor()
+  assert.equal(await ui.page.locator('.auto-progress canvas').count(), 0)
   await ui.page.locator('.auto-progress summary').click()
   await ui.page.locator('.auto-progress .crew-node[data-state="done"]').nth(2).waitFor()
   assert.equal(await ui.page.locator('.auto-progress .crew-node[data-state="done"]').count(), 3)
@@ -248,6 +313,7 @@ try {
   throw error
 } finally {
   release.resolve()
+  synthesis.resolve()
   await ui?.close()
   server.closeAllConnections()
   server.close()

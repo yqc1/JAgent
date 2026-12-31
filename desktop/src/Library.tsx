@@ -187,9 +187,10 @@ export function Library() {
 }
 
 export function Inbox() {
-  const { pending, approvals, board, library, inspect, openRun, boards, switchBoard, go, label } = useDesk()
+  const { pending, approvals, board, library, inspect, openRun, boards, switchBoard, go, label, knowledge } =
+    useDesk()
   const other = boards.filter((b) => b.id !== board.id && b.pending)
-  const count = pending.length + approvals.length
+  const count = pending.length + approvals.length + knowledge.queue.length
   return (
     <div className="library box-scroll">
       <div className="page-limit narrow stack gap20">
@@ -204,6 +205,21 @@ export function Inbox() {
             通信中心
           </Button>
         </div>
+        {!!knowledge.queue.length && <h4>知识库 · 待核对</h4>}
+        {knowledge.queue.map((item) => (
+          <Hit key={item.draft} className="desk-item" onClick={() => knowledge.open(item)}>
+            <span className="square purple">
+              <Icon name="book" />
+            </span>
+            <div className="stack tight grow">
+              <b>{item.title}</b>
+              <small>
+                {item.name} · {item.stale ? '依据已变化' : 'Wiki 修订草稿'}
+              </small>
+            </div>
+            <Icon name="right" />
+          </Hit>
+        ))}
         {!!approvals.length && <h4>工具审批 · 当前服务</h4>}
         {approvals.map(({ run, approval }) => (
           <Hit className="desk-item" key={approval.id} onClick={() => openRun(run.id)}>

@@ -10,6 +10,7 @@ public final class Agent implements Worker {
     private final Model model;
     private final int maxSteps;
     private final HistoryPolicy history;
+    private final List<String> localReferences;
     private final Map<String, Tool> tools;
     private final List<Tool.Spec> specs;
 
@@ -19,6 +20,7 @@ public final class Agent implements Worker {
         model = Objects.requireNonNull(builder.model, "A model is required");
         maxSteps = builder.maxSteps;
         history = builder.history;
+        localReferences = builder.localReferences;
         var prompt = new StringJoiner("\n\n");
         if (!instructions.isEmpty()) prompt.add(instructions);
         for (var tool : builder.tools.values()) {
@@ -40,7 +42,8 @@ public final class Agent implements Worker {
 
     /** Derive a task-local agent while preserving the host model, system instructions and history policy. */
     public Builder restrictedTo(Collection<String> allowed, java.util.function.UnaryOperator<Tool> decorate) {
-        var builder = builder().name(name).model(model).instructions(instructions).maxSteps(maxSteps).history(history);
+        var builder = builder().name(name).model(model).instructions(instructions).maxSteps(maxSteps).history(history)
+                .localReferences(localReferences);
         for (String id : allowed) {
             var original = tools.get(id);
             if (original == null) throw new IllegalArgumentException("Unknown capability");
@@ -75,7 +78,9 @@ public final class Agent implements Worker {
 
     private String respond(String task, RunContext context, List<Message> initial,
                            com.fasterxml.jackson.databind.JsonNode data) throws Exception {
-        var previous = modelHistory(context.history());
+        // The one-turn grant covers the selected material and this question only. A different
+        // model may have been used for earlier turns in the same conversation.
+        var previous = localReferences.isEmpty() ? modelHistory(context.history()) : List.<Message>of();
         var selected = List.copyOf(history.select(previous));
         if (!selected.equals(previous)) {
             context.emit(RunEvent.Type.CONTEXT_COMPACTED, Map.of("before", previous.size(), "after", selected.size()));
@@ -97,6 +102,8 @@ public final class Agent implements Worker {
                 turn.add(Message.user(task));
                 turn.addAll(initial);
                 turn.addAll(messages.subList(selected.size() + 1, messages.size()));
+                if (!localReferences.isEmpty()) turn.replaceAll(m ->
+                        new Message(m.role(), m.text(), m.calls(), m.callId(), null, localReferences));
                 context.remember(turn);
                 return answer.text();
             }
@@ -118,6 +125,8 @@ public final class Agent implements Worker {
         var visible = new ArrayList<Message>();
         for (int i = 0; i < history.size(); i++) {
             var message = history.get(i);
+            // A host-authorized one-turn attachment must never become ambient authority on a later turn or fork.
+            if (!message.localReferences().isEmpty()) continue;
             if (message.calls().size() == 1 && message.text().isEmpty() && i + 1 < history.size()) {
                 String id = message.calls().getFirst().id();
                 if (id.startsWith(RunContext.HOST_CALL) && id.equals(history.get(i + 1).callId())) {
@@ -136,6 +145,13 @@ public final class Agent implements Worker {
         private Model model;
         private int maxSteps = 16;
         private HistoryPolicy history = HistoryPolicy.compact(64_000);
+        private List<String> localReferences = List.of();
+
+        /** Keep a local transcript with opaque reference IDs, excluding this entire turn from future model prompts. */
+        public Builder localReferences(List<String> refs) {
+            this.localReferences = List.copyOf(refs);
+            return this;
+        }
         private final Map<String, Tool> tools = new LinkedHashMap<>();
 
         private Builder() {}

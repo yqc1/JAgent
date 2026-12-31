@@ -1,5 +1,7 @@
 package dev.jagent.server;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.jagent.knowledge.KnowledgeSpace;
 import dev.jagent.core.*;
 import dev.jagent.business.*;
 import dev.jagent.team.AutoTeam;
@@ -49,6 +51,40 @@ public final class Backend implements AutoCloseable {
     private BoardLibrary library;
     private BoardService collaboration;
     private EmployeeDirectory directory;
+    private KnowledgeSpace knowledge;
+
+    public Backend knowledge(KnowledgeSpace value) {
+        if (knowledge != null) throw new IllegalStateException("Knowledge space already configured");
+        knowledge = Objects.requireNonNull(value);
+        return this;
+    }
+
+    public KnowledgeSpace knowledge() {
+        if (knowledge == null) throw new NoSuchElementException();
+        return knowledge;
+    }
+
+    RunHandle submitKnowledge(String task, String session, String model, DesktopAccess access, JsonNode scope)
+            throws Exception {
+        if (directory == null || !(library instanceof ConfiguredLibrary bindings) || session == null)
+            throw new IllegalArgumentException("A personal workspace and session are required");
+        Names.check(session);
+        String alias = model == null ? bindings.defaultModel("assistant") : Names.check(model);
+        if (!(bindings.bound("assistant",alias) instanceof Agent assistant))
+            throw new IllegalArgumentException("Expected a main agent");
+        var turn = knowledge().forTurn(access.scope(assistant), scope, session, alias, access != DesktopAccess.READ);
+        Worker target;
+        if (turn.employee().isEmpty()) target = turn.reader();
+        else {
+            var employee = directory.read().entries().stream()
+                    .filter(e -> e.active() && e.id().equals(turn.employee())).findFirst().orElseThrow();
+            var assignment = employee.assignment();
+            String brief = assignment.brief() + "\n\n" + turn.summary();
+            if (brief.length() > 2400) throw new IllegalStateException("员工职责与授权摘要合计超过 2400 字，请缩短摘要");
+            target = new AutoTeam(turn.agent(),List.of(new AutoTeam.Employee(assignment.id(),assignment.name(),brief)));
+        }
+        return start("assistant",target,task,session,options.withPolicy(access.policy(options.policy())),alias);
+    }
 
     Backend directory(EmployeeDirectory value) {
         this.directory = value;
@@ -319,6 +355,7 @@ public final class Backend implements AutoCloseable {
             boards = collaboration;
         }
         if (boards != null) boards.close();
+        if (knowledge != null) knowledge.close();
         synchronized (this) {
             runs.values().forEach(r -> r.handle().cancel());
         }

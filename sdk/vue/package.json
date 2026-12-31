@@ -23,6 +23,7 @@
   ],
   "files": [
     "dist",
+    "example/KnowledgeReviewPanel.vue",
     "README.md",
     "LICENSE",
     "style.css.d.ts"
@@ -63,6 +64,7 @@
     "test:widget": "node tests/widget.mjs",
     "test:flow": "node tests/flow.mjs",
     "test:consumer": "node tests/consumer.mjs",
+    "test:knowledge-host": "node tests/knowledge-host.mjs",
     "test:deepseek": "node tests/deepseek.mjs",
     "test:widget:deepseek": "node tests/deepseek.mjs --widget",
     "stage:spring": "node scripts/spring.mjs",

@@ -105,7 +105,9 @@ export function includeRuntime(dir) {
   }
   const notices = join(dir, 'third-party')
   mkdirSync(notices, { recursive: true })
-  for (const name of readdirSync(join(repo, 'third-party')).filter((f) => f.startsWith('jackson-'))) {
+  for (const name of readdirSync(join(repo, 'third-party')).filter(
+    (f) => f.startsWith('jackson-') || f.startsWith('sqlite-jdbc-'),
+  )) {
     copyFileSync(join(repo, 'third-party', name), join(notices, name))
   }
   copyFileSync(join(root, 'node_modules/vue/LICENSE'), join(notices, 'vue-LICENSE.txt'))

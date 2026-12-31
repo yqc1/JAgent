@@ -27,6 +27,7 @@ import './styles/account.css'
 import './styles/access.css'
 import './styles/chat.css'
 import './web/web.css'
+import './knowledge/knowledge.css'
 
 type Mode = 'light' | 'dark' | 'system'
 function App() {

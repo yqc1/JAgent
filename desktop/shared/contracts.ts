@@ -7,9 +7,18 @@ export interface EmployeeSnapshot {
 }
 
 export interface Methods extends Omit<ApiMethods, 'act' | 'start'> {
+  knowledge: [
+    {
+      namespace: string
+      operation: import('../../sdk/shared/knowledge').KnowledgeOperation
+      input: Record<string, unknown>
+    },
+    unknown,
+  ]
   start: [
     ApiMethods['start'][0] & {
       displayedAccess?: import('./permissions').PermissionLevel
+      knowledge?: import('../../sdk/shared/knowledge').KnowledgeScope & { namespace: string }
       webEmployees?: import('./web-employee').WebProfile[]
     },
     ApiMethods['start'][1],
@@ -48,6 +57,7 @@ export interface Bridge {
   cliGuide(): Promise<void>
   identity(action: import('./identity').IdentityAction): Promise<import('./identity').IdentityState>
   pickLocal(kind: import('./local').LocalKind): Promise<import('./local').Picks | null>
+  pickKnowledgeFile(namespace: string, database: boolean): Promise<string | null>
   openLocal(request: import('./local').LocalRequest | null): Promise<Runtime>
   sessionAccess(
     namespace: string,

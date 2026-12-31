@@ -122,7 +122,7 @@ async function run(ui, picture = async () => {}) {
   assert.equal(calls.length, 8)
   assert.equal(batch.filter((b) => b.messages.at(-1).content.includes('只核对财务风险')).length, 1)
   assert.equal(batch.filter((b) => b.messages.at(-1).content.includes('核对本周工作')).length, 1)
-  await page.locator('.auto-progress summary').last().click()
+  await page.locator('.auto-progress details[open]').last().waitFor()
   await picture('reports')
   await chat.fill('请只派给 @财务助理 整理周报')
   const recipient = page.getByText('本次仅可指派', { exact: false })

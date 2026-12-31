@@ -71,11 +71,31 @@ public final class LocalApi implements AutoCloseable {
         }
     }
 
-    private void route(HttpExchange x) throws IOException, InterruptedException {
+    private boolean desktopAuthorized(HttpExchange x) {
+        var proof = x.getRequestHeaders().getFirst("X-JAgent-Desktop-Grant");
+        return proof != null && desktopAuthority != null &&
+                MessageDigest.isEqual(desktopAuthority, proof.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void route(HttpExchange x) throws Exception {
         String verb = x.getRequestMethod();
         String path = x.getRequestURI().getRawPath();
         if (!path.startsWith("/v1/") || path.contains("%") || path.contains("//")) throw new NoSuchElementException();
         var parts = path.substring(4).split("/", -1);
+        if (parts.length == 2 && "knowledge".equals(parts[0]) && verb.equals("POST")) {
+            if (!desktopAuthorized(x)) { error(x,403,"此操作需要当前桌面账号授权"); return; }
+            try {
+                reply(x,200,backend.knowledge().execute(Names.check(parts[1]),body(x)));
+            } catch (java.nio.file.NoSuchFileException e) {
+                error(x,404,"工作区文件不存在，请核对相对路径");
+            } catch (java.sql.SQLException e) {
+                error(x,409,"知识数据读写失败，请检查磁盘空间、文件格式和占用情况");
+            } catch (InterruptedException e) {
+                error(x,409,"操作已取消");
+                Thread.currentThread().interrupt();
+            }
+            return;
+        }
         if ("POST".equals(verb) && "/v1/plans".equals(path)) {
             var request = body(x);
             try {
@@ -124,14 +144,17 @@ public final class LocalApi implements AutoCloseable {
             if (body.has("autoTeam") && !body.get("autoTeam").isBoolean())
                 throw new IllegalArgumentException("Use boolean autoTeam");
             var access = DesktopAccess.ASK;
-            if (body.has("desktopAccess") || body.has("webEmployees")) {
-                var proof = x.getRequestHeaders().getFirst("X-JAgent-Desktop-Grant");
-                if (proof == null || desktopAuthority == null ||
-                        !MessageDigest.isEqual(desktopAuthority, proof.getBytes(StandardCharsets.UTF_8)))
+            if (body.has("desktopAccess") || body.has("webEmployees") || body.has("knowledge")) {
+                if (!desktopAuthorized(x))
                     throw new IllegalArgumentException("Desktop authorization required");
                 if (body.has("desktopAccess")) access = DesktopAccess.parse(required(body, "desktopAccess"));
             }
-            var handle = backend.submit(worker, required(body, "task"), session, model, reference,
+            if (body.has("knowledge") && (!worker.equals("assistant") || reference != null || body.has("employees")
+                    || body.has("webEmployees") || body.path("autoTeam").asBoolean()))
+                throw new IllegalArgumentException("Use one scoped knowledge turn");
+            var handle = body.has("knowledge")
+                    ? backend.submitKnowledge(required(body,"task"),session,model,access,body.get("knowledge"))
+                    : backend.submit(worker, required(body, "task"), session, model, reference,
                     body.path("autoTeam").booleanValue(), employees(body), access,
                     DesktopCollaboration.WebProfile.parse(body.get("webEmployees")));
             x.getResponseHeaders().set("Location", "/v1/runs/" + handle.id());

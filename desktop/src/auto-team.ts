@@ -10,6 +10,7 @@ export type AutoStep = {
   text: string
   assignment?: string
   tool?: string
+  toolActive?: boolean
   awaiting?: boolean
 }
 type Message = Session['messages'][number]
@@ -116,18 +117,52 @@ export function transcript(messages: Message[], includeHiring = false): ChatItem
   return visible
 }
 
+// Keep the same React key and split-panel index as the 60-message window
+// advances or expands. Relative indexes can leak a selection into the next turn.
+export function chatWindow(messages: ChatItem[], older: number) {
+  const first = Math.max(0, messages.length - 60 - older)
+  let teamCount = 0
+  const rows: { message: ChatItem; index: number; teamIndex: number }[] = []
+  messages.forEach((message, index) => {
+    if (index >= first) rows.push({ message, index, teamIndex: teamCount })
+    if (message.team) teamCount++
+  })
+  return { rows, teamCount, hasMore: first > 0 }
+}
+
 // Preserve the small worker lifecycle and the terminal denial, even if tools
 // from a different branch produce hundreds of events before this run ends.
 export function retainTeamEvents(timeline: RunEvent[]) {
   const start = timeline.length - 200
   if (start <= 0) return timeline
+  // A quieter worker may be waiting for approval while a sibling fills the
+  // window. Keep its last open request, never an unbounded approval log.
+  const pending = new Map<string, RunEvent>()
+  for (const event of timeline) {
+    if (!/\/auto\/t[1-4]$/.test(event.path)) continue
+    if (event.type === 'APPROVAL_REQUESTED') pending.set(event.path, event)
+    if (event.type === 'APPROVAL_RESOLVED' || event.type === 'TOOL_FINISHED') pending.delete(event.path)
+  }
   return timeline.filter(
     (e, i) =>
       i >= start ||
       e.type === 'TEAM_PLANNED' ||
+      pending.get(e.path) === e ||
       (/\/auto\/t[1-4]$/.test(e.path) &&
         (['WORKER_STARTED', 'WORKER_FAILED', 'WORKER_FINISHED', 'NODE_SKIPPED'].includes(e.type) ||
           (e.type === 'TOOL_FINISHED' && e.data.status === 'denied'))),
+  )
+}
+
+// The authoritative snapshot may arrive just before or after the event batch.
+export function leadAwaiting(timeline: RunEvent[], path: string, approvals: readonly { path: string }[]) {
+  if (approvals.some((a) => a.path === path)) return true
+  return (
+    timeline.findLast(
+      (e) =>
+        e.path === path &&
+        (e.type === 'APPROVAL_REQUESTED' || e.type === 'APPROVAL_RESOLVED' || e.type === 'TOOL_FINISHED'),
+    )?.type === 'APPROVAL_REQUESTED'
   )
 }
 
@@ -136,6 +171,7 @@ export function liveSteps(
   ended: boolean,
   deltas: Record<string, string> = {},
   outputs: { path: string; text: string }[] = [],
+  approvals: readonly { path: string }[] = [],
 ): AutoStep[] {
   const plan = timeline.find((e) => e.type === 'TEAM_PLANNED')
   if (!plan) return []
@@ -144,7 +180,11 @@ export function liveSteps(
     if (e.sequence <= plan.sequence) continue
     const task = tasks.find((t) => e.path === plan.path + '/' + t.id)
     if (!task) continue
-    if (e.type === 'TOOL_REQUESTED' && typeof e.data.tool === 'string') task.tool = e.data.tool
+    if (e.type === 'TOOL_REQUESTED' && typeof e.data.tool === 'string') {
+      task.tool = e.data.tool
+      task.toolActive = true
+    }
+    if (e.type === 'TOOL_FINISHED' && task.toolActive) task.toolActive = false
     if (e.type === 'APPROVAL_REQUESTED') task.awaiting = true
     if (e.type === 'APPROVAL_RESOLVED' || e.type === 'TOOL_FINISHED') task.awaiting = false
     if (e.type === 'WORKER_STARTED') task.status = 'running'
@@ -157,6 +197,7 @@ export function liveSteps(
   }
   for (const t of tasks) {
     const path = plan.path + '/' + t.id
+    if (!ended && t.status === 'running' && approvals.some((a) => a.path === path)) t.awaiting = true
     t.text = outputs.find((o) => o.path === path)?.text ?? deltas[path] ?? ''
     if (ended && (t.status === 'waiting' || t.status === 'running')) t.status = 'stopped'
   }

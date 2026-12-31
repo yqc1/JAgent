@@ -75,7 +75,7 @@ export async function checkAutomaticChat(ui) {
         if (children.length) {
           const progress = page.locator('.auto-progress').last()
           await progress.waitFor()
-          if (await progress.locator('summary').count()) await progress.locator('summary').click()
+          if (await progress.locator('details:not([open])').count()) await progress.locator('summary').click()
           await progress
             .locator('.crew-node[data-state="done"]')
             .nth(children.length - 1)

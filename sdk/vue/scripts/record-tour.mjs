@@ -141,4 +141,5 @@ for (const name of [
 ]) {
   copyFileSync(join(repo, 'docs/images/' + name + '.png'), join(site, name + '.png'))
 }
+copyFileSync(join(repo, 'docs/images/desktop-motion.webm'), join(site, 'desktop-motion.webm'))
 copyFileSync(join(repo, 'desktop/assets/brand-64.png'), join(site, 'brand.png'))

@@ -12,6 +12,8 @@ A new personal profile contains just the main agent. Add assistants manually or 
 
 [![Two parallel workers, followed by review](images/desktop-auto-live.png)](images/desktop-auto-side.png)
 
+Each link follows the corresponding employee’s run events. A pending decision or dependency stops that link while independent work can continue. When every employee finishes, the links reverse during synthesis and settle on delivery. A refusal, failure or cancellation never produces a successful handoff animation. Opening a past report does not issue a model request.
+
 ## Desktop tools
 
 The main agent proposes one `delegate_tasks` call with a list of assignments. Each `employee` is a one-based reference into this turn’s candidates. The `after` array contains earlier task positions. The scheduler rejects duplicate workers, unknown references, forward dependencies and repeat dispatches. It checks the roster before dispatch, then rechecks the individual profile before each employee model call and tool execution, including after approval. Independent tasks continue if another branch fails. A refusal ends that branch and skips dependent work.

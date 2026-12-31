@@ -3,6 +3,7 @@ package dev.jagent.server;
 import dev.jagent.core.*;
 import dev.jagent.business.*;
 import dev.jagent.mcp.McpClient;
+import dev.jagent.knowledge.KnowledgeSpace;
 import dev.jagent.server.samples.EvidenceReview;
 import dev.jagent.server.samples.StockReview;
 import dev.jagent.team.review.ReviewLibrary;
@@ -53,6 +54,21 @@ public final class Application implements AutoCloseable {
                     .profile(new Backend.Profile("configured", "", bindings))
                     .library(new ConfiguredLibrary(catalog.workers(), config, available))
                     .directory(directory);
+            if (directory != null) {
+                var desktop = config.desktop();
+                Path git = desktop.git() == null ? null : Path.of(desktop.git());
+                var destinations = new HashMap<String,String>();
+                config.models().forEach((alias, spec) -> destinations.put(alias, Json.write(List.of(
+                        Objects.toString(spec.provider(),"openai"), Objects.toString(spec.model(),""),
+                        Objects.toString(spec.endpoint(),"")))));
+                app.backend.knowledge(new KnowledgeSpace(base.resolve(desktop.directory()),
+                        base.resolve(config.workspace()), git, available, () -> {
+                    var people = new LinkedHashMap<String,String>();
+                    for (var employee : directory.read().entries())
+                        if (employee.active()) people.put(employee.id(),Json.write(employee));
+                    return people;
+                }, destinations));
+            }
             return app;
         } catch (Exception e) {
             app.close();

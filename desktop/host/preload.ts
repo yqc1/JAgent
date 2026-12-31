@@ -19,6 +19,7 @@ const api: Bridge = {
   },
   identity: (action) => ipcRenderer.invoke('account:github', action),
   pickLocal: (kind) => ipcRenderer.invoke('local:choose', kind),
+  pickKnowledgeFile: (namespace, database) => ipcRenderer.invoke('knowledge:choose', namespace, database),
   openLocal: (request) => ipcRenderer.invoke('local:open', request),
   sessionAccess: (namespace, session, level) =>
     ipcRenderer.invoke('local:permission', namespace, session, level),

@@ -16,6 +16,10 @@ try {
   assert.ok(!existsSync(join(packed, 'node_modules/vue')))
   assert.ok(!existsSync(join(packed, 'src')))
   assert.ok(existsSync(join(packed, 'style.css.d.ts')))
+  writeFileSync(
+    join(host, 'example', 'KnowledgeReviewPanel.vue'),
+    readFileSync(join(packed, 'example', 'KnowledgeReviewPanel.vue')),
+  )
   const compiler = JSON.parse(readFileSync(join(host, 'tsconfig.json'), 'utf8')).compilerOptions
   assert.deepEqual(compiler.types, [])
   assert.equal(compiler.noUncheckedSideEffectImports, true)
@@ -45,7 +49,7 @@ try {
   // No vite/client or wildcard module declaration. Check the standalone public imports too.
   writeFileSync(
     join(host, 'example', 'StrictImport.ts'),
-    "import '@jagent/vue/style.css'\nexport { JAgentTeamReview, JAgentWidget, mountJAgentWidget } from '@jagent/vue'\n",
+    "import '@jagent/vue/style.css'\nexport { JAgentTeamReview, JAgentWidget, mountJAgentWidget, createKnowledgeClient, JAgentKnowledgeReview, JAgentKnowledgeCitation, useKnowledgeReview } from '@jagent/vue'\n",
   )
   npm(host, 'run', 'build')
   console.log(

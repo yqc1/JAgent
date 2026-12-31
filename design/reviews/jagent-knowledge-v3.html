@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>JAgent · 知识库 · 代码仓库来源设计评审</title>
+<style>
+#jagent-repo{
+ color-scheme:light dark;container:repo / inline-size;isolation:isolate;
+ --rp-bg:light-dark(#f7f8fc,#10121c);--rp-base:light-dark(#fff,#1c1f2b);--rp-fg:light-dark(#1c2032,#f2f4ff);--rp-body:light-dark(#404961,#d7def1);--rp-sub:light-dark(#646d84,#a9b3cf);--rp-line:light-dark(#e0e4f0,#343b52);--rp-focus:light-dark(#6042da,#bfaeff);--rp-fill:light-dark(#f1eeff,#312c54);--rp-blue:light-dark(#1363ba,#8cc9ff);--rp-ok:light-dark(#007461,#72dfc6);--rp-bad:light-dark(#ae304f,#ff92ac);--rp-amber:light-dark(#94520d,#ffd08c);
+ color:var(--rp-fg);font:14px/1.62 'Segoe UI','Microsoft YaHei UI','PingFang SC',system-ui,sans-serif;text-align:left
+}
+#jagent-repo[data-skin=dark]{color-scheme:dark}#jagent-repo[data-skin=light]{color-scheme:light}
+#jagent-repo *{box-sizing:border-box}
+#jagent-repo :is(h1,h2,h3,p,small,b,strong,code,dd,dt,pre,dl,label){font:inherit;color:inherit;margin:0;letter-spacing:normal}
+#jagent-repo :is(b,h1,h2,h3,strong){font-weight:620;line-height:1.48}
+#jagent-repo h1{font-size:23px;letter-spacing:-.02em}
+#jagent-repo h2{font-size:17px}
+#jagent-repo h3{font-size:14px;display:flex;gap:8px;align-items:center}
+#jagent-repo small{display:block;font-size:12px;line-height:1.55;color:var(--rp-sub)}
+#jagent-repo p{color:var(--rp-sub);font-size:13px;line-height:1.7;margin-top:4px;overflow-wrap:anywhere}
+#jagent-repo code,#jagent-repo pre{font:12px/1.6 Consolas,'SFMono-Regular',monospace;color:var(--rp-sub);overflow-wrap:anywhere;white-space:pre-wrap}
+#jagent-repo svg{display:block;flex:none}
+#jagent-repo .crew-symbols{position:absolute;width:0;height:0;pointer-events:none}
+#jagent-repo .rs-app{display:block;background:var(--rp-bg);border:1px solid var(--rp-line);border-radius:17px;overflow:clip}
+#jagent-repo .rs-live{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+#jagent-repo :is(header,.rs-id,.rs-crumb,nav,.rs-split,.rs-links,.rs-actions,.rs-log,.rs-url){display:flex;align-items:center;gap:10px}
+#jagent-repo header{background:var(--rp-base);padding:13px clamp(16px,3cqw,32px);gap:14px}
+#jagent-repo .rs-id{font-size:18px;gap:7px}
+#jagent-repo .brand{width:23px;height:23px;color:var(--rp-focus)}
+#jagent-repo .rs-crumb{border-left:1px solid var(--rp-line);padding-left:15px;color:var(--rp-body);font-size:13px}
+#jagent-repo .rs-crumb span{color:var(--rp-sub)}
+#jagent-repo header small{margin-left:auto}
+#jagent-repo nav{background:var(--rp-base);padding:1px clamp(14px,3cqw,32px) 12px;gap:6px;border-bottom:1px solid var(--rp-line)}
+#jagent-repo button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:9px;margin:0;padding:0;background:none;font:inherit;font-size:13px;line-height:1.6;color:inherit;vertical-align:middle;text-align:left;transition:background-color .15s,border-color .15s,color .15s}
+#jagent-repo .rs-tab{padding:8px 14px;color:var(--rp-body)}
+#jagent-repo .rs-tab[aria-pressed=true]{background:var(--rp-fill);color:var(--rp-focus);font-weight:600}
+#jagent-repo .rs-soft{color:var(--rp-body);background:var(--rp-base);border:1px solid var(--rp-line);padding:7px 12px;font-weight:500}
+#jagent-repo .rs-icon{padding:7px;display:flex;color:var(--rp-sub)}
+#jagent-repo :is(.rs-tab,.rs-icon,.rs-soft):hover{background:var(--rp-fill);color:var(--rp-focus)}
+#jagent-repo .rs-primary{padding:10px 15px;background:linear-gradient(120deg,#7152e7,#5a3cd1);color:#fff;font-weight:570;box-shadow:0 4px 8px #5031be14}
+#jagent-repo .rs-primary:hover{background:#5130c7}
+#jagent-repo button:disabled{opacity:.45;box-shadow:none}
+#jagent-repo .rs-link{color:var(--rp-focus);gap:4px;font-size:12.5px;min-height:26px;align-self:flex-start}
+#jagent-repo .rs-link:hover{text-decoration:underline}
+#jagent-repo [data-work]{padding:clamp(18px,2.5cqw,30px) clamp(18px,3cqw,32px) clamp(21px,3cqw,32px)}
+#jagent-repo .rs-split{justify-content:space-between;flex-wrap:wrap;gap:8px}
+#jagent-repo :is(.rs-actions,.rs-links){flex-wrap:wrap;gap:9px}
+#jagent-repo .rs-actions{justify-content:flex-end}
+#jagent-repo .rs-body{margin-top:20px;display:grid;grid-template-columns:minmax(0,.89fr) minmax(0,1.12fr);gap:18px}
+#jagent-repo .rs-pane{min-width:0;display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:17px;background:var(--rp-base);border:1px solid var(--rp-line);box-shadow:0 4px 16px #23275204}
+#jagent-repo .rs-divider{height:1px;background:var(--rp-line);margin-block:3px}
+#jagent-repo .rs-url{border-radius:10px;background:var(--rp-bg);padding:12px 11px;gap:7px}
+#jagent-repo .rs-url code{color:var(--rp-body)}
+#jagent-repo .rs-hint{display:flex;gap:8px;align-items:flex-start;color:var(--rp-sub);font-size:12px;line-height:1.72}
+#jagent-repo .rs-hint svg{margin-top:3px}
+#jagent-repo .rs-hint:is(.ok,.warning){padding:11px 13px;border-radius:10px;background:color-mix(in srgb,currentColor 7%,transparent);color:var(--rp-ok);font-size:13px}
+#jagent-repo .rs-hint.warning{color:var(--rp-amber)}
+#jagent-repo .rs-chip{display:inline-flex;line-height:1.5;white-space:nowrap;align-items:center;justify-content:center;background:color-mix(in srgb,currentColor 9%,transparent);padding:3px 8px;color:var(--rp-focus);border-radius:7px;font-size:12px;font-weight:540}
+#jagent-repo .rs-chip.blue{color:var(--rp-blue)}
+#jagent-repo .rs-chip.green{color:var(--rp-ok)}
+#jagent-repo .rs-chip.gray{color:var(--rp-sub)}
+#jagent-repo .rs-chip.red{color:var(--rp-bad)}
+#jagent-repo .rs-chip.amber{color:var(--rp-amber)}
+#jagent-repo .rs-picker{position:relative;z-index:4}
+#jagent-repo .rs-pick{border:1px solid var(--rp-line);border-radius:11px;gap:9px;padding:11px 12px;width:100%;font-size:14px;font-weight:550;color:var(--rp-body)}
+#jagent-repo .rs-pick:where(:hover,[aria-expanded=true]){border-color:var(--rp-focus);box-shadow:0 0 0 3px var(--rp-fill)}
+#jagent-repo .rs-pick>svg:first-child{color:var(--rp-focus)}
+#jagent-repo .rs-pick>svg:last-child{margin-left:auto}
+#jagent-repo .rs-select{position:absolute;width:100%;left:0;top:calc(100% + 7px);background:var(--rp-base);border-radius:14px;padding:6px;border:1px solid var(--rp-line);box-shadow:0 12px 35px #1e1c4523,0 2px 5px #231c4d0a}
+#jagent-repo .rs-select>small{padding:6px 9px 8px}
+#jagent-repo .rs-option{display:flex;width:100%;justify-content:flex-start;padding:8px 10px;gap:10px}
+#jagent-repo .rs-option:hover{background:var(--rp-bg)}
+#jagent-repo .rs-option[aria-pressed=true]{color:var(--rp-focus);background:var(--rp-fill)}
+#jagent-repo .rs-option .rs-chip{margin-left:auto}
+#jagent-repo .rs-option small{font-size:11px}
+#jagent-repo .rs-scope{display:flex;flex-direction:column;gap:5px}
+#jagent-repo .rs-scope label{display:flex;align-items:center;gap:10px;padding:7px 0;color:var(--rp-body);font-size:13px}
+#jagent-repo input[type=checkbox]{flex:none;margin:0;width:16px;height:16px;accent-color:var(--rp-focus)}
+#jagent-repo .rs-scope code{margin-left:auto}
+#jagent-repo .rs-focus{padding:0;gap:0}
+#jagent-repo .rs-focus>.rs-split,#jagent-repo .rs-focus>.rs-actions,#jagent-repo .rs-focus>.rs-hint,#jagent-repo .rs-focus>.rs-stack{margin:18px 22px 0}
+#jagent-repo .rs-focus>.rs-entry{padding:15px 0;margin-inline:22px;width:calc(100% - 44px)}
+#jagent-repo .rs-focus>.rs-actions{margin:12px 22px 20px}
+#jagent-repo .rs-flow{isolation:isolate;position:relative;background:radial-gradient(ellipse at 56% 66%,light-dark(#e3defe,#382e61),transparent 52%),linear-gradient(105deg,light-dark(#f0f8ff,#19243a),light-dark(#f6f3ff,#25233d));border-bottom:1px solid var(--rp-line);border-radius:16px 16px 0 0;padding:17px 22px 18px}
+#jagent-repo .rs-flow::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,#7a7acf44 .8px,transparent 1px) center/14px 14px;mask-image:linear-gradient(transparent,#111 68%,transparent)}
+#jagent-repo .rs-track{display:grid;grid-template-columns:minmax(90px,1fr) 35% minmax(90px,1fr);align-items:center;gap:5px;margin-top:14px}
+#jagent-repo .rs-track>div:not(.rs-wave){display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+#jagent-repo .rs-track b{font-size:14px;font-weight:620;overflow-wrap:anywhere;text-align:center}
+#jagent-repo .rs-track>div>svg:first-child{color:var(--rp-focus)}
+#jagent-repo .rs-wave{position:relative;display:grid;place-items:center;height:68px;isolation:isolate}
+#jagent-repo .rs-wave svg:first-child{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+#jagent-repo .rs-wave:before{content:'';height:50px;aspect-ratio:1;border-radius:50%;position:absolute;box-shadow:0 3px 16px #675ce239,inset 0 0 10px #ffffff6b;border:1px solid #ffffffa8}
+#jagent-repo .rs-core{filter:drop-shadow(0 4px 5px #4d49d437)}
+#jagent-repo .rs-pulse{stroke-dasharray:3 97;animation:rs-travel 3s linear infinite}
+@keyframes rs-travel{to{stroke-dashoffset:-100}}
+#jagent-repo .rs-quiet .rs-pulse,#jagent-repo.rs-still .rs-pulse{animation:none;display:none}
+#jagent-repo .rs-meat{padding:16px 22px 12px;display:flex;flex-direction:column;gap:7px;flex:1}
+#jagent-repo .rs-foot{padding:14px 22px 18px;display:flex;gap:14px;align-items:center;background:color-mix(in srgb,var(--rp-bg) 52%,transparent);border-top:1px solid var(--rp-line);border-radius:0 0 17px 17px}
+#jagent-repo .rs-foot button{flex:none}
+#jagent-repo .rs-log,#jagent-repo .rs-entry{display:flex;justify-content:flex-start;width:100%;padding:13px 0;gap:12px;align-items:center}
+#jagent-repo .rs-entry+.rs-entry,#jagent-repo .rs-log+.rs-log,#jagent-repo .rs-unit+.rs-unit{border-top:1px solid var(--rp-line)}
+#jagent-repo .rs-entry>svg{color:var(--rp-sub)}
+#jagent-repo .rs-square{display:grid;place-items:center;width:35px;height:35px;flex-shrink:0;border-radius:10px;background:var(--rp-fill);color:var(--rp-focus)}
+#jagent-repo .rs-entry:nth-child(2) .rs-square{color:var(--rp-blue);background:color-mix(in srgb,currentColor 9%,transparent)}
+#jagent-repo .rs-entry:nth-child(3) .rs-square{color:var(--rp-ok);background:color-mix(in srgb,currentColor 9%,transparent)}
+#jagent-repo .rs-text{min-width:0;flex:1;overflow-wrap:anywhere}
+#jagent-repo .rs-text b{font-size:14px}
+#jagent-repo .rs-entry:hover b{color:var(--rp-focus)}
+#jagent-repo .rs-text small{margin-top:2px}
+#jagent-repo .rs-stack,#jagent-repo .rs-form{display:flex;gap:13px;flex-direction:column}
+#jagent-repo .rs-stack{padding-bottom:22px}
+#jagent-repo .rs-sheet{margin-top:18px;gap:16px;padding:22px 26px}
+#jagent-repo .rs-sheet .rs-unit{display:flex;flex-direction:column;gap:5px}
+#jagent-repo .rs-unit+.rs-unit{padding-top:16px}
+#jagent-repo .rs-sheet h3 svg{color:var(--rp-focus)}
+#jagent-repo .rs-sheet p{color:var(--rp-body);font-size:14px}
+#jagent-repo .rs-sheet .rs-actions{border-top:1px solid var(--rp-line);padding-top:15px;margin-top:4px}
+#jagent-repo .rs-snippet{border-radius:11px;padding:16px;background:var(--rp-bg);font-size:13px;overflow-wrap:anywhere}
+#jagent-repo .rs-old{background:color-mix(in srgb,var(--rp-bad) 7%,var(--rp-base));color:var(--rp-bad)}
+#jagent-repo .rs-new{background:color-mix(in srgb,var(--rp-ok) 7%,var(--rp-base));color:var(--rp-ok)}
+#jagent-repo .rs-snippet pre{font-size:14px;color:var(--rp-fg);margin-top:10px}
+#jagent-repo .rs-sheet dl{display:grid;grid-template-columns:85px minmax(0,1fr);gap:12px 15px;align-items:start}
+#jagent-repo dt{color:var(--rp-sub);font-size:13px}#jagent-repo dd{overflow-wrap:anywhere;font-size:14px}
+#jagent-repo .rs-form input{font:14px/1.6 Consolas,monospace;padding:11px 12px;background:var(--rp-bg);border:1px solid var(--rp-line);border-radius:10px;color:var(--rp-fg);width:100%;min-width:0}
+#jagent-repo .rs-form label{font-weight:600}
+#jagent-repo [data-error]:empty{display:none}
+#jagent-repo [data-error]{font-size:13px;color:var(--rp-bad)}
+#jagent-repo header [data-themebtn]{margin-right:76px}
+@container repo (min-width:761px){
+ #jagent-repo .rs-body:has(.rs-select){min-height:632px}
+}
+@container repo (max-width:910px){
+ #jagent-repo .rs-body{gap:13px;grid-template-columns:minmax(0,.9fr) minmax(0,1.12fr)}
+ #jagent-repo .rs-pane:not(.rs-focus){padding:16px}
+ #jagent-repo .rs-meat,#jagent-repo .rs-foot,#jagent-repo .rs-flow{padding-inline:16px}
+ #jagent-repo .rs-track{grid-template-columns:1fr 27% 1fr}
+ #jagent-repo .rs-entry{gap:9px}
+ #jagent-repo .rs-focus>.rs-actions{margin-inline:16px}
+ #jagent-repo .rs-foot{flex-wrap:wrap;gap:9px}
+ #jagent-repo header [data-themebtn]{margin-right:42px}
+ #jagent-repo .rs-choices button{padding-inline:9px}
+}
+@container repo (max-width:760px){
+ #jagent-repo .rs-body{grid-template-columns:minmax(0,1fr);margin-top:14px}
+ #jagent-repo .rs-controls{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1fr);gap:10px 17px}
+ #jagent-repo .rs-controls>:nth-child(1){grid-area:1/1}
+ #jagent-repo .rs-controls>:nth-child(2){grid-area:2/1}
+ #jagent-repo .rs-controls>:nth-child(3){grid-area:3/1/auto/3}
+ #jagent-repo .rs-controls>:nth-child(5){grid-area:1/2}
+ #jagent-repo .rs-controls>:nth-child(6){grid-area:2/2}
+ #jagent-repo .rs-controls>.rs-divider{display:none}
+ #jagent-repo .rs-controls>:nth-child(n+8){grid-column:1/-1}
+ #jagent-repo .rs-scope{display:flex;flex-direction:row;justify-content:flex-start;gap:19px;flex-wrap:wrap}
+ #jagent-repo .rs-scope label{padding-block:1px;gap:7px}
+ #jagent-repo .rs-scope code{display:none}
+ #jagent-repo .rs-option{padding:8px 6px}
+ #jagent-repo .rs-select{right:0;left:auto;min-width:min(310px,84cqw)}
+ #jagent-repo .rs-flow{padding:13px 16px}
+ #jagent-repo .rs-track{margin-top:5px}
+ #jagent-repo [data-work]{padding:15px}
+ #jagent-repo .rs-foot{flex-wrap:nowrap}
+ #jagent-repo .rs-url{padding:8px}
+ #jagent-repo .rs-meat{padding-block:10px}
+ #jagent-repo .rs-entry{padding-block:10px}
+ #jagent-repo .rs-id{font-size:16px}
+ #jagent-repo h1{font-size:20px}
+ #jagent-repo .rs-tab{padding:7px 10px}
+}
+@container repo (max-width:575px){
+ #jagent-repo header [data-themebtn]{margin-right:0}
+ #jagent-repo header{gap:9px;padding:12px}
+ #jagent-repo .rs-crumb{display:none}
+ #jagent-repo nav{justify-content:space-between;gap:3px;padding:0 9px 8px}
+ #jagent-repo .rs-tab{font-size:11px;flex:1;flex-direction:column;gap:2px;padding:7px 1px;white-space:nowrap}
+ #jagent-repo .rs-controls{display:flex;gap:10px}
+ #jagent-repo .rs-controls>.rs-divider{display:block;margin:0}
+ #jagent-repo .rs-lead>.rs-split{position:relative}
+ #jagent-repo .rs-lead>.rs-split>button{position:absolute;right:0;top:0;font-size:12px;padding:5px 8px}
+ #jagent-repo .rs-lead p{margin-top:10px;font-size:12px}
+ #jagent-repo .rs-foot{flex-direction:column;align-items:stretch}
+ #jagent-repo .rs-sheet dl{grid-template-columns:65px minmax(0,1fr);gap:9px}
+ #jagent-repo .rs-flow h2{font-size:15px}
+ #jagent-repo .rs-scope{gap:10px}
+ #jagent-repo .rs-scope label{gap:4px;font-size:12px}
+ #jagent-repo .rs-text b{font-size:13px}
+ #jagent-repo .rs-sheet .rs-entry>.rs-square{display:none}
+ #jagent-repo .rs-primary,#jagent-repo .rs-soft{padding-inline:10px}
+ #jagent-repo .rs-track b{font-size:12px}
+ #jagent-repo .rs-entry{gap:7px}
+ #jagent-repo .rs-track{margin-top:12px}
+ #jagent-repo .rs-select{width:100%;min-width:0}
+ #jagent-repo .rs-option{font-size:12px}
+ #jagent-repo .rs-option small{font-size:11px}
+ #jagent-repo .rs-chip{font-size:11px;padding:3px 6px}
+ #jagent-repo .rs-pick{font-size:13px}
+ #jagent-repo .rs-form input{font-size:16px}
+}
+@container repo (max-width:380px){
+ #jagent-repo [data-work]{padding:9px}
+ #jagent-repo .rs-pane:not(.rs-focus),#jagent-repo .rs-flow,#jagent-repo .rs-meat,#jagent-repo .rs-foot{padding:12px}
+ #jagent-repo .rs-scope{gap:8px}
+ #jagent-repo .rs-scope label{font-size:11px}
+ #jagent-repo .rs-entry .rs-square{width:27px;height:27px}
+ #jagent-repo .rs-focus .rs-entry>.rs-square{display:none}
+ #jagent-repo .rs-select .rs-option{gap:5px}
+ #jagent-repo .rs-actions{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){#jagent-repo *{animation:none!important;transition:none!important}}
+@media(pointer:coarse){#jagent-repo button,#jagent-repo label{min-height:44px}#jagent-repo .rs-form input{font-size:16px}}
+#jagent-repo code{padding:0;background:none;border:0}
+#jagent-repo .rs-entry{border-radius:0}
+#jagent-repo .rs-proof{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 11px;border-radius:10px;background:var(--rp-bg);color:var(--rp-sub);font-size:12px}
+#jagent-repo .rs-proof button{overflow-wrap:anywhere}
+#jagent-repo .rs-foot{justify-content:space-between}
+#jagent-repo header [data-themebtn]{margin-right:0}
+#jagent-repo .rs-log small{overflow-wrap:anywhere}
+#jagent-repo .rs-scope label:has(input:disabled){cursor:default}
+#jagent-repo .rs-scope input:disabled{cursor:default}
+@container repo (max-width:575px){#jagent-repo .rs-proof{gap:4px}}
+html,body{margin:0;padding:0;background:light-dark(#f6f7fb,#12141e);color-scheme:light dark}body{padding:clamp(0px,calc((100vw - 1080px)/4),44px) 0 0}#jagent-repo{margin-inline:auto;max-width:1130px}#jagent-repo button,#jagent-repo label{cursor:pointer}@media(max-width:1080px){#jagent-repo .rs-app{border-radius:0;border:0;min-height:100dvh}}
+</style>
+</head>
+<body>
+<section id="jagent-repo" lang="zh-CN" aria-label="JAgent 桌面端 · 从代码仓库建立知识库">
+  <svg width="0" height="0" aria-hidden="true" class="crew-symbols"><defs><radialGradient id="ja3-deep" cx=".42" cy=".32" r=".69" fx=".31" fy=".25"><stop stop-color="#f9fdff"></stop><stop offset=".17" stop-color="#c8dcff"></stop><stop offset=".37" stop-color="#979dfc"></stop><stop offset=".65" stop-color="#6947ed"></stop><stop offset=".85" stop-color="#3830c7"></stop><stop offset="1" stop-color="#aa83fb"></stop></radialGradient><linearGradient id="ja3-ribbon" x1=".03" y1=".15" x2=".94" y2=".87"><stop stop-color="#b6faff"></stop><stop offset=".16" stop-color="#617dfa"></stop><stop offset=".33" stop-color="#c2ebff"></stop><stop offset=".43" stop-color="#fff"></stop><stop offset=".59" stop-color="#a3a4ff"></stop><stop offset=".79" stop-color="#6e43fb"></stop><stop offset=".92" stop-color="#c9aafa"></stop><stop offset="1" stop-color="#fafcff"></stop></linearGradient><linearGradient id="ja3-satin" x1=".24" y1="0" x2=".57" y2="1"><stop stop-color="#f7ffff"></stop><stop offset=".26" stop-color="#9fdaff"></stop><stop offset=".5" stop-color="#969dff"></stop><stop offset=".66" stop-color="#5542d3"></stop><stop offset=".82" stop-color="#b49dfe"></stop><stop offset="1" stop-color="#e8f6ff"></stop></linearGradient><linearGradient id="ja3-water" x1=".15" y1="0" x2=".7" y2="1"><stop stop-color="#ffffff" stop-opacity=".9"></stop><stop offset=".37" stop-color="#fff" stop-opacity="0"></stop><stop offset=".87" stop-color="#fff" stop-opacity=".23"></stop><stop offset="1" stop-color="#fff" stop-opacity=".95"></stop></linearGradient><radialGradient id="ja3-aurora" cx=".5" cy=".33" r=".67"><stop stop-color="#fff" stop-opacity=".2"></stop><stop offset=".65" stop-color="#fff" stop-opacity="0"></stop><stop offset=".9" stop-color="#f4feff" stop-opacity=".66"></stop><stop offset="1" stop-color="#a1fbff"></stop></radialGradient><symbol id="ja3-core" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="url(#ja3-deep)"></circle><path d="M8 62C7 31 41 38 54 19C58 13 60 10 61 6C74 11 84 18 90 30C87 61 61 66 42 65C23 64 14 68 13 76Z" fill="url(#ja3-ribbon)" opacity=".78"></path><path d="M4 48C7.5 12 48 8 64 43C78 74 90 64 96 52C96 80 72 97 52 96C43 88 41 60 33 50C25 38 13 37 4 50Z" fill="url(#ja3-satin)" opacity=".95"></path><path d="M18 83C28 80 43 70 46 55C52 22 75 11 88 25C94 32 97 44 96 54C90 39 72 34 65 51C56 74 53 91 35 93Z" fill="url(#ja3-ribbon)"></path><path d="M10 69Q29 96 45 49T89 26M8 40C31 9 53 37 60 55S84 78 94 58" fill="none" stroke="#fcfeff" stroke-width="1.5" opacity=".88"></path></symbol><symbol id="ja3-core-glass" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="url(#ja3-aurora)" stroke="url(#ja3-water)" stroke-width="2.4"></circle><path d="M18 24Q34 5 59 11" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3.4" opacity=".85"></path><ellipse cx="21" cy="29" rx="4.4" ry="9" transform="rotate(37 21 29)" fill="#f9ffff" opacity=".68"></ellipse></symbol><radialGradient id="ja3-glass" cx=".48" cy=".43" r=".6"><stop stop-color="#f1fcff"></stop><stop offset=".39" stop-color="#c4e7ff"></stop><stop offset=".67" stop-color="#79b8fb"></stop><stop offset=".8" stop-color="#a9d5f7"></stop><stop offset=".88" stop-color="#2b91ef"></stop><stop offset="1" stop-color="#5e51d7"></stop></radialGradient><linearGradient id="ja3-edge" x1=".15" y1=".1" x2=".75" y2="1"><stop stop-color="#f6ffff"></stop><stop offset=".2" stop-color="#62edf8"></stop><stop offset=".36" stop-color="#8d9dff"></stop><stop offset=".58" stop-color="#fff"></stop><stop offset=".83" stop-color="#307fff"></stop><stop offset="1" stop-color="#5e50e9"></stop></linearGradient><linearGradient id="ja3-eye" x1=".42" y1="0" x2=".59" y2="1"><stop stop-color="#22337f"></stop><stop offset=".25" stop-color="#0a1b53"></stop><stop offset=".7" stop-color="#0b2976"></stop><stop offset=".9" stop-color="#1a59c7"></stop><stop offset="1" stop-color="#80deff"></stop></linearGradient><radialGradient id="ja3-shine"><stop stop-color="#fff" stop-opacity=".94"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></radialGradient><symbol id="ja3-drop" viewBox="0 0 100 100"><path d="M7 58C4 32 24 15 52 16C66 17 70 6 82 9C93 12 84 27 89 36C102 66 81 93 51 94C29 95 10 79 7 58Z" fill="url(#ja3-glass)" stroke="url(#ja3-edge)" stroke-width="1.7"></path><path d="M9 55C11 78 39 80 52 78C72 78 85 70 92 51C91 83 58 95 39 91C23 87 12 75 9 55Z" fill="url(#ja3-edge)" opacity=".68"></path><path d="M18 52C16 24 39 17 55 20S81 4 85 16C79 12 79 32 61 31C39 28 27 33 18 52Z" fill="url(#ja3-water)"></path><path d="M11 48C10 39 23 25 34 22M75 13Q83 9 86 15M17 75Q36 97 64 90" fill="none" stroke="#f7feff" stroke-width="1.8" stroke-linecap="round" opacity=".84"></path><path d="M23 35Q29 27 39 26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".89"></path><path d="M17 63C24 81 65 90 83 65C71 92 29 91 17 63Z" fill="#c7ffff" opacity=".55"></path><ellipse cx="83" cy="37" rx="4.5" ry="14" transform="rotate(-21 83 37)" fill="url(#ja3-shine)"></ellipse><ellipse cx="25" cy="65" rx="8" ry="5" fill="url(#ja3-shine)" opacity=".68"></ellipse><path d="M15 65Q24 89 57 88" stroke="#84fbff" stroke-width="1.4" stroke-linecap="round" fill="none"></path></symbol><linearGradient id="ja3-nova" x1=".3" y1="0" x2=".55" y2="1"><stop stop-color="#fff5ee"></stop><stop offset=".24" stop-color="#ffcdab"></stop><stop offset=".55" stop-color="#ffa89f"></stop><stop offset=".78" stop-color="#ed818d"></stop><stop offset=".94" stop-color="#c969a3"></stop><stop offset="1" stop-color="#ffbdcb"></stop></linearGradient><radialGradient id="ja3-nova-light" cx=".42" cy=".42" r=".62"><stop stop-color="#fff9ed"></stop><stop offset=".58" stop-color="#ffe8db" stop-opacity=".8"></stop><stop offset=".84" stop-color="#fcad9d" stop-opacity=".08"></stop><stop offset=".93" stop-color="#fff" stop-opacity=".5"></stop><stop offset="1" stop-color="#f8979f"></stop></radialGradient><linearGradient id="ja3-nova-eye" x1="0" y1=".15" x2=".17" y2="1"><stop stop-color="#301939"></stop><stop offset=".73" stop-color="#57335e"></stop><stop offset="1" stop-color="#e56883"></stop></linearGradient><symbol id="ja3-ember" viewBox="0 0 100 100"><g transform="rotate(-5 50 52)"><path id="ja3-shape" d="M9 34Q8 19 19 12Q26 10 39 19H61Q77 7 83 14Q91 20 90 38C96 49 96 67 87 78Q77 92 49 92C24 92 9 84 6 66Q4 49 9 34Z" fill="url(#ja3-nova)" stroke="#f2a09b" stroke-width="1.25"></path><path d="M9 34Q8 19 19 12Q26 10 39 19H61Q77 7 83 14Q91 20 90 38C96 49 96 67 87 78Q77 92 49 92C24 92 9 84 6 66Q4 49 9 34Z" fill="url(#ja3-nova-light)"></path><path d="M14 54Q16 29 43 28Q72 23 84 47Q64 31 44 38Q22 38 14 54Z" fill="url(#ja3-water)"></path><path d="M13 33Q14 8 29 19M72 18Q87 7 87 33M17 74Q26 92 65 87" fill="none" stroke="#fffce9" stroke-width="2.5" stroke-linecap="round" opacity=".86"></path><path d="M21 36Q24 30 34 29" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"></path><path d="M16 64Q28 80 52 79Q79 78 87 61Q83 83 54 85Q20 85 16 64" fill="#fff4c6" opacity=".48"></path><ellipse cx="78" cy="34" rx="9" ry="16" fill="url(#ja3-shine)" opacity=".5"></ellipse></g></symbol><symbol id="ja3-drop-eyes" viewBox="0 0 100 100"><g fill="url(#ja3-eye)" stroke="#4659b8" stroke-width=".65"><rect x="31.5" y="42" width="10.2" height="23" rx="5.1"></rect><rect x="61.2" y="42" width="10.2" height="23" rx="5.1"></rect></g><g fill="#fff" opacity=".94"><ellipse cx="35" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 35 46)"></ellipse><ellipse cx="64.7" cy="46.5" rx="1.5" ry="2.6" transform="rotate(18 65 46)"></ellipse></g></symbol><symbol id="ja3-ember-eyes" viewBox="0 0 100 100"><g transform="rotate(-5 50 52)"> <rect x="28" y="44" width="10" height="20.5" rx="5" fill="url(#ja3-nova-eye)"></rect><rect x="57" y="44" width="10" height="20.5" rx="5" fill="url(#ja3-nova-eye)"></rect><g fill="white"><ellipse cx="31.5" cy="48" rx="1.5" ry="2.2"></ellipse><ellipse cx="60.5" cy="48" rx="1.5" ry="2.2"></ellipse></g></g></symbol></defs></svg>
+  <div class="rs-app">
+    <header><div class="rs-id"><svg class="brand" viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
+        <path
+          d="M5 2.3h17.5a2.7 2.7 0 0 1 2.4 3.9L22.5 11H7.1a3 3 0 0 1-2.8-4.1L5.8 4h-1z"
+          transform="translate(-1 0)"
+        />
+        <path d="M21.3 13.4l-4 8.1c-1.3 2.8-3.8 4.3-6.9 4.3H5.2c-2.5 0-3.9-2.1-2.9-4.2l2-4h5.1c1.6 0 2.8-.8 3.5-2.2l1-2z" />
+      </svg><strong>JAgent</strong></div><div class="rs-crumb">知识库 <span>／</span> 数据源</div><small>设计预览 · 虚构数据</small><div data-themebtn></div></header>
+    <nav data-tabs aria-label="来源类型"></nav>
+    <div data-work></div>
+  </div>
+  <div data-live aria-live="polite" role="status" class="rs-live"></div>
+</section>
+<script>
+(()=>{
+'use strict'
+const root=document.getElementById('jagent-repo')
+if(!root)return
+const $=x=>root.querySelector(x), fields={"monitor":"M5 4H19Q22 4 22 7V15Q22 17 20 17H4Q2 17 2 15V7Q2 4 5 4ZM8 21H16M12 17V21","link":"M8.5 10L5 13.5A4 4 0 0 0 10.5 19L14 15.5M10 8.5L13.5 5A4 4 0 0 1 19 10.5L15.5 14M8 16L16 8","table":"M3 4H21V20H3ZM3 9H21M3 14.5H21M9 9V20M15 9V20","up":"M5.8 15L12 8.8L18.2 15","down":"M5.8 9L12 15.2L18.2 9","left":"M14.5 6L8.5 12L14.5 18","close":"M6 6L18 18M6 18L18 6","fileUp":"M4 5H10L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18V7Q2 5 4 5ZM12 10V17M9 13L12 10L15 13","plugin":"M8 5H4V10A3 3 0 1 1 4 16V20H9A3 3 0 1 1 15 20H19V15A3 3 0 1 0 19 9V5H14A3 3 0 1 0 8 5Z","inbox":"M2 13L5.5 5Q6 4 7 4H17Q18 4 18.5 5L22 13V18Q22 20 20 20H4Q2 20 2 18ZM2 13H7L9.2 16H14.8L17 13H22","terminal":"M4 6L10 12L4 18M12 18H20","attach":"M7 13.5L14.7 5.8A3 3 0 1 1 19 10.1L9.6 19.5A5.1 5.1 0 1 1 2.4 12.3L13.5 1.5M6.2 15.2L15.7 5.7","hub":"M14.5 12A2.5 2.5 0 1 1 9.5 12A2.5 2.5 0 1 1 14.5 12ZM14.5 4A2.5 2.5 0 1 1 9.5 4A2.5 2.5 0 1 1 14.5 4ZM7.5 17A2.5 2.5 0 1 1 2.5 17A2.5 2.5 0 1 1 7.5 17ZM21.5 17A2.5 2.5 0 1 1 16.5 17A2.5 2.5 0 1 1 21.5 17ZM12 7V9.5M7 15.5L9.7 13.5M14.2 13.5L17 15.5","chart":"M3 3V20H21M7.5 15V11M12.5 15V6M17.5 15V9","filter":"M3 6H21M6 12H18M10 18H14","upload":"M12 16V3M7 8L12 3L17 8M4 15V19Q4 21 6 21H18Q20 21 20 19V15","clock":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 7V12L15 14","eye":"M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z","board":"M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z","swap":"M4 8H20L15 3M20 16H4L9 21","tag":"M4 3H13L22 12L13 21L4 12ZM8 7.6H8.2","search":"M17.5 10.5A7.5 7.5 0 1 1 2.5 10.5A7.5 7.5 0 1 1 17.5 10.5ZM16 16L21 21","pause":"M9 5V19M15 5V19","play":"M7 4L20 12L7 20Z","branch":"M6 3V14Q6 19 10 19H20M6 9H16M12 5L16 9L12 13M16 15L20 19L16 23","dots":"M5 12H5.1M12 12H12.1M19 12H19.1","out":"M6 18L18 6M7 6H18V17","reply":"M10 5L3 12L10 19V15Q18 14 21 20Q21 9 10 9Z","downfile":"M12 3V15M7 10L12 15L17 10M4 16V19Q4 21 6 21H18Q20 21 20 19V16","right":"M9.5 6L15.5 12L9.5 18","check":"M5 12.5L9.5 17L19 7","done":"M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM7.5 12.4L10.6 15.4L16.7 8.9","info":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 11V16M12 7.5V7.8","sheet":"M14 3H6Q4 3 4 5V19Q4 21 6 21H18Q20 21 20 19V9ZM14 3V9H20M8 13H16M8 17H14","lock":"M6 10H18Q20 10 20 12V19Q20 21 18 21H6Q4 21 4 19V12Q4 10 6 10ZM8 10V7A4 4 0 0 1 16 7V10M12 15V17","folder":"M4.5 5H9L11.5 7.5H19.5Q22 7.5 22 10V17Q22 20 19 20H5Q2 20 2 17V7.5Q2 5 4.5 5Z","add":"M5 12H19M12 5V19","back":"M4 12H20M11 5L4 12L11 19","forward":"M4 12H20M13 5L20 12L13 19","git":"M6 3V15M9 18A3 3 0 1 1 3 18A3 3 0 1 1 9 18ZM21 6A3 3 0 1 1 15 6A3 3 0 1 1 21 6ZM18 9Q18 17 9 18","book":"M3 5C6 3.4 9 3.4 12 5C15 3.4 18 3.4 21 5V19C18 17.4 15 17.4 12 19C9 17.4 6 17.4 3 19ZM12 5V19","msg":"M5 4H19Q21 4 21 6V15Q21 17 19 17H9L4 21V17Q3 17 3 15V6Q3 4 5 4Z","code":"M7 6L2 12L7 18M17 6L22 12L17 18M14 4L10 20","person":"M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8ZM4 21V19Q4 15 9 15H15Q20 15 20 19V21","shield":"M12 2L20 5.5V11C20 16.3 16.5 19.5 12 22C7.5 19.5 4 16.3 4 11V5.5ZM8.5 12L11 14.5L15.8 9.6","flow":"M10.5 6A3 3 0 1 1 4.5 6A3 3 0 1 1 10.5 6ZM10.5 18A3 3 0 1 1 4.5 18A3 3 0 1 1 10.5 18ZM21 12A3 3 0 1 1 15 12A3 3 0 1 1 21 12ZM10.5 6L13 6Q15 6 15 9V12M10.5 18L13 18Q15 18 15 15V12","file":"M6 2H14L20 8V22H4V4Q4 2 6 2M14 2V8H20","userplus":"M10 11A4 4 0 1 0 10 3A4 4 0 1 0 10 11ZM2 21V19Q2 15 6 15H13Q17 15 17 19V21M17 8H23M20 5V11","spark":"M12 3C13 9 15 11 21 12C15 13 13 15 12 21C11 15 9 13 3 12C9 11 11 9 12 3ZM19 2V6M17 4H21","sun":"M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12ZM12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.4 6.4M17.6 17.6L19 19M5 19L6.4 17.6M17.6 6.4L19 5","moon":"M20.5 14A9 9 0 0 1 10 3.5A9 9 0 1 0 20.5 14Z","home":"M3 10L12 3L21 10V20H15V14H9V20H3Z","pin":"M14 3L21 10L18 11L14.5 14.5L14 19.5L4.5 10L9.5 9.5L13 6ZM9.3 14.7L3 21","refresh":"M3 4V10H9M3 10A9 9 0 1 1 4.8 17.5","users":"M12.7 7.7A3.7 3.7 0 1 1 5.3 7.7A3.7 3.7 0 0 1 12.7 7.7ZM2 20V18Q2 14 6 14H12Q16 14 16 18V20M16 4.2A3.8 3.8 0 0 1 16 11.2M18 14.3Q22 15 22 19.6","flag":"M5 21V4Q9 2 13 4T21 4V15Q17 17 13 15T5 15","minus":"M5 12H19","box":"M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22M7.5 4.5L16.5 9.5","cube":"M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22"}
+const icon=(k,n=16)=>`<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${fields[k]}"/></svg>`
+const b=(id,t,g='',c='rs-soft',attrs='')=>`<button type="button" class="cursor-interaction ${c}" data-id="${id}" ${attrs}>${g?icon(g):''}${t}</button>`
+const go=(id,t)=>b(id,t+icon('right',13),'','rs-link')
+const tag=(t,c='purple')=>`<span class="rs-chip ${c}">${t}</span>`
+const line=(a,d='')=>`<div class="rs-split">${a}${d}</div>`
+const hint=(g,t,c='')=>`<div class="rs-hint ${c}">${icon(g,15)}<span>${t}</span></div>`
+const logo=()=>`<svg class="rs-core" width="41" height="41" viewBox="0 0 100 100" aria-hidden="true"><use href="#ja3-core"/><use href="#ja3-core-glass"/></svg>`
+const other=[
+ ['文件','folder','选择本地文件或目录','保留原文、章节与文件版本。默认只收录你选中的内容。','文件路径与内容摘要'],
+ ['网页','monitor','选择已获授权的网页','由你完成登录，再选中允许保存的页面内容。登录状态和密码不会作为知识收录。','页面地址、选中区域与采集时间'],
+ ['数据库','table','选择只读连接和表','明确库、表及字段。先核对结构，再选择要读取的业务记录。','数据源、表、主键与记录版本'],
+ ['API','code','选择接口和字段','选择宿主提供的只读接口和返回字段。认证信息由宿主管理。','接口标识、记录 ID 与版本'],
+ ['代码仓库','git']
+]
+const branches=[
+ {name:'main',note:'默认分支',ids:['7c4b92e','c508a12'],index:-1,tip:0,mask:3},
+ {name:'release/2.4',note:'稳定版',ids:['2d019ef','f8024b1'],index:0,tip:1,mask:7},
+ {name:'develop',note:'开发分支',ids:['253dfc0','b7ac883'],index:1,tip:1,mask:3},
+ {name:'feature/approval',note:'提交历史已重写',ids:['c54e2d1','9fe2130'],index:0,tip:1,mask:3,rewritten:true},
+ {name:'release/1.0',note:'已从远端删除',ids:['0186e2a'],index:0,tip:0,mask:1,gone:true}
+]
+const addrs=['https://git.example.com/beichen/delivery.git','git@git.example.com:beichen/delivery.git']
+const groups=[[1,'业务源码','src/main/'],[2,'项目文档','docs/'],[4,'测试用例','src/test/']]
+const file=(path,mask,num,old,now,desc)=>({path,mask,num,old,now,desc})
+const sources=[
+ file('src/main/DeliveryService.java',1,42,'return change.isMerged();','return change.isMerged() && acceptance.passed();','交付判断新增验收条件。是否改变客户口径，需由项目负责人核对。'),
+ file('src/main/Acceptance.java',1,6,null,'record Acceptance(String workId, boolean passed) {}','可提议「需求关联验收记录」的关系。字段名称只提供线索。'),
+ file('src/main/Change.java',1,14,'boolean isMerged()','boolean isMerged()','代码合并状态属于研发进展，可与验收状态分别记录。'),
+ file('docs/交付指南.md',2,18,'合并后在客户周报里列为已交付。',null,'新版本已删除旧说明。保留旧提交的引用，暂停用它支持当前结论。'),
+ file('docs/需求编号.md',2,9,'每项需求按项目和需求编号共同定位。','每项需求按项目和需求编号共同定位。','需求编号需要与项目一起使用。'),
+ file('src/test/DeliveryTest.java',4,31,'assertTrue(merged.delivered());','assertFalse(mergedWithoutAcceptance.delivered());','可作为「已合并、待验收」的核对案例候选。只读测试文本，不执行测试。')
+]
+const initial=()=>({tab:4,page:'repo',at:0,menu:false,protocol:0,choice:3,heads:branches.map(x=>x.tip),marks:branches.map(x=>x.index),scopes:branches.map(x=>x.mask),versions:branches.map(x=>x.index<0?0:1),log:[],which:0,from:'repo',theme:'',detail:false})
+let s=initial(), lastSnapshot=''
+const active=()=>branches[s.at]
+const phase=(i=s.at)=>branches[i].gone?'gone':s.marks[i]<0?'first':s.marks[i]===s.heads[i]?'current':branches[i].rewritten?'rewrite':'update'
+const status=i=>({first:tag('待初始化'),current:tag('已是最新','green'),update:tag('可更新','blue'),rewrite:tag('历史变化','amber'),gone:tag('已移除','gray')})[phase(i)]
+const nameOf=x=>x.path.split('/').at(-1)
+const span=v=>`<code>${v}</code>`
+const read=(x,ver)=>ver===0?x.old:x.now
+const digest=()=>{
+ const v=active(),a=s.at,h=s.heads[a],m=s.marks[a],kind=phase(),scope=s.choice
+ const before=v.ids[m],after=v.ids[h]
+ const tree=sources.filter(x=>x.mask&scope&&read(x,h)!==null)
+ const changes=sources.filter(x=>x.mask&scope&&read(x,h)!==read(x,m)&&kind!=='first')
+ const set=['update','rewrite'].includes(kind)?changes:tree
+ return {v,a,h,m,kind,scope,before,after,tree,changes,set}
+}
+const version=()=>s.versions[s.at]
+function branchPicker(){
+ const v=active()
+ return `<div class="rs-picker">
+ ${b('branches',`<span>${v.name}</span>${s.at===0?tag('默认','gray'):''}${icon(s.menu?'up':'down')}`,'branch','rs-pick',`aria-label="选择分支，当前为 ${v.name}" aria-expanded="${s.menu}" ${s.menu?'aria-controls="rs-branches"':''}`)}
+ ${s.menu?`<div id="rs-branches" class="rs-select" role="group" aria-label="分支列表"><small>可选分支 · 每个分支独立维护</small>${branches.map((x,i)=>b('pick'+i,`<span><strong>${x.name}</strong><small>${x.note}</small></span>${status(i)}`,s.at===i?'check':'branch','rs-option',`aria-pressed="${s.at===i}"`)).join('')}</div>`:''}
+ </div>`
+}
+function controls(){
+ const {v,kind,after}=digest()
+ const can=kind==='first'
+ return `<section class="rs-pane rs-controls">
+ ${line('<h3>仓库地址</h3>',b('address','更换地址','','rs-link'))}
+ <div class="rs-url">${icon('git',17)}<code>${addrs[s.protocol]}</code></div>
+ ${hint('lock','仅预览只读连接 · 不访问网络')}
+ <div class="rs-divider"></div>
+ ${line('<h3>选择分支</h3>',kind==='gone'?tag('无法更新','gray'):span(after))}
+ ${branchPicker()}
+ <div class="rs-divider"></div>
+ ${line('<h3>收录范围</h3>',`<small>${can?'按目录选择':'沿用首次选择'}</small>`)}
+ <div class="rs-scope">${groups.map(([bit,name,path])=>`<label class="${can?'cursor-interaction':''}"><input type="checkbox" data-mask="${bit}" ${s.choice&bit?'checked':''} ${can?'':'disabled'}><span>${name}</span><code>${path}</code></label>`).join('')}</div>
+ ${hint('shield','默认跳过密钥、依赖目录、构建产物和二进制文件。')}
+ </section>`
+}
+
+function flow(){
+ const {v,kind,before,after}=digest()
+ const current=kind==='current'||kind==='gone'
+ const diff=kind==='update'||kind==='rewrite'
+ const name=diff?'上次收录':'来源分支',end=kind==='gone'?'旧快照':diff?'待收录':'本地知识库'
+ const title={first:'初始化分支知识库',update:'更新分支知识库',current:'分支已同步',rewrite:'先核对新的提交历史',gone:'远端分支已移除'}[kind]
+ return `<div class="rs-flow">${line(`<h2>${title}</h2>`,status(s.at))}
+ <div class="rs-track ${current?'rs-quiet':''}">
+ <div>${icon(diff?'git':'branch',20)}<small>${name}</small><b>${diff?before:v.name}</b></div>
+ <div class="rs-wave"><svg viewBox="0 0 200 56" preserveAspectRatio="none" aria-hidden="true">${[-1,0,1].map((angle,i)=>`<path d="M0 28 C50 ${28+30*angle} 57 ${28-30*angle} 100 28 S158 ${28+28*angle} 200 28" fill="none" stroke="${['#598fe8','#7359e5','#ab77ec'][i]}" stroke-width="1.45" opacity=".6" vector-effect="non-scaling-stroke" pathLength="100"/>`).join('')}<path d="M0 28H200" class="rs-pulse" pathLength="100" stroke-width="4" stroke-linecap="round" stroke="#6961fb" vector-effect="non-scaling-stroke"/></svg>${logo()}</div>
+ <div>${icon(diff?'git':'book',20)}<small>${end}</small><b>${after}</b></div></div></div>`
+}
+const entry=(id,title,desc,g,flag='')=>b(id,`<span class="rs-square">${icon(g,18)}</span><span class="rs-text"><b>${title}</b><small>${desc}</small></span>${flag}${icon('right',14)}`,'','rs-entry')
+function badgeFile(x){
+ const {kind,h}=digest()
+ if(!['rewrite','update'].includes(kind))return ''
+ return read(x,h)===null?tag('删除','red'):x.old===null?tag('新增','green'):tag('修改','blue')
+}
+function effectList(){
+ const {scope,kind}=digest()
+ const active=['rewrite','update'].includes(kind)
+ return `${scope&1?entry('object','业务本体',active?'发现候选关系「需求 → 验收记录」':'提取需求与代码变更的关联线索','flow'):''}
+ ${scope&2?entry('article','Wiki 词条',active?'旧交付说明已删除，关联内容需要复核':'为词条保留文件、提交和原文位置','book'):''}
+ ${scope&4?entry('example','核对案例',active?'发现待验收的新判断，保留为案例候选':'从测试文本寻找可复核的条件','check'):''}`
+}
+function primary(){
+ const {kind,tree,scope,set}=digest()
+ const actions={first:'初始化知识库',update:'更新知识库',rewrite:'核对后重建索引'}
+ if(kind==='gone')return `<div class="rs-stack">${hint('lock','暂停同步，保留原分支的索引和引用记录。不会自动改为默认分支。','warning')}${b('branches','选择其他分支','branch','rs-primary')}</div>`
+ if(kind==='current')return `${line('<h3>索引已就绪</h3>',tag('版本 '+version(),'green'))}
+ ${hint('check','索引已对齐所选分支。知识建议需单独确认，不会自动发布。','ok')}
+ ${entry('files',tree.length+' 份文件','按当前提交查看来源和原文位置','folder')}
+ ${entry('knowledge','知识与引用','查看已收录的依据和待核对内容','book')}
+ <div class="rs-actions">${b('branches','切换分支','branch')}${s.at===0&&s.heads[0]===0?b('incoming','查看后续提交','git','rs-primary'):b('history','查看同步记录','clock','rs-primary')}</div>`
+ const first=kind==='first'
+ const guards=kind==='rewrite'?hint('shield','新提交没有承接上次收录的历史，需完整核对新快照。上一个版本会保留。','warning'):''
+ return `<div class="rs-meat">
+ ${line(`<h3>${first?'预计收录 '+tree.length+' 份文件':set.length+' 份文件变化'}</h3>`,scope?go('files',first?'查看文件':'查看全部差异'):'')}
+ ${!scope?hint('info','至少选择一个目录，才能初始化此分支。','warning'):first?`<div class="rs-list">${effectList()}</div>${tree.length?`<div class="rs-proof">${icon('pin',14)}<span>引用定位</span>${go('file'+sources.indexOf(tree[0]),nameOf(tree[0])+' · L'+tree[0].num)}</div>`:''}`:`<div class="rs-list">${set.map(x=>entry('file'+sources.indexOf(x),nameOf(x),x.path.split('/').slice(0,-1).join('/'),x.mask===2?'file':'code',badgeFile(x))).join('')}</div>${go('knowledge','查看对业务本体、Wiki 和员工的影响')}`}
+ ${guards}
+ </div>
+ <div class="rs-foot">${hint('lock',first?'只建立本地索引，暂不调用模型。':'只更新这条分支，不改其他分支或已发出的内容。')}
+ ${b('confirm',actions[kind]+icon('forward',15),'','rs-primary',scope?'':'disabled')}</div>`
+}
+function repo(){
+ return `<div class="rs-lead">${line('<div><h1>代码仓库</h1><p>选择要跟踪的分支，每条分支独立保留版本和引用。</p></div>',b('history','同步记录','clock'))}</div>
+ <div class="rs-body">${controls()}<section class="rs-pane rs-focus">${flow()}${primary()}</section></div>`
+}
+function layout(title,sub,body,back='repo'){
+ return `${line(`<div><h1>${title}</h1><p>${sub}</p></div>`,b(back,back==='repo'?'返回仓库':'返回上一步','back'))}<section class="rs-pane rs-sheet">${body}</section>`
+}
+function files(){
+ const {set,tree,v,kind,after,before}=digest()
+ const addition=kind==='first',diff=kind==='update'||kind==='rewrite'
+ return layout(diff?'本次文件变化':addition?'初始化文件清单':'当前快照',v.name+'　'+(diff?before+' → ':'')+after,
+ line(`<h3>${set.length} 份${diff?'变化文件':'收录文件'}</h3>`,tag('只读 · '+tree.length+' 份有效来源','gray'))+`<div class="rs-list">${set.map(x=>entry('file'+sources.indexOf(x),nameOf(x),x.path,x.mask===2?'file':'code',badgeFile(x))).join('')}</div>`+hint('shield','只读取选定目录中的文本。不会执行脚本、构建或仓库测试。')+(!diff&&!addition?'':`<div class="rs-actions">${b('confirm',addition?'核对初始化范围':'核对更新范围','check','rs-primary')}</div>`))
+}
+function source(){
+ const x=sources[s.which],{v,h,m,kind,before,after}=digest(),change=kind==='update'||kind==='rewrite'
+ const version=(ver,num,label,cls)=>read(x,ver)===null?hint('info',label+'没有这个文件。'): `<section class="rs-snippet ${cls}">${line(`<strong>${label}</strong>`,span(num+' · L'+x.num))}<pre>${read(x,ver)}</pre></section>`
+ return layout(nameOf(x),v.name+'　/　'+x.path,
+ line('<h3>定位原文</h3>',badgeFile(x))+(change?version(m,before,'上次收录','rs-old'):'')+version(h,after,change?'新提交':'选定提交',change?'rs-new':'')+
+ hint('eye',h===0&&s.which===0?'此版代码只检查合并状态，无法证明客户已验收。':h===0&&s.which===3?'该说明与本版代码一致，收录后仍需核对业务口径。':h===0&&s.which===5?'这里只查看代码中的原判断，不执行测试。':x.desc)+(change&&read(x,h)===null?hint('lock','删除后只保留有权限查看的历史版本，不将旧内容当作当前依据。','warning'):'')+
+ `<div class="rs-actions">${b('knowledge','检查关联知识','flow')}${b('files','查看文件清单','folder')}</div>`,s.from)
+}
+function confirm(){
+ const {v,after,before,kind,scope,tree}=digest()
+ const first=kind==='first',rewrite=kind==='rewrite'
+ return layout(first?'确认初始化':rewrite?'确认重建此分支索引':'确认更新','确认范围后，才会改变本地索引。',`${line('<h3>本次收录范围</h3>',tag('只读仓库','green','lock'))}
+ <dl><dt>远端仓库</dt><dd>${addrs[s.protocol]}</dd><dt>选定分支</dt><dd>${v.name}</dd><dt>提交版本</dt><dd>${before?span(before)+' → ':''}${span(after)}</dd><dt>目录</dt><dd>${groups.filter(([bit])=>scope&bit).map(x=>x[2]).join('　')}</dd><dt>目标快照</dt><dd>${tree.length} 份文件 · 本机 · 仅本人</dd></dl>
+ ${rewrite?hint('shield','历史已重写。将重新建立完整索引并保留上次版本，不跨历史自动拼接规则。','warning'):''}
+ ${hint('lock','不会切换你的本地分支、执行仓库代码或上传源码。自动更新默认关闭。','ok')}
+ ${!first?hint('info','失效引用会标记为待核对。关联员工的旧摘要暂停使用，确认后才可重新分享。'):''}
+ <div class="rs-actions">${b('repo','取消')}${b('apply',first?'确认初始化':rewrite?'重建并保留旧版':'确认更新','check','rs-primary')}</div>`)
+}
+
+function knowledge(){
+ const {h,scope,kind,before,after,v,tree}=digest()
+ const next=kind==='rewrite'||kind==='update',fresh=kind==='first',m=s.marks[s.at],hasGuide=Boolean(scope&2),hasCode=Boolean(scope&1),hasTest=Boolean(scope&4)
+ const revised=h===1&&m>=0
+ const lost=revised&&(next||s.log.some(item=>item.a===s.at&&item.was===0))
+ const evidence=(index,txt)=>go('file'+index,txt)
+ const unit=(title,g,t,actions)=>`<div class="rs-unit">${line(`<h3>${icon(g,17)}${title}</h3>`,tag(next?'更新后':fresh?'候选':'待核对',next?'blue':'purple'))}<p>${t}</p><div class="rs-links">${actions}</div></div>`
+ const model=hasCode?unit('业务本体','flow',revised?'交付判断中出现验收条件。建议核对「需求 → 关联验收记录」及关联字段，再添加到业务本体。':'从变更编号识别需求与代码变更之间的关系。生成候选对象后，由你确认定义。',evidence(0,'交付判断 · L42')+(revised?evidence(1,'验收记录 · L6'):'')):''
+ const wiki=hasGuide?unit('Wiki 词条','book',lost?'新快照已删除《交付指南》。旧词条的引用会标记失效，保留可追溯的历史版本。':revised?'当前提交包含需求编号说明，作为关联线索单独核对。':'收录交付指南和需求编号说明。词条引用要定位到选定提交和原始行号。',lost?(next?evidence(3,'查看被删除的旧依据'):go('history','查看快照记录')):revised?evidence(4,'需求编号 · L9'):evidence(3,'交付指南 · L18')):''
+ const tests=hasTest?unit('核对案例','check',revised?'新增判断建议「已合并，但尚未验收时不计入交付」。业务负责人可将其保留为核对案例。':'可从测试文本选择需要核对的条件，收录时不会执行测试脚本。',evidence(5,'测试文本 · L31')):''
+ return layout(next?'哪些知识会受影响？':fresh?'从源码到知识':'来源与知识建议',v.name+'　·　'+(next?before+' → ':'')+after+'　·　'+tree.length+' 份来源',model+wiki+tests+
+ hint('users',lost?'受影响的旧摘要暂停供员工使用。重新核对并授权之前，不能据此判断是否已交付。':'收录范围只限本人。不会自动为员工授权源码，也不会把合并状态自动认定为交付。','warning')+
+ hint('info','以上为虚构数据的设计预览。代码只说明此分支的实现情况，真实验收与上线情况仍需业务依据。')+
+ `<div class="rs-actions">${b('files','查看文件','folder')}${next||fresh?b('confirm',next?'核对更新范围':'核对初始化范围','check','rs-primary'):b('repo','完成','check','rs-primary')}</div>`)
+}
+function history(){
+ const {a,v,before,kind}=digest()
+ const rows=[...s.log.filter(e=>e.a===a)]
+ if(v.index>=0)rows.push({a,n:1,to:v.index,was:-1,action:'初始快照'})
+ return layout('同步记录',v.name+'　·　各分支的版本分别保存。',line('<h3>当前分支</h3>',status(a))+
+ (rows.length?`<div class="rs-list">${rows.map(x=>`<div class="rs-log"><span class="rs-square">${icon('git')}</span><div class="rs-text"><b>v${x.n}　${x.action}</b><small>${x.was<0?'':v.ids[x.was]+' → '}${v.ids[x.to]}</small></div>${x.n===version()?tag('当前索引','green'):tag('历史','gray')}</div>`).join('')}</div>`:hint('info','该分支尚未初始化。'))+
+ (kind==='gone'?hint('lock','远端已不存在此分支，不再进行同步。历史只在原权限仍有效时可用。','warning'):hint('lock','更新失败、取消或提交发生变化时，保留当前索引并重新核对。'))+`<div class="rs-actions">${b('branches','切换分支','branch')}${kind==='current'?b('files','查看快照 '+before,'folder','rs-primary'):b('repo','返回仓库','back')}</div>`)
+}
+function address(){
+ return layout('添加仓库地址','仅展示接入流程。请勿填写密码、令牌或真实的私有地址。',`<div class="rs-form">${line('<label for="rs-address">仓库地址</label>',tag('仅作格式预览','gray'))}
+ <input id="rs-address" autocomplete="off" spellcheck="false" autocapitalize="none" value="${addrs[s.protocol]}">
+ <div class="rs-links">${b('https','HTTPS 地址','link','rs-link')}${b('ssh','SSH 地址','terminal','rs-link')}</div>
+ <div data-error role="alert"></div></div>`+
+ hint('lock','正式接入时，使用已授权的 Git 身份读取分支。需要登录时交给系统认证，地址栏不接收访问令牌。')+
+ hint('info','本稿仅内置上方虚构仓库的两种地址，不会连接真实仓库。更换访问协议保留同一仓库的分支快照。')+
+ `<div class="rs-actions">${b('repo','取消')}${b('connect','预览可选分支','branch','rs-primary')}</div>`)
+}
+function appendix(){
+ const x=other[s.tab]
+ return layout(x[0],x[2],`<div class="rs-unit"><h3>${icon(x[1])}收录方式</h3><p>${x[3]}</p></div><div class="rs-unit"><h3>${icon('pin')}引用定位</h3><p>${x[4]}</p></div>${hint('info','本次评审聚焦代码仓库接入。其他来源仅展示接入边界。')}<div class="rs-actions">${b('repo','回到代码仓库','git','rs-primary')}</div>`)
+}
+const themeQ=matchMedia('(prefers-color-scheme: dark)')
+const prefs={motion:true}
+function look(){root.classList.toggle('rs-still',!prefs.motion)}
+function theme(){
+ root.dataset.skin=s.theme
+ const dark=s.theme?s.theme==='dark':themeQ.matches
+ $('[data-themebtn]').innerHTML=b('theme','',dark?'sun':'moon','rs-icon',`aria-label="${dark?'浅色':'深色'}模式"`)
+}
+function display(){
+ theme()
+ $('[data-tabs]').innerHTML=other.map(([t,i],n)=>b('tab'+n,t,i,'rs-tab',`aria-pressed="${n===s.tab}"`)).join('')
+ $('[data-work]').innerHTML=({repo,history,files,source,confirm,knowledge,address,appendix})[s.page]()
+ look()
+}
+function remember(){
+ const v={...s,menu:false,log:s.log.slice(0,6)}
+ lastSnapshot=JSON.stringify(v)
+ if(typeof window.openai?.setWidgetState==='function')window.openai.setWidgetState({modelContent:{数据源:other[s.tab][0],预览分支:active().name,已收录版本:version()},privateContent:{id:'repo-v3',v}}).catch(()=>{})
+}
+function restore(data){
+ const x=data?.privateContent||data
+ if(x?.id==='repo-v3'&&JSON.stringify(x.v)===lastSnapshot)return
+ lastSnapshot='';s=initial()
+ if(x?.id==='repo-v3'&&x.v){
+ const a=x.v
+ if([0,1,2,3,4].includes(a.at))s.at=a.at
+ if(a.protocol===1)s.protocol=1
+ if(['light','dark'].includes(a.theme))s.theme=a.theme
+ if(a.heads?.[0]===1)s.heads[0]=1
+ for(let i=0;i<branches.length;i++){
+ if(Number.isInteger(a.marks?.[i])&&a.marks[i]>=branches[i].index&&a.marks[i]<=s.heads[i])s.marks[i]=a.marks[i]
+ if(Number.isInteger(a.scopes?.[i])&&a.scopes[i]>=1&&a.scopes[i]<=7)s.scopes[i]=a.scopes[i]
+ s.versions[i]=s.marks[i]+1-(i===2?1:0)
+ }
+ s.choice=s.scopes[s.at]
+ if(phase()==='first'&&Number.isInteger(a.choice)&&a.choice>=0&&a.choice<=7)s.choice=a.choice
+ if(Array.isArray(a.log))s.log=a.log.filter(e=>e&&Number.isInteger(e.a)&&branches[e.a]&&[1,2].includes(e.n)&&[-1,0].includes(e.was)&&[0,1].includes(e.to)&&['初始化','增量更新','完整重建'].includes(e.action)).slice(0,6)
+ if([0,1,2,3].includes(a.tab)){s.tab=a.tab;s.page='appendix'}
+ else if(['history','files','knowledge'].includes(a.page)&&s.choice&&phase()!=='gone')s.page=a.page
+ }
+ display()
+}
+function nav(k){
+ const orig=s.page,kind=phase(),menu=s.menu
+ s.menu=false
+ if(/^tab[0-4]$/.test(k)){s.tab=Number(k.slice(3));s.page=s.tab===4?'repo':'appendix'}
+ else if(/^pick[0-4]$/.test(k)){
+ s.at=Number(k.slice(4));s.choice=s.scopes[s.at];s.page='repo'
+ }else if(/^file[0-5]$/.test(k)){
+ s.which=Number(k.slice(4));s.from=orig;s.page='source'
+ }else switch(k){
+ case 'theme':s.theme=(s.theme?s.theme==='dark':themeQ.matches)?'light':'dark';theme();remember();return
+ case 'repo':s.tab=4;s.page=k;break
+ case 'branches':s.page='repo';s.menu=!menu;break
+ case 'history':case 'files':case 'address':case 'knowledge':s.page=k;break
+ case 'object':case 'example':case 'article':s.page='knowledge';break
+ case 'https':case 'ssh':$('#rs-address').value=addrs[Number(k==='ssh')];$('[data-error]').textContent='';return
+ case 'connect':{
+ const input=$('#rs-address'),val=input.value.trim()
+ const i=addrs.indexOf(val)
+ if(i<0){input.value='';$('[data-error]').textContent='本稿不访问真实地址。选择下方的 HTTPS 或 SSH 虚构地址继续预览。';return}
+ s.protocol=i;s.page='repo';s.menu=true;break
+ }
+ case 'confirm':if(s.choice&&['first','rewrite','update'].includes(kind))s.page='confirm';break
+ case 'incoming':if(s.at===0&&s.marks[0]===0){s.heads[0]=1;s.page='repo'}break
+ case 'apply':if(orig==='confirm'&&s.choice&&['first','update','rewrite'].includes(kind)){
+ const i=s.at
+ s.versions[i]++
+ s.log.unshift({a:i,n:s.versions[i],was:s.marks[i],to:s.heads[i],action:kind==='first'?'初始化':kind==='update'?'增量更新':'完整重建'})
+ s.marks[i]=s.heads[i];s.scopes[i]=s.choice;s.page='repo'
+ }break
+ default:return
+ }
+ display()
+ if(orig!==s.page&&root.getBoundingClientRect().top<0)root.scrollIntoView({block:'start'})
+ $('[data-live]').textContent=active().name+' · '+({first:'待初始化',update:'可以更新',current:'索引已就绪',gone:'已移除',rewrite:'需要核对历史'})[phase()]
+ remember()
+}
+root.addEventListener('click',e=>{
+ const btn=e.target.closest('button[data-id]')
+ if(!btn)return
+ const k=btn.dataset.id,prev=s.page
+ nav(k)
+ if(s.menu&&e.detail===0)$('[aria-pressed="true"].rs-option')?.focus()
+ else if(e.detail===0&&prev!==s.page)$('[data-work] button')?.focus({preventScroll:true})
+ else if(e.detail===0)($(`[data-id="${k}"]`)||$('[data-id="branches"]'))?.focus({preventScroll:true})
+})
+document.addEventListener('pointerdown',e=>{if(s.menu&&!e.target.closest('#jagent-repo .rs-picker')&&!e.target.closest('#jagent-repo button')){s.menu=false;display()}})
+root.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.id==='rs-address'){e.preventDefault();nav('connect');return}
+ if(!s.menu&&e.target.dataset.id==='branches'&&e.key==='ArrowDown'){e.preventDefault();nav('branches');$('[aria-pressed="true"].rs-option').focus();return}
+ if(!s.menu)return
+ if(e.key==='Escape'){e.preventDefault();nav('branches');$('[data-id="branches"]').focus();return}
+ if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+ e.preventDefault()
+ const list=[...root.querySelectorAll('.rs-option')],i=list.indexOf(e.target)
+ list[e.key==='Home'?0:e.key==='End'?list.length-1:(i+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus()
+ }
+})
+root.addEventListener('change',e=>{
+ if(e.target.matches('[data-mask]')&&phase()==='first'){
+ const bit=Number(e.target.dataset.mask)
+ s.choice=e.target.checked?s.choice|bit:s.choice&~bit
+ $('.rs-focus').innerHTML=flow()+primary()
+ remember()
+ }
+})
+themeQ.addEventListener('change',theme)
+restore(window.openai?.widgetState)
+window.addEventListener('openai:set_globals',e=>{const g=e.detail?.globals;if(g&&Object.hasOwn(g,'widgetState'))restore(g.widgetState)})
+if(globalThis.Tweak){
+ const tweak=new Tweak({container:root,onChange:look})
+ tweak.addToggle(prefs,'motion',{label:'显示提交之间的流动效果'})
+}
+})()
+</script>
+</body>
+</html>

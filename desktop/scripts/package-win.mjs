@@ -114,11 +114,17 @@ for (const folder of ['host', 'view']) copyTree(join(desktop, 'dist', folder), j
 copyFileSync(jar, join(resources, 'jagent.jar'))
 copyFileSync(join(project, 'LICENSE'), join(image, 'LICENSE-JAgent.txt'))
 copyFileSync(join(project, 'SECURITY.md'), join(image, 'SECURITY.md'))
-const portableReadme = readFileSync(join(desktop, 'README.md'), 'utf8').replaceAll(
-  '](../docs/',
-  '](https://github.com/yqc1/JAgent/blob/v' + pkg.version + '/docs/',
-)
+const portableReadme = readFileSync(join(desktop, 'README.md'), 'utf8')
+  .replaceAll('](../docs/knowledge.md)', '](docs/knowledge.md)')
+  .replaceAll('](../docs/', '](https://github.com/yqc1/JAgent/blob/v' + pkg.version + '/docs/')
 writeFileSync(join(image, 'README.md'), portableReadme)
+// Keep the guide offline. Source-only references are paths in the source tree, outside the ZIP.
+const knowledgeGuide = readFileSync(join(project, 'docs', 'knowledge.md'), 'utf8').replace(
+  /\[([^\]]+)\]\(\.\.\/([^)#]+)(?:#[^)]*)?\)/g,
+  '$1（源码 `$2`）',
+)
+mkdirSync(join(image, 'docs'), { recursive: true })
+writeFileSync(join(image, 'docs', 'knowledge.md'), knowledgeGuide)
 notices()
 
 console.log('Creating the Java runtime…')
@@ -163,7 +169,12 @@ const entries = new Set(
 )
 if ([...entries].some((name) => name.startsWith('JAgent/resources/daily/')))
   throw Error('Personal workspaces must start without sample files.')
-const verifyFiles = ['resources/jagent.jar', 'resources/app/dist/host/main.cjs', 'README.md']
+const verifyFiles = [
+  'resources/jagent.jar',
+  'resources/app/dist/host/main.cjs',
+  'README.md',
+  'docs/knowledge.md',
+]
 for (const name of verifyFiles) if (!entries.has('JAgent/' + name)) throw Error('Missing ZIP entry: ' + name)
 const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
 writeFileSync(archive + '.sha256', digest + '  ' + id + '.zip\n')
@@ -191,6 +202,32 @@ try {
     const actual = readFileSync(join(unpack.path, 'JAgent', name))
     if (!actual.equals(readFileSync(join(image, name)))) throw Error('Changed release file: ' + name)
   }
+  const packaged = join(unpack.path, 'JAgent')
+  const server = join(packaged, 'resources', 'jagent.jar')
+  const compiler = home ? join(home, 'bin', 'javac.exe') : 'javac.exe'
+  checked(
+    compiler,
+    [
+      '-encoding',
+      'UTF-8',
+      '--release',
+      '21',
+      '-cp',
+      server,
+      '-d',
+      unpack.path,
+      join(desktop, 'tests', 'PortableKnowledgeCheck.java'),
+    ],
+    unpack.path,
+  )
+  const localKnowledge = checked(
+    join(packaged, 'resources', 'runtime', 'bin', 'java.exe'),
+    ['-cp', [server, unpack.path].join(';'), 'PortableKnowledgeCheck', unpack.path, packaged],
+    unpack.path,
+  )
+  if (!localKnowledge.includes('JAGENT_KNOWLEDGE_READY'))
+    throw Error('Packaged SQLite, FTS5 or Wiki verification failed.')
+  console.log('Packaged runtime verified: SQLite, Chinese search and Wiki rollback')
   const test = join(unpack.path, 'JAgent', 'JAgent.exe')
   const smoke = checked(test, ['--verify-desktop'], unpack.path, 40000)
   if (!smoke.includes('JAGENT_DESKTOP_READY'))

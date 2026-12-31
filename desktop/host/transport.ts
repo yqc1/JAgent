@@ -15,7 +15,9 @@ export async function request(root: string, token: string, [path, body]: Route, 
     method: json === undefined ? 'GET' : 'POST',
     redirect: 'error',
     body: json,
-    signal: AbortSignal.timeout(path === '/plans' ? 45_000 : 20_000),
+    signal: AbortSignal.timeout(
+      path.startsWith('/knowledge/') ? 300_000 : path === '/plans' ? 45_000 : 20_000,
+    ),
   })
   const value = (await result.json()) as { error?: string; field?: string }
   // IPC serializes only Error.message. Forward typed field errors as data for the panel renderer.

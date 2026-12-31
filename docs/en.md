@@ -13,6 +13,8 @@ Use Windows **Extract All** or PowerShell `Expand-Archive` to extract the whole 
 5. Ask what changed this week. With **自动协作** enabled the main agent may answer, ask for missing context or call `delegate_tasks` for up to four available assistants. Start with `@name` to restrict candidates, or turn off collaboration for a solo response. The model makes this decision in the normal chat turn.
 6. [Watch progress in chat](images/desktop-auto-live.png). Click an assistant to see the assignment, or use **分栏** for the [side panel](images/desktop-auto-side.png). **接手** requests cancellation and lets you edit the original request. **停止** leaves completed changes in place.
 
+The links move toward active assistants and back to the main agent during synthesis. A waiting assistant has a still, dashed link. The current successful handoff opens in chat. Restored conversations keep the reports folded. Press Esc to close the side panel. **动效** pauses the animation while the work continues. Set **偏好设置 → 协作动效** to **跟随系统** to respect reduced motion again.
+
 Keys are encrypted on this device and bound to the GitHub account and endpoint. Desktop 0.7 profiles carry over. For older, unbound profiles, enter your key again. The [browser replay](https://yqc1.github.io/JAgent/?case=stock&lang=en) remains available without a key.
 
 ## Chat permissions

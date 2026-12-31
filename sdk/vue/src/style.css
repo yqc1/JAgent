@@ -3,6 +3,7 @@
 @import './widget.css';
 @import './water.css';
 @import './team-review.css';
+@import './knowledge.css';
 /* Public theme tokens are inherited. No reset outside the kit. */
 .jg-kit {
   --jg-bg: var(--jagent-surface, light-dark(#fff, #1f2024));

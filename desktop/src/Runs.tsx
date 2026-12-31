@@ -3,7 +3,7 @@ import { runProblem } from '../shared/provider-errors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { localTool } from './local-capabilities'
 import { AutoProgress, type WorkPanel } from './AutoProgress'
-import { liveSteps, retainTeamEvents, transcript } from './auto-team'
+import { chatWindow, leadAwaiting, liveSteps, retainTeamEvents, transcript } from './auto-team'
 import { employeeRoute } from '../shared/employee-route'
 import { assignmentFor } from '../shared/employees'
 import { AgentArt } from './AgentArt'
@@ -15,6 +15,7 @@ import { assignments } from '../shared/models'
 import type { Approval, RunEvent, RunInfo, RunView, Session } from '../shared/contracts'
 import { api, useDesk } from './controller'
 import { Answer, FormattedAnswer } from './Answer'
+import { MessageCitations, SaveMessage } from './knowledge/ChatKnowledge'
 import { Button, Hit, IB, Icon, Modal, Notice, Pill, Select, time, errorText } from './ui'
 import { riskNames } from './model'
 import { activityFor, type Activity } from './panels/activity'
@@ -415,7 +416,7 @@ export function RunPane({
   const { run, result } = view
   const problem = result?.status === 'FAILED' ? runProblem(result.error) : undefined
   const summary = result?.usage ?? run.usage
-  const tasks = liveSteps(timeline, !!result, deltas, result?.outputs)
+  const tasks = liveSteps(timeline, !!result, deltas, result?.outputs, run.approvals)
   const lastTool =
     runtime.workspace && timeline.findLast((e) => e.type === 'TOOL_REQUESTED' || e.type === 'TOOL_FINISHED')
   const lastName = lastTool ? localTool(String(lastTool.data.tool))?.label : undefined
@@ -487,6 +488,7 @@ export function RunPane({
       <AutoProgress
         tasks={tasks}
         live={!result}
+        leadWaiting={!result && leadAwaiting(timeline, run.worker, run.approvals)}
         interrupted={!!result && result.status !== 'SUCCEEDED'}
         panel={workPanel}
         actions={
@@ -628,6 +630,8 @@ export function Chat() {
     toast,
   } = useDesk()
   const local = runtime.localTasks
+  const { knowledge } = useDesk()
+  const attached = knowledge.attachment
   const choiceKey = 'chat-model:' + runtime.namespace + ':' + chatKey
   const welcome = runtime.personal && !local && !session
   const note = chatDrafts.get(chatKey)
@@ -671,9 +675,18 @@ export function Chat() {
   const access = useSessionAccess(sessionId)
   const webStaff = roster.entries.filter((e) => e.automatic)
   const tooManyWeb = webStaff.length > 100
-  const collaborate = !!(runtime.workspace && directory && !directory.damaged && autoTeam && !independent)
+  const collaborate = !!(
+    !attached &&
+    runtime.workspace &&
+    directory &&
+    !directory.damaged &&
+    autoTeam &&
+    !independent
+  )
   const [rail, attachRail] = useState<HTMLDivElement | null>(null)
   const [split, show] = useState<number>()
+  // Keep a just-finished collaboration visible. Restoring an old chat stays compact.
+  const [revealTeam, reveal] = useState<number>()
   const active = runs.find((r) => r.session === sessionId && running(r))
   const tracked = current ?? active?.id
   const runningLevel = active && active.id === flight?.run ? flight.access : undefined
@@ -728,7 +741,7 @@ export function Chat() {
     document.addEventListener('keydown', dismiss)
     return () => document.removeEventListener('keydown', dismiss)
   }, [split])
-  const teamCount = messages.filter((m) => m.team).length
+  const { rows, teamCount, hasMore } = useMemo(() => chatWindow(messages, offset), [messages, offset])
   const panelFor = (id: number): WorkPanel => ({
     target: split === id ? rail : null,
     toggle: () => show(split === id ? undefined : id),
@@ -737,6 +750,10 @@ export function Chat() {
     if (!draft.trim() || submitting || !worker) return
     if (active) return toast('上一轮还未结束，已保留当前草稿。')
     if (!access.ready) return toast('正在核对当前会话权限，草稿已保留。')
+    if (attached && (attached.scope.model !== selectedModel || !runtime.personal || worker !== 'assistant'))
+      return toast('会话或模型已改变，请重新选择引用范围。', true)
+    if (attached && (redirect.kind === 'web' || eligible.length))
+      return toast('当前知识只用于获准的任务。请先移除点名或取消本轮引用。', true)
     if (redirect.kind === 'web') {
       if (access.level === 'read') return toast('只读会话不允许启动网页操作，请先切换权限。', true)
       setModal({ kind: 'web', ...redirect.setup, employee: redirect.employee, text: draft, chatKey })
@@ -754,6 +771,7 @@ export function Chat() {
         task: draft,
         worker,
         session: sessionId,
+        ...(attached ? { knowledge: { ...attached.scope, namespace: runtime.namespace } } : {}),
         ...(access.enabled ? { displayedAccess: access.level } : {}),
         ...(collaborate
           ? {
@@ -767,9 +785,11 @@ export function Chat() {
           : {}),
         ...(role && role.models.length > 1 && selectedModel ? { model: selectedModel } : {}),
       })
+      if (attached) knowledge.clear()
       allowModel(undefined)
       setRecover(false)
       editDraft(chatKey, { ...note, text: '' }, note)
+      reveal(teamCount)
       markSent(chatKey, note, result.id, access.level)
       if (runtime.personal && selectedModel && role && role.models.length > 1)
         try {
@@ -838,7 +858,7 @@ export function Chat() {
   const latest = runs.find((r) => r.session === sessionId)
   const role = library.roles.find((r) => r.id === worker)
   const [override, setOverride] = useState(
-    () => note?.model || (runtime.personal && localStorage.getItem(choiceKey)) || '',
+    () => attached?.scope.model || note?.model || (runtime.personal && localStorage.getItem(choiceKey)) || '',
   )
   const home = welcome && !messages.length && !tracked && !submitted
   const preferred = override || (latest?.worker === worker && latest.model) || ''
@@ -903,22 +923,27 @@ export function Chat() {
                 </p>
               </div>
             )}
-            {messages.length > 60 + offset && (
+            {hasMore && (
               <Button className="ghost" onClick={() => setOffset(offset + 60)}>
                 显示更早的消息
               </Button>
             )}
-            {messages.slice(-(60 + offset)).map((m, i, rows) =>
+            {rows.map(({ message: m, index, teamIndex }) =>
               m.team ? (
                 <AutoProgress
-                  key={i}
+                  key={index}
                   tasks={m.team}
-                  panel={panelFor(teamCount - rows.slice(i).filter((r) => r.team).length)}
+                  reveal={
+                    revealTeam === teamIndex &&
+                    m.team.every((t) => t.status === 'done') &&
+                    teamIndex === teamCount - 1
+                  }
+                  panel={panelFor(teamIndex)}
                 />
               ) : m.web ? (
-                <WebHandoff key={i} receipt={m.web} enabled={access.ready && access.level !== 'read'} />
+                <WebHandoff key={index} receipt={m.web} enabled={access.ready && access.level !== 'read'} />
               ) : m.hired ? (
-                <div className="r gap8 hiring-receipt" key={i}>
+                <div className="r gap8 hiring-receipt" key={index}>
                   <Icon name="check" size={16} />
                   <span className="wrap">已创建员工 · {m.hired}</span>
                   <Button className="small ghost" onClick={() => go('employees')}>
@@ -926,17 +951,26 @@ export function Chat() {
                   </Button>
                 </div>
               ) : m.role === 'USER' ? (
-                <pre className="user-bubble wrap" key={i}>
-                  {m.text}
-                </pre>
+                <div key={index} className="kb-user-row">
+                  {runtime.personal && <SaveMessage text={m.text} answer={false} />}
+                  <pre className="user-bubble wrap">{m.text}</pre>
+                </div>
               ) : (
-                <Answer
-                  key={i}
-                  text={m.text}
-                  author={
-                    runtime.personal && latest?.worker === 'assistant' ? assignments.assistant : undefined
-                  }
-                />
+                <div className="kb-answer" key={index}>
+                  <MessageCitations values={m.localReferences}>
+                    {(cite) => (
+                      <Answer
+                        cite={cite}
+                        text={m.text}
+                        author={
+                          runtime.personal && latest?.worker === 'assistant'
+                            ? assignments.assistant
+                            : undefined
+                        }
+                      />
+                    )}
+                  </MessageCitations>
+                </div>
               ),
             )}
             {!!submitted && <pre className="user-bubble wrap">{submitted}</pre>}
@@ -983,6 +1017,14 @@ export function Chat() {
               </div>
             )}
             <div className="prompt-box">
+              {attached && (
+                <div className="kb-attached">
+                  <Icon name="book" />
+                  <b className="clip">{attached.label}</b>
+                  <small className="clip">{attached.details} · 仅本轮</small>
+                  <IB label="移除本轮引用" icon="close" onClick={knowledge.clear} />
+                </div>
+              )}
               <textarea
                 ref={input}
                 className="jinput"
@@ -1023,6 +1065,13 @@ export function Chat() {
                       onClick={() => setModal({ kind: 'local', chatKey })}
                     />
                     <AccessPicker access={access} disabled={submitting} />
+                    <IB
+                      icon="book"
+                      label="引用知识库"
+                      title="为本轮选择知识库资料"
+                      disabled={!!active || submitting}
+                      onClick={() => knowledge.open({ pick: true, model: selectedModel })}
+                    />
                   </>
                 ) : (
                   <Select
@@ -1054,8 +1103,8 @@ export function Chat() {
                         icon="flow"
                         size={15}
                         aria-label="自动协作"
-                        aria-pressed={autoTeam && !solo}
-                        disabled={!!active || submitting}
+                        aria-pressed={!attached && autoTeam && !solo}
+                        disabled={!!attached || !!active || submitting}
                         title={
                           autoTeam && !solo
                             ? '主 Agent 根据本轮目标、上下文和已启用员工的职责决定是否分工。点击关闭'
@@ -1066,7 +1115,13 @@ export function Chat() {
                           else resumeCollaboration()
                         }}
                       >
-                        {autoTeam && !solo ? '自动协作' : '独立处理'}
+                        {attached
+                          ? attached.scope.grant
+                            ? '授权员工'
+                            : '仅主 Agent'
+                          : autoTeam && !solo
+                            ? '自动协作'
+                            : '独立处理'}
                       </Hit>
                     )}
                     <span className="grow" />
@@ -1080,7 +1135,7 @@ export function Chat() {
                           badge: id === role.models[0] ? '默认' : undefined,
                         })}
                         value={selectedModel ?? ''}
-                        disabled={!!active || submitting}
+                        disabled={!!attached || !!active || submitting}
                         items={role.models.map((id) => [id, modelName(id)])}
                         change={(next) => {
                           setOverride(next)

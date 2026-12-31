@@ -6,7 +6,9 @@ const props = defineProps<{ text: string; controls?: boolean }>()
 const raw = ref(false),
   copyState = ref('')
 function render(f: Fragment): VNodeChild {
-  return typeof f === 'string' ? f : h(f.tag, f.children.map(render))
+  return typeof f === 'string'
+    ? f
+    : h(f.tag, f.tag === 'ol' && f.start != null ? { start: f.start } : null, f.children.map(render))
 }
 const nodes = computed(() => parseAnswer(props.text).map(render))
 const Answer = () => h('div', { class: 'jagent-prose' }, nodes.value)

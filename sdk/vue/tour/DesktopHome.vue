@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect, nextTick, onMounted } from 'vue'
-import { version } from '../../../desktop/package.json'
+import { publishedVersion as version } from '../../../desktop/package.json'
 
 const repo = 'https://github.com/yqc1/JAgent'
 const release = repo + '/releases/download/v' + version + '/'
@@ -31,8 +31,8 @@ const choices = computed(() => [
     title: t('查看交付', 'Reports'),
     image: 'auto-result',
     summary: t(
-      '展开已完成的协作，逐人查看任务、依赖和交付内容。重新打开会话不会重复执行。',
-      'Open a completed handoff to inspect assignments, dependencies and individual reports without rerunning the work.',
+      '本轮完成后直接查看每位员工的交付。历史会话默认折叠，点开不会重复执行。',
+      'Inspect each delivery as the team finishes. Saved reports reopen on demand without running the tasks again.',
     ),
   },
   {
@@ -55,6 +55,7 @@ const choices = computed(() => [
 const selected = ref(0)
 const current = computed(() => choices.value[selected.value])
 const media = ref<HTMLDialogElement>()
+const clip = ref<HTMLVideoElement>()
 const shot = (id: string) => './desktop-' + id + '.png'
 const stepIndex = ref(0)
 const steps = computed(() => [
@@ -89,6 +90,11 @@ async function show(id = current.value.image) {
   await nextTick()
   media.value?.showModal()
 }
+async function playMotion() {
+  await show('motion')
+  // Some browsers require a second gesture. Native playback controls remain available.
+  await clip.value?.play().catch(() => {})
+}
 function dismiss() {
   detail.value = ''
   const url = new URL(location.href)
@@ -104,7 +110,9 @@ function changeLanguage() {
   history.replaceState(null, '', url)
 }
 onMounted(() => {
-  if (new URLSearchParams(location.search).get('watch') === '1') void show()
+  const watch = new URLSearchParams(location.search).get('watch')
+  if (watch === '1') void show()
+  if (watch === 'motion') void show('motion')
   if (location.hash === '#try') document.getElementById('try')?.scrollIntoView()
 })
 watchEffect(() => {
@@ -154,7 +162,12 @@ watchEffect(() => {
                 /></svg
               >{{ t('下载 Windows 版', 'Download for Windows') }}</a
             >
-            <a class="d-watch" href="#try">{{ t('从 Git 日报开始 ↓', 'Start with a Git report ↓') }}</a>
+            <button type="button" class="d-watch" @click="playMotion">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M3 2a1 1 0 0 1 1.5-.86l10 6a1 1 0 0 1 0 1.72l-10 6A1 1 0 0 1 3 14Z" />
+              </svg>
+              {{ t('观看协作过程', 'Watch a handoff') }}
+            </button>
           </div>
           <small>{{
             t('Windows x64 · 免安装 ZIP · 内置 Java 运行时', 'Windows x64 · Portable ZIP · Includes Java')
@@ -165,6 +178,7 @@ watchEffect(() => {
               'Requires GitHub sign-in and your API key. Chinese UI. Unsigned.',
             )
           }}</small>
+          <a class="d-start" href="#try">{{ t('从 Git 日报开始 ↓', 'Start with a Git report ↓') }}</a>
         </div>
         <div class="d-product">
           <button
@@ -286,10 +300,20 @@ watchEffect(() => {
     >
       <div>
         <div class="d-media-head">
-          <b>JAgent Desktop</b>
+          <b>{{ detail === 'motion' ? t('协作动效 · 测试数据', 'Collaboration · Scripted data') : 'JAgent Desktop' }}</b>
           <button type="button" autofocus @click="media?.close()" :aria-label="t('关闭', 'Close')">×</button>
         </div>
-        <img v-if="detail" :src="shot(detail)" :alt="t('桌面应用实机截图', 'Desktop app screenshot')" />
+        <video
+          v-if="detail === 'motion'"
+          ref="clip"
+          :src="'./desktop-motion.webm'"
+          controls
+          muted
+          playsinline
+          preload="metadata"
+          :aria-label="t('从整理 Git 日报到多人并行、等待批准和汇总', 'A Git report, parallel tasks, approval and synthesis')"
+        />
+        <img v-else-if="detail" :src="shot(detail)" :alt="t('桌面应用实机截图', 'Desktop app screenshot')" />
       </div>
     </dialog>
   </div>
