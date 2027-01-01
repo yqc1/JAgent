@@ -30,6 +30,7 @@ public final class ExpenseWorkspace implements AgentModule {
         catalog.panel(OperationPanel.builder("expense", "费用复核")
                 .description("查询报销材料，确认无误后送交复核。示例数据仅保留在本进程内。")
                 .field(OperationPanel.Field.text("claimId", "报销单号", NUMBER))
+                .recordField("claimId")
                 .items(() -> List.of(new OperationPanel.Item(NUMBER, "差旅交通费", "368 元",
                         submitted.get() ? "已提交" : "待提交", Map.of("claimId", NUMBER))))
                 .agent("check", "核对材料", reviewer)

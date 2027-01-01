@@ -8,5 +8,16 @@ export default defineConfig({
     outDir: 'dist/view',
     target: 'es2023',
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // The office imports its renderer on demand. Never preload Three with the app shell.
+            { name: 'three', test: /node_modules[\\/]three[\\/]/ },
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+          ],
+        },
+      },
+    },
   },
 })

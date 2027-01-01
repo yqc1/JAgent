@@ -11,6 +11,62 @@ import static org.junit.jupiter.api.Assertions.*;
 class SessionTest {
     @TempDir Path directory;
 
+    @Test void receiptsBelongToCommittedTurnsOnlyAndStayOutOfModelHistory() throws Exception {
+        for (var store : List.<SessionStore>of(new MemorySessions(), new FileSessions(directory))) {
+            var options = RunOptions.defaults().withSession(store, "rounds");
+            var inputs = new java.util.ArrayList<String>();
+            var echo = Agent.builder().model((request, stream) -> {
+                inputs.add(Json.write(request.messages()));
+                return Model.Reply.text("ok");
+            }).build();
+            var first = echo.run("same", options);
+            assertEquals("ok", first.requireText());
+            Worker failure = (t, c) -> { throw new IOException("not committed"); };
+            assertEquals(RunResult.Status.FAILED, failure.run("same", options).status());
+            var second = echo.run("same", options);
+            assertEquals("ok", second.requireText());
+            var reader = store instanceof FileSessions ? new FileSessions(directory) : store;
+            var saved = reader.get("rounds");
+            assertEquals(2, saved.revision());
+            var receipts = saved.receipts();
+            assertEquals(List.of(first.id(), second.id()), receipts.stream()
+                    .map(SessionStore.TurnReceipt::runId).toList());
+            assertEquals(List.of(0, 2), receipts.stream().map(SessionStore.TurnReceipt::firstMessage).toList());
+            assertEquals(first.usage(), receipts.getFirst().usage());
+            assertTrue(receipts.stream().allMatch(r -> r.messageCount() == 2 && r.savedAt() > 0
+                    && r.worker().equals(echo.name())));
+            assertEquals(2, inputs.size());
+            assertFalse(inputs.getLast().contains(first.id()));
+            assertFalse(Json.write(reader.summaries()).contains(first.id()));
+            store.fork("rounds", "branch");
+            assertTrue(reader.get("branch").receipts().isEmpty());
+            var fork = echo.run("same", options.withSession(store, "branch"));
+            var inherited = reader.get("branch").receipts();
+            assertEquals(1, inherited.size());
+            assertEquals(4, inherited.getFirst().firstMessage());
+            assertEquals(fork.id(), inherited.getFirst().runId());
+            try (var lease = store.acquire("rounds")) {
+                assertThrows(IllegalArgumentException.class, () -> lease.saveTurn(saved.messages(), receipts.getLast()));
+                assertEquals(saved, lease.read());
+            }
+        }
+    }
+
+    @Test void legacyHistoryIsReadableWithoutInventingReceipts() throws Exception {
+        var history = List.of(Message.user("question"), Message.assistant("answer"));
+        var json = Json.write(new SessionStore.Snapshot("old", 1, history));
+        assertFalse(json.contains("receipts"));
+        assertTrue(Json.convert(Json.parse(json), SessionStore.Snapshot.class).receipts().isEmpty());
+        var store = new FileSessions(directory);
+        try (var lease = store.acquire("old")) { lease.save(history); }
+        Worker worker = (task, context) -> "ok";
+        var newRun = worker.run("question", RunOptions.defaults().withSession(store, "old"));
+        var saved = store.get("old");
+        assertEquals(1, saved.receipts().size());
+        assertEquals(newRun.id(), saved.receipts().getFirst().runId());
+        assertEquals(history.size(), saved.receipts().getFirst().firstMessage());
+    }
+
     @Test void storesAreTransactionalAndBranchable() throws Exception {
         for (var store : List.<SessionStore>of(new MemorySessions(), new FileSessions(directory))) {
             var options = RunOptions.defaults().withSession(store, "s1");

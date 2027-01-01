@@ -185,6 +185,8 @@ async function run(ui, picture = async () => {}) {
     const deadline = Date.now() + 12000
     while (calls.length < 14 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 40))
     assert.equal(calls.length, 14)
+    await click('本轮办公室')
+    await page.locator('.chat-office .office-pin[data-state="running"]').waitFor()
     await chat.fill('下一条草稿不会丢')
     await click('接手')
     await button('接手').waitFor({ state: 'hidden' })

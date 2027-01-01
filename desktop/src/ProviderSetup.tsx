@@ -4,6 +4,7 @@ import type { IdentityState } from '../shared/identity'
 import type { Runtime } from '../shared/contracts'
 import { endpointFor, newEntry, providers, type ModelBook, type ModelEntry } from '../shared/models'
 import { Button, Check, Field, Icon, Select, errorText } from './ui'
+import { OfficePreview } from './office/OfficePreview'
 
 const api = window.jagent
 const providerNames: Record<KeyProvider, string> = {
@@ -41,6 +42,7 @@ export function ProviderSetup({ account, connected }: Props) {
   const [confirmReset, confirm] = useState(false)
   const [autoStart, remember] = useState(true)
   const [visible, reveal] = useState(false)
+  const [preview, showPreview] = useState(false)
   const [catalogFailed, cannotList] = useState(false)
   const saved = book?.entries.find((e) => e.id === book.defaultId)
   const useCatalog = !!(
@@ -175,7 +177,24 @@ export function ProviderSetup({ account, connected }: Props) {
   return (
     <section className="access-form provider-form" aria-label="配置模型服务">
       <header>
-        <h1>{busy === 'resume' ? '正在验证已保存的模型' : '连接你的模型'}</h1>
+        <div className="split provider-heading">
+          <h1>{busy === 'resume' ? '正在验证已保存的模型' : '连接你的模型'}</h1>
+          {!confirmReset && busy !== 'resume' && (
+            <Button
+              className="access-link"
+              icon="cube"
+              disabled={blocked}
+              title="使用内置示例，不需要 API Key"
+              onClick={() => {
+                reveal(false)
+                showPreview(true)
+              }}
+            >
+              体验办公室
+            </Button>
+          )}
+        </div>
+        {preview && <OfficePreview close={() => showPreview(false)} />}
         <div className="access-profile">
           <span title={account.login}>
             <Icon name="person" size={15} />@{account.login}

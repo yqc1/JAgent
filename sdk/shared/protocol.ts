@@ -59,7 +59,40 @@ export interface PendingQuestion {
   revision: string | null
   choices: string[]
 }
+/** The owner explicitly saved this note for one assignment on one board. */
+export interface TaskMemory {
+  id: string
+  revision: number
+  text: string
+  at: number
+}
+/** Input receipt at dispatch. Original messages and artifacts remain on the board. */
+export interface Handoff {
+  revision: number
+  beforeChars: number
+  afterChars: number
+  dependencies: {
+    task: string
+    revision: number
+    file: string
+    excerpt: boolean
+    /** The two retained slices of this artifact and the separator used in Work.input(). */
+    cut?: { prefixEnd: number; suffixStart: number; marker: string } | null
+  }[]
+  messages: string[]
+  memory: string[]
+  omitted: number
+  /** Exact UTF-16 cuts in the original messages. Empty on legacy receipts. */
+  excerpts?: { message: string; prefixEnd: number; suffixStart: number }[]
+  /** IDs of the latest 24 eligible omissions in delivery order at dispatch. */
+  omittedMessages?: string[]
+  memoryId?: string | null
+}
 export interface Task {
+  memory?: TaskMemory | null
+  /** Last edit of this note, including an explicit clear. Absent on older servers. */
+  memoryVersion?: number
+  handoff?: Handoff | null
   /** Undefined only on servers older than v0.6. Null marks a closed question. */
   pendingQuestion?: PendingQuestion | null
   decision?: { questionId: string; revision: string; choices: string[]; value: string } | null
@@ -260,6 +293,7 @@ export interface Catalog {
   library: Library
 }
 export type BoardCommand =
+  | { type: 'taskMemory'; input: { task: string; revision: number; text: string } }
   | { type: `host.${string}`; input: Record<string, unknown> }
   | { type: 'rework'; input: { task: string; rerun: DeliveryVersion[]; feedback: string } }
   | { type: 'assignTeam'; input: { steps: TeamStep[]; start: boolean } }
@@ -340,6 +374,8 @@ export interface Panel {
   flow: Record<string, string[]>
   nodeLabels: Fields
   assistant?: string | null
+  /** The host binds this required text field to the selected record's ID. */
+  recordField?: string | null
 }
 export interface PanelView {
   spec: Panel
@@ -397,9 +433,31 @@ export interface RunEvent {
   type: string
   data: Record<string, unknown>
 }
+export interface HistoryReduction {
+  availableTurns: number
+  retainedTurns: number
+  omittedToolResults: number
+  lastAnswerExcerpt: boolean
+  answerCut?: {
+    prefixEnd: number
+    suffixStart: number
+    originalChars: number
+    marker: string
+  }
+}
+export interface TurnReceipt {
+  runId: string
+  worker: string
+  firstMessage: number
+  messageCount: number
+  savedAt: number
+  usage: Usage
+  historyReduction?: HistoryReduction
+}
 export interface Session {
   id: string
   revision: number
+  receipts?: TurnReceipt[]
   messages: {
     role: string
     text: string
@@ -443,7 +501,10 @@ export interface ApiMethods {
   ]
   panels: [undefined, Panel[]]
   panel: [{ id: string }, PanelView]
-  act: [{ id: string; action: string; fields: Fields; session?: string }, { id: string }]
+  act: [
+    { id: string; action: string; fields: Fields; session?: string; record?: RecordReference },
+    { id: string },
+  ]
   workers: [undefined, WorkerInfo[]]
   runs: [undefined, RunInfo[]]
   run: [{ id: string }, RunView]

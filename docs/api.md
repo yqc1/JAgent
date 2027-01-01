@@ -45,7 +45,7 @@ curl.exe -N -H "Authorization: Bearer $token" "$root/runs/$id/events"
 | POST | /runs/{id}/approvals/{approvalId} | 提交 `{"allow":true}` 或 `{"allow":false}`，每次审批只接受一次 |
 | GET | /sessions | 返回已提交的会话 ID |
 | GET | /session-summaries | 返回按最近更新时间排序的会话摘要，包含 id、title、updated、revision、turns |
-| GET | /sessions/{id} | 读取 id、revision 和 messages |
+| GET | /sessions/{id} | 读取 id、revision、messages 及可选的 receipts |
 | POST | /sessions/{id}/fork | 用 `{"destination":"copy"}` 分支到未使用的会话 |
 | DELETE | /sessions/{id} | 删除会话快照，活动会话会返回 409 |
 
@@ -62,6 +62,24 @@ HTTP 400 表示输入无效，401 表示令牌无效，404 表示资源不存在
 审批对象的可选 `preview` 来自 Java 服务。`changes` 包含 `label`、`before` 和 `after`，同时提供 `summary`、`revision` 和 `evidence`。核对后沿用现有审批接口。状态变化会中止提交，请读取最终运行结果。更多示例见[业务接入](business-workflows.md)。
 
 ## 会话摘要与业务网页
+
+内置会话存储把成功提交的运行摘要与本轮消息一起保存。`GET /v1/sessions/{id}` 返回的可选 `receipts` 是数组。每项包含 `runId`、`worker`、`savedAt`（Unix 毫秒）、`usage`、`firstMessage` 和 `messageCount`。最后两个字段是从零开始的消息下标与本轮消息条数，按完整 `messages` 数组计数，包括工具调用和结果。请在过滤、分页或压缩消息之前关联。
+
+只有运行编号、会话和执行者都匹配时才能打开对应的运行详情。`worker` 与运行列表中的公开注册名相同，面板动作为 `面板编号/动作编号`，例如 `inventory/estimate`。运行详情会过期，保存的摘要不依赖运行列表。旧会话、分支复制的历史和仅实现 `SessionStore.Lease.save` 的外部存储可以缺少摘要。失败、取消或未提交的执行不会写入。自定义存储如需支持该功能，请在 `saveTurn` 中一并提交本轮消息与摘要。摘要不会作为消息发送给模型。
+
+内置 `HistoryPolicy.compact` 和 `HistoryPolicy.recent` 缩减可用历史时，主 Agent 的摘要可包含 `historyReduction`。它描述本轮组装模型请求时采用的历史范围。可用历史已排除当前提问、仅授权一次的问答及宿主专用操作。字段缺失时无法据此推断模型收到了哪些内容。自定义策略可以任意重排或改写历史，不会报告此范围。
+
+| 字段 | 含义 |
+| --- | --- |
+| `availableTurns` | 本轮之前可用的对话轮数，按用户提问计数 |
+| `retainedTurns` | 从可用历史末尾连续带入的轮数，可能为零 |
+| `omittedToolResults` | 本轮省略的历史工具结果总数，包含整轮未带入的结果 |
+| `lastAnswerExcerpt` | 上一条可用回答是否仅带入首尾，用户提问保持完整 |
+| `answerCut` | 可选。上一条可用回答的截取范围，包含原文长度 `originalChars`、开头的结束位置 `prefixEnd`、结尾的起始位置 `suffixStart` 和分隔标记 `marker`。长度和位置均按 UTF-16 代码单元计算 |
+
+当 `lastAnswerExcerpt=true` 且截取范围可核对时，在对应轮次的最后一条回答中用 `text.slice(0, prefixEnd) + marker + text.slice(suffixStart)` 还原当时的回答内容。旧版记录可能没有 `answerCut`。原文也可能含有同样的标记，请勿按标记搜索推断位置。
+
+例如，三轮中第二轮只授权一次。第四轮报告 `availableTurns=2`、`retainedTurns=1` 时，带入的历史提问来自第三轮。内置 Agent 按用户消息划分轮次。即使外部存储只对某条回答或工具结果写入非空 `localReferences`，同轮其他消息也会从后续对话历史中排除。恢复要求时只能从当前会话已授权的用户消息中选择，需由用户核对后另行发送。
 
 `GET /v1/session-summaries` 返回数组。`updated` 为 Unix 毫秒时间戳，未提供更新时间的存储可返回 0。`turns` 统计用户消息，`revision` 是提交版本。标题从用户输入提取，超过 56 个 Unicode 码点时追加省略号。空标题与以对象或数组开头的结构化输入回退到编号。列表不返回模型回答或工具正文。标题仍可能含敏感业务内容，应与会话正文应用相同访问控制。
 
@@ -110,7 +128,7 @@ data: {"sequence":12,"timestamp":1700000000000,"runId":"example","path":"lead/re
 - MODEL_STARTED / TEXT_DELTA / MODEL_FINISHED 是模型流。按 path 分组，避免多个角色文本混在一起。最终展示以 result.text 为准。
 - TOOL_REQUESTED / TOOL_FINISHED 标记工具调用。TOOL_FINISHED.status 在 data 中，可为 ok、denied、error。
 - APPROVAL_REQUESTED 的 data.approval 包含 id、path、tool、risk 和经过编码的 arguments。APPROVAL_RESOLVED 提供审批结果。重新连接时还可查 run.approvals。
-- CONTEXT_COMPACTED 报告历史消息条数变化。
+- CONTEXT_COMPACTED 报告本轮可用历史在压缩前后的消息数 `before` 和 `after`。可选的 `beforeContentChars` 和 `afterContentChars` 统计消息正文与工具调用参数的 UTF-16 长度，不含 JSON 外壳、当前输入和仅授权一次的本地附件。只有回答被摘录时，消息数可能保持不变。
 - 最近 4096 条事件保留在内存。重连设置 `Last-Event-ID: 12` 从第 13 条开始。若游标落后太远，先收到 gap 事件及首个可用序号，随后收到缓存内容。断开 SSE 不会自动取消任务。
 - 原生浏览器 EventSource 无法直接设置 Authorization。浏览器宿主请使用支持请求头的流式客户端，或在桌面进程内通过 Backend 接入。不要把令牌放在 URL 里。
 

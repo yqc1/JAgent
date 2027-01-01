@@ -114,7 +114,7 @@ try {
     await page.keyboard.press('Escape')
     await snap('chat')
     console.log('PASS · model catalog, Java probe, scoped credentials and selected chat route')
-    await click('协作', mast)
+    await click('协作看板', mast)
     await click('指派 Agent', mast)
     await field('任务名称').fill('客服交叉复核')
     await field('本次目标').fill('核对资料')

@@ -8,6 +8,82 @@
   width: 100%;
   container: chat-input / inline-size;
 }
+.ja .chat-readback {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ja .chat-readback > svg {
+  flex: none;
+  color: var(--amber);
+}
+.ja .chat-readback > button {
+  flex-shrink: 0;
+}
+.ja .history-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 7px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  background: var(--soft);
+  border-radius: var(--r2);
+}
+.ja .history-notice:hover,
+.ja .history-notice:focus-visible {
+  color: var(--action);
+}
+.ja .history-notice > svg {
+  flex: none;
+}
+.ja .history-totals {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.ja .history-totals b {
+  font-size: 18px;
+}
+.ja .history-notes,
+.ja .history-hint,
+.ja .history-totals span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.ja .history-picker {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.ja .history-answer .code-card {
+  max-height: clamp(120px, 25vh, 250px);
+  font: inherit;
+  line-height: 1.65;
+}
+.ja .history-answer small {
+  color: var(--muted);
+}
+.ja .history-review:has(.history-answer) .history-picker textarea {
+  min-height: 66px;
+}
+.ja .history-picker textarea {
+  resize: none;
+  min-height: clamp(90px, 17vh, 150px);
+  width: 100%;
+  line-height: 1.7;
+}
+.ja .history-picker .jselect {
+  width: 100%;
+}
 .ja .chat-home .chat-limit {
   margin: auto;
   gap: 0;
@@ -59,6 +135,53 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+.ja .mention-add {
+  font-size: 18px;
+  font-weight: 600;
+}
+.ja .mention-picker {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ja .mention-picker > .r {
+  padding-inline: 9px;
+  flex-wrap: wrap;
+}
+.ja .mention-picker [role='listbox'] {
+  min-width: 0;
+  overflow: auto;
+  max-height: min(152px, 23vh);
+}
+.ja .mention-picker [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  border-radius: var(--r2);
+  color: var(--body);
+}
+.ja .mention-picker [role='option']:hover {
+  background: var(--field);
+}
+.ja .mention-picker [aria-selected='true'] {
+  color: var(--action);
+  background: color-mix(in srgb, var(--action) 10%, transparent);
+}
+.ja .mention-picker [role='option'] strong {
+  max-width: 45%;
+}
+.ja .mention-picker [role='option'] span {
+  color: var(--body);
+  font-size: 13px;
+}
+.ja .mention-task {
+  overflow-wrap: anywhere;
 }
 .ja .chat-identity {
   display: inline-flex;

@@ -46,6 +46,7 @@ public final class Inventory implements AgentModule {
                         Map.of("sku", s.sku(), "days", "14"), Map.of("units", Integer.toString(s.units()),
                         "orders", Json.write(s.dailyOrders())), s.units() < s.weekly() ? Indicator.ATTENTION : Indicator.SUCCESS)).toList())
                 .field(Field.text("sku", "商品编码", "SKU"))
+                .recordField("sku")
                 .field(new Field("days", "目标天数", Kind.INTEGER, true, List.of(), "1–90"))
                 .flow(Map.of("stock", List.of(), "demand", List.of(), "plan", List.of("stock","demand")))
                 .nodeLabels(Map.of("stock", "库存核对", "demand", "需求预测", "plan", "补货建议"))

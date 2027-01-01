@@ -1,12 +1,44 @@
 import { useState } from 'react'
-import type { Employee } from '../../shared/employees'
+import type { Employee, EmployeeIdea } from '../../shared/employees'
 import { useDesk, type Overlay } from '../controller'
+import { mentionChoices } from '../employee-mentions'
 import { Button, Check, Field, Icon, Modal, Notice, errorText } from '../ui'
 
 export function TextEmployee({ person }: { person: Employee }) {
-  const { roster, setModal, report } = useDesk()
+  const {
+    roster,
+    setModal,
+    report,
+    chatDrafts,
+    chatKey,
+    editDraft,
+    sent,
+    go,
+    knowledge,
+    runs,
+    session,
+    runtime,
+    toast,
+  } = useDesk()
   const [removing, ask] = useState(false)
   const [busy, setBusy] = useState(false)
+  function mention() {
+    const note = chatDrafts.get(chatKey)
+    if (
+      sent.has(chatKey) ||
+      runs.some(
+        (r) =>
+          r.session === (session ?? chatKey) && (r.status === 'RUNNING' || r.status === 'WAITING_APPROVAL'),
+      )
+    )
+      return toast('会话还在执行，请等本轮结束后再点名。')
+    if (knowledge.attachment) return toast('请先在会话中处理本轮知识引用。')
+    if (note?.localOnly) return toast('当前草稿仅限本机处理，请先检查会话内容。')
+    const edit = mentionChoices(roster, note ?? { text: '' })?.insert(person)
+    if (!edit) return toast('请检查草稿，确认员工未重复点名且总数不超过 4 位。')
+    editDraft(chatKey, { ...(note ?? { worker: 'assistant', model: '' }), text: edit.text }, note ?? null)
+    go('chat')
+  }
   async function toggle() {
     if (busy) return
     setBusy(true)
@@ -35,9 +67,12 @@ export function TextEmployee({ person }: { person: Employee }) {
         </Button>
       </div>
       <p className="employee-duty">{person.duty}</p>
-      {!person.automatic && (
-        <div className="web-phrase">
-          使用 <b>@{person.name}</b> 邀请这位员工
+      {person.active && runtime.personal && runtime.workspace && (
+        <div className="employee-mention r gap8">
+          <Button className="tonal small" disabled={busy} onClick={mention}>
+            在会话中点名
+          </Button>
+          <small>加入草稿，等待发送</small>
         </div>
       )}
       <details>
@@ -86,6 +121,25 @@ export function TextEmployee({ person }: { person: Employee }) {
   )
 }
 
+// Local examples only. No roster entry or model request until the user takes the corresponding action.
+const examples: EmployeeIdea[] = [
+  {
+    name: '周报助理',
+    duty: '根据本周工作记录，整理进展、风险和下周计划。',
+    rules: '每项进展附上来源。区分已合并和已上线，没有交付依据时标为待核实。只写草稿，不代发。',
+  },
+  {
+    name: '交付复核员',
+    duty: '核对草稿中的结论和原始记录，找出缺失或冲突的依据。',
+    rules: '按结论列出依据和待确认事项，标明来源及版本。只做核对，不替用户验收。',
+  },
+  {
+    name: '会议记录员',
+    duty: '把会议记录整理成已确认的决定、待办事项和未决问题。',
+    rules: '每项待办标明负责人和期限，原文没有说明的标为待确认。提议和已确认的决定分开列出。',
+  },
+]
+
 export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'person' }> }) {
   const { roster, setModal, toast, chatDrafts, editDraft } = useDesk()
   const { person, idea, sourceText, chatKey } = config
@@ -93,6 +147,8 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
   const [name, rename] = useState(initial?.name ?? '')
   const [duty, describe] = useState(initial?.duty ?? '')
   const [rules, instruct] = useState(initial?.rules ?? '')
+  const selected = examples.find((item) => item.name === name && item.duty === duty && item.rules === rules)
+  const canFill = selected || (!name && !duty && !rules)
   const [automatic, setAutomatic] = useState(person?.automatic ?? true)
   const [active, toggle] = useState(person?.active ?? true)
   const [message, fail] = useState('')
@@ -134,6 +190,7 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
   }
   return (
     <Modal
+      origin={config.origin}
       className="web-dialog"
       title={person ? '编辑员工职责' : idea ? '确认这位员工的职责' : '创建员工'}
       subtitle="本地员工"
@@ -153,7 +210,7 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
             <Button className="ghost" disabled={saving} onClick={() => (dirty ? ask(true) : close())}>
               {person ? '取消' : '暂不创建'}
             </Button>
-            <span className="grow" />
+            <small className="grow employee-scope">沿用会话权限，调用模型可能计费</small>
             <Button
               icon="check"
               disabled={saving || !name.trim() || !duty.trim()}
@@ -167,6 +224,29 @@ export function EmployeeForm({ config }: { config: Extract<Overlay, { kind: 'per
       }
     >
       <div className="jbody box-scroll web-body">
+        {!initial && (
+          <div className="employee-examples" role="group" aria-label="用示例填写员工档案">
+            <small>从示例开始</small>
+            {examples.map((item) => (
+              <Button
+                key={item.name}
+                className={item === selected ? 'small tonal' : 'small ghost'}
+                aria-pressed={item === selected}
+                disabled={saving || !canFill}
+                title={canFill ? item.duty : '先清空名称、职责和工作要求，避免覆盖已编辑的内容'}
+                onClick={() => {
+                  const next = item === selected ? undefined : item
+                  rename(next?.name ?? '')
+                  describe(next?.duty ?? '')
+                  instruct(next?.rules ?? '')
+                  fail('')
+                }}
+              >
+                {item.name}
+              </Button>
+            ))}
+          </div>
+        )}
         <Field id="staff-name" label="员工名称">
           <input
             className="jinput"

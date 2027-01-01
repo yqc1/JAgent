@@ -81,9 +81,13 @@ public final class Agent implements Worker {
         // The one-turn grant covers the selected material and this question only. A different
         // model may have been used for earlier turns in the same conversation.
         var previous = localReferences.isEmpty() ? modelHistory(context.history()) : List.<Message>of();
-        var selected = List.copyOf(history.select(previous));
+        var recent = history instanceof RecentHistory policy ? policy.choose(previous) : null;
+        var selected = recent != null ? recent.messages() : List.copyOf(history.select(previous));
+        SessionStore.HistoryReduction reduction = null;
         if (!selected.equals(previous)) {
-            context.emit(RunEvent.Type.CONTEXT_COMPACTED, Map.of("before", previous.size(), "after", selected.size()));
+            if (recent != null) reduction = recent.describe(previous);
+            context.emit(RunEvent.Type.CONTEXT_COMPACTED, Map.of("before", previous.size(), "after", selected.size(),
+                    "beforeContentChars", contentChars(previous), "afterContentChars", contentChars(selected)));
         }
         var messages = new ArrayList<>(selected);
         // The provider did not request the host operation. Give it a single structured user input,
@@ -104,7 +108,7 @@ public final class Agent implements Worker {
                 turn.addAll(messages.subList(selected.size() + 1, messages.size()));
                 if (!localReferences.isEmpty()) turn.replaceAll(m ->
                         new Message(m.role(), m.text(), m.calls(), m.callId(), null, localReferences));
-                context.remember(turn);
+                context.remember(turn, reduction);
                 return answer.text();
             }
             if (step + 1 == maxSteps) throw new IllegalStateException("Agent step limit reached");
@@ -120,13 +124,34 @@ public final class Agent implements Worker {
         throw new IllegalStateException("Invalid agent step limit");
     }
 
+    /** Count visible content, without reserializing the entire session or exposing any text in events. */
+    private static long contentChars(List<Message> history) {
+        long total = 0;
+        for (var message : history) {
+            total += message.text().length();
+            for (var call : message.calls()) total += call.arguments().length();
+        }
+        return total;
+    }
+
     /** A completed host operation remains in the session audit and UI, outside future model prompts. */
     private static List<Message> modelHistory(List<Message> history) {
         var visible = new ArrayList<Message>();
+        for (int start = 0; start < history.size();) {
+            int end = start + 1;
+            while (end < history.size() && history.get(end).role() != Message.Role.USER) end++;
+            appendTurn(visible, history.subList(start, end));
+            start = end;
+        }
+        return List.copyOf(visible);
+    }
+
+    private static void appendTurn(List<Message> visible, List<Message> history) {
+        // Imported sessions may mark only the answer or a tool result.
+        // Never replay any part of that turn or leave an unmatched tool call.
+        for (var message : history) if (!message.localReferences().isEmpty()) return;
         for (int i = 0; i < history.size(); i++) {
             var message = history.get(i);
-            // A host-authorized one-turn attachment must never become ambient authority on a later turn or fork.
-            if (!message.localReferences().isEmpty()) continue;
             if (message.calls().size() == 1 && message.text().isEmpty() && i + 1 < history.size()) {
                 String id = message.calls().getFirst().id();
                 if (id.startsWith(RunContext.HOST_CALL) && id.equals(history.get(i + 1).callId())) {
@@ -136,7 +161,6 @@ public final class Agent implements Worker {
             }
             visible.add(message);
         }
-        return List.copyOf(visible);
     }
 
     public static final class Builder {

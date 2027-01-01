@@ -406,6 +406,34 @@
   flex: 1;
   min-width: 110px;
 }
+.jg-kit .jg-field-review {
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: var(--jg-warn);
+  background: color-mix(in srgb, var(--jg-warn) 7%, var(--jg-bg));
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.jg-kit .jg-compare-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 8px;
+  color: var(--jg-fg);
+}
+.jg-kit .jg-compare-values > div {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--jg-bg);
+}
+.jg-kit .jg-compare-values > div > div {
+  white-space: pre-wrap;
+  max-height: 9em;
+  overflow: auto;
+}
+.jg-kit .jg-field-review .jg-btn {
+  background: var(--jg-bg);
+}
 .jg-kit .jg-approval {
   display: flex;
   flex-direction: column;
@@ -687,6 +715,33 @@
   padding: 5px;
   border-radius: 50%;
 }
+.jg-kit .jg-audience {
+  margin-top: 6px;
+}
+.jg-kit .jg-audience [data-tone='warn'],
+.jg-kit .jg-audience [role='alert'] {
+  color: var(--jg-warn);
+}
+.jg-kit .jg-audience ul {
+  list-style: none;
+  margin: 0;
+  overflow-y: auto;
+  max-height: 13rem;
+  padding: 4px 12px;
+  border: 1px solid var(--jg-line);
+  border-radius: 10px;
+}
+.jg-kit .jg-audience li {
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+  font-size: 13px;
+}
+.jg-kit .jg-audience li + li {
+  border-top: 1px solid var(--jg-line);
+}
+.jg-kit .jg-audience li .jg-grow .jg-note {
+  display: block;
+}
 .jg-kit .jg-history {
   max-height: 260px;
 }
@@ -738,6 +793,52 @@
   border-inline-start: 2px solid var(--jg-line);
   color: var(--jg-muted);
   font-size: 13px;
+}
+.jg-kit .jg-source {
+  border: 0;
+  border-radius: 6px;
+  color: var(--jg-muted);
+  padding: 3px 6px;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+.jg-kit .jg-post .jg-source {
+  border-inline-start: 2px solid var(--jg-accent);
+  padding: 5px 10px;
+  border-radius: 0 6px 6px 0;
+  background: var(--jg-base);
+}
+.jg-kit .jg-source:hover {
+  color: var(--jg-accent);
+  background: var(--jg-soft);
+}
+.jg-kit .jg-composer .jg-picker:only-child {
+  max-width: 100%;
+}
+.jg-kit .jg-post[data-post] .jg-row,
+.jg-kit .jg-question .jg-check {
+  overflow-wrap: anywhere;
+}
+.jg-kit .jg-question input {
+  flex: none;
+}
+.jg-kit .jg-post[data-post]:focus {
+  outline: 2px solid var(--jg-accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.jg-kit .jg-archive {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 6px;
+  justify-items: start;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.jg-kit .jg-archive .jg-btn {
+  max-width: 100%;
+  white-space: normal;
 }
 @container jagent (min-width:620px) {
   .jg-kit .jg-grid.jg-three {

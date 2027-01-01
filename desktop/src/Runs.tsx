@@ -1,10 +1,20 @@
 import { formatApproval } from '../../sdk/shared/approval'
 import { runProblem } from '../shared/provider-errors'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { localTool } from './local-capabilities'
-import { AutoProgress, type WorkPanel } from './AutoProgress'
-import { chatWindow, leadAwaiting, liveSteps, retainTeamEvents, transcript } from './auto-team'
-import { employeeRoute } from '../shared/employee-route'
+import { AutoProgress, type CrewView, type WorkPanel } from './AutoProgress'
+import {
+  chatWindow,
+  leadAwaiting,
+  liveSteps,
+  retainTeamEvents,
+  savedRun,
+  transcript,
+  sessionReady,
+  type CompletedTurn,
+} from './auto-team'
+import { employeeRoute, staffingHint } from '../shared/employee-route'
+import { useEmployeeMentions } from './EmployeeMentions'
 import { assignmentFor } from '../shared/employees'
 import { AgentArt } from './AgentArt'
 import { AccessPicker, useSessionAccess } from './SessionAccess'
@@ -18,6 +28,8 @@ import { Answer, FormattedAnswer } from './Answer'
 import { MessageCitations, SaveMessage } from './knowledge/ChatKnowledge'
 import { Button, Hit, IB, Icon, Modal, Notice, Pill, Select, time, errorText } from './ui'
 import { riskNames } from './model'
+import { compactSummary, eligibleQuestions } from './compaction'
+import { ContextHistory } from './ContextHistory'
 import { activityFor, type Activity } from './panels/activity'
 
 export const running = (run: RunInfo) => run.status === 'RUNNING' || run.status === 'WAITING_APPROVAL'
@@ -114,11 +126,13 @@ function FilePreview({ request, raw }: { request: Approval; raw: string }) {
   return <pre className="wrap code-card">{raw}</pre>
 }
 function ApprovalCard({
+  anchor,
   request,
   caller,
   act,
   disabled,
 }: {
+  anchor: string
   request: Approval
   caller?: string
   act: (ok: boolean) => void
@@ -160,6 +174,8 @@ function ApprovalCard({
   return (
     <section
       ref={region}
+      id={anchor}
+      tabIndex={-1}
       className={'stack gap12 approval-card' + (hire ? ' hire-review' : '')}
       aria-label="单次工具审批"
     >
@@ -379,6 +395,7 @@ export function RunPane({
 }) {
   const { report, toast, refreshRuns, modelName, runtime, label: roleLabel } = useDesk()
   const { view, timeline, deltas, error, gap } = useTracking(id)
+  const approvalPrefix = useId()
   useEffect(() => {
     if (onActivity && view && view.run.id === id) onActivity(activityFor(view, timeline))
   }, [id, view, timeline, onActivity])
@@ -470,6 +487,7 @@ export function RunPane({
       )}
       {run.approvals.map((a) => (
         <ApprovalCard
+          anchor={approvalPrefix + a.id}
           key={a.id}
           request={a}
           caller={
@@ -493,7 +511,17 @@ export function RunPane({
         panel={workPanel}
         actions={
           focused
-            ? { busy: pending || !!takeover?.pending, stop: () => void action(), take: takeover?.take }
+            ? {
+                busy: pending || !!takeover?.pending,
+                stop: () => void action(),
+                take: takeover?.take,
+                approvalFor: run.approvals.length
+                  ? (step) => {
+                      const target = run.approvals.find((a) => a.path === run.worker + '/auto/' + step)
+                      return approvalPrefix + (target ?? run.approvals[0]).id
+                    }
+                  : undefined,
+              }
             : undefined
         }
       />
@@ -541,7 +569,16 @@ export function RunPane({
                   <time>{time(event.timestamp, true)}</time>
                   <b className="clip">{events[event.type] ?? event.type}</b>
                   <small className="clip grow">{event.path}</small>
-                  <span className="clip">{String(event.data.tool ?? event.data.status ?? '')}</span>
+                  {event.type === 'CONTEXT_COMPACTED' ? (
+                    <span
+                      className="clip"
+                      title="已选历史的消息正文与工具参数，不含本轮输入。原会话保持完整。"
+                    >
+                      {compactSummary(event.data)}
+                    </span>
+                  ) : (
+                    <span className="clip">{String(event.data.tool ?? event.data.status ?? '')}</span>
+                  )}
                 </div>
               ))}
             </div>
@@ -573,25 +610,38 @@ export function RunDialog({ id }: { id: string }) {
   )
 }
 
-function FirstActions({ draft, chatKey }: { draft: string; chatKey: string }) {
-  const { setModal, autoTeam, roster, go } = useDesk()
+function FirstActions({
+  draft,
+  chatKey,
+  create,
+  hint,
+}: {
+  draft: string
+  chatKey: string
+  create: () => void
+  hint: string
+}) {
+  const { setModal, roster, go } = useDesk()
   const typed = !!draft.trim()
+  const empty = !roster.damaged && !roster.people.length && !roster.entries.length
   return (
     <div className="welcome-actions" aria-label="会话快捷操作">
-      {typed ? (
-        <small className="auto-advice">
-          {autoTeam
-            ? '由主 Agent 处理。读取内容可能发送给当前模型。'
-            : '主 Agent 独立处理，本工作区已关闭自动协作。'}
+      {(typed || empty) && (
+        <small className="auto-advice" role="status">
+          {hint}
+          {typed && '。读取内容可能发送给当前模型。'}
         </small>
-      ) : (
-        <>
-          <button type="button" onClick={() => go('employees')}>
-            <Icon name="users" size={16} />
-            <b>{roster.people.length + roster.entries.length ? '查看我的员工' : '创建第一位员工'}</b>
-          </button>
-        </>
       )}
+      {(empty || !typed) && (
+        <button type="button" onClick={empty ? create : () => go('employees')}>
+          <Icon name="users" size={16} />
+          <b>{empty ? '创建第一位员工' : '查看我的员工'}</b>
+        </button>
+      )}
+      <button type="button" onClick={() => setModal({ kind: 'officePreview' })}>
+        <Icon name="cube" size={16} />
+        <b>体验办公室</b>
+      </button>
       <button type="button" aria-label="本地任务" onClick={() => setModal({ kind: 'local', chatKey })}>
         <Icon name="folder" size={19} />
         <b>本地任务</b>
@@ -645,6 +695,7 @@ export function Chat() {
   const directory = runtime.personal ? roster : undefined
   const redirect = employeeRoute(directory, draft, {
     localOnly: note?.localOnly,
+    employees: note?.employees,
     auto: autoTeam,
     solo,
     allowModel: !!note && note === approved,
@@ -653,7 +704,14 @@ export function Chat() {
   const eligible = redirect.kind === 'model' ? redirect.staff : []
   const independent = solo || (redirect.kind === 'model' && redirect.solo)
   const setDraft = (text: string, who = worker, model = override, source = note) => {
-    editDraft(chatKey, { text, worker: who, model, solo: source?.solo, localOnly: source?.localOnly })
+    editDraft(chatKey, {
+      text,
+      worker: who,
+      model,
+      solo: source?.solo,
+      localOnly: source?.localOnly,
+      employees: source?.employees,
+    })
   }
   const { choices, selected } = chatTargets(
     workers,
@@ -685,28 +743,107 @@ export function Chat() {
   )
   const [rail, attachRail] = useState<HTMLDivElement | null>(null)
   const [split, show] = useState<number>()
+  // A live run and its saved report use the same turn index. Mount at most one scene in this chat.
+  const [office, setOffice] = useState<{ turn: number; view: CrewView }>()
   // Keep a just-finished collaboration visible. Restoring an old chat stays compact.
   const [revealTeam, reveal] = useState<number>()
   const active = runs.find((r) => r.session === sessionId && running(r))
   const tracked = current ?? active?.id
+  const changed = redirect.kind === 'check' && redirect.changed
+  const mentions = useEmployeeMentions(
+    runtime.workspace && !attached && !tracked && !submitting && !changed ? directory : undefined,
+    note ?? { text: '' },
+    input,
+    (text) => {
+      setDraft(text)
+      allowModel(undefined)
+    },
+    () => toast('请先检查开头的点名和草稿长度，一次最多选 4 位本地员工。', true),
+  )
+  const needsTask = redirect.kind === 'check' && redirect.reason === 'task'
+  const choosing = !!mentions.list && redirect.kind === 'check' && redirect.reason === 'mention'
+  const pendingMention =
+    !!changed ||
+    !!mentions.list ||
+    (redirect.kind === 'check' &&
+      (redirect.reason === 'task' || redirect.reason === 'mention' || redirect.reason === 'capacity'))
   const runningLevel = active && active.id === flight?.run ? flight.access : undefined
   const pendingChange = runningLevel && access.level && runningLevel !== access.level
   const retryable =
     recover || (!!current && runs.some((r) => r.id === current && !running(r) && r.status !== 'SUCCEEDED'))
-  const loadSession = useCallback(async () => {
-    try {
-      setCaptured(await api.call('session', { id: sessionId }))
-    } catch (e) {
-      report(e)
-    }
-  }, [sessionId, report])
+  const reading = useRef(0)
+  const revision = useRef(0)
+  const [readback, setReadback] = useState<{
+    completed?: CompletedTurn
+    state: 'loading' | 'failed' | 'stale'
+  }>()
+  // A cancelled or failed turn keeps its ID for the report and re-editing.
+  const waitingForTurn = !!(submitting || active || (current && !retryable) || readback)
+  const loadSession = useCallback(
+    async (completed?: CompletedTurn) => {
+      const ticket = ++reading.current
+      setReadback({ completed, state: 'loading' })
+      try {
+        const next = await api.call('session', { id: sessionId })
+        if (ticket !== reading.current || !reader.current?.isConnected) return
+        if (!sessionReady(next, sessionId, revision.current, completed)) {
+          setReadback({ completed, state: 'stale' })
+          return
+        }
+        revision.current = next.revision
+        setCaptured(next)
+        setReadback(undefined)
+        if (completed) clearSent(chatKey, completed.run)
+        else if (current && savedRun(next, current)) clearSent(chatKey, current)
+      } catch {
+        if (ticket === reading.current) setReadback({ completed, state: 'failed' })
+      }
+    },
+    [sessionId, chatKey, clearSent, current],
+  )
   useEffect(() => {
-    if (session) void loadSession()
+    if (session && !reading.current) void loadSession()
   }, [session, loadSession])
   const messages = useMemo(
-    () => transcript(captured?.messages ?? [], !!runtime.workspace),
+    () => transcript(captured?.messages ?? [], !!runtime.workspace, captured?.receipts),
     [captured, runtime.workspace],
   )
+  const questions = useMemo(
+    () => (captured?.receipts?.some((r) => r?.historyReduction) ? eligibleQuestions(captured.messages) : []),
+    [captured],
+  )
+  function appendHistory(text: string) {
+    const next = employeeRoute(directory, text, {
+      auto: autoTeam,
+      solo,
+      allowModel: false,
+      employees: note?.employees,
+      localOnly: note?.localOnly,
+    })
+    if (
+      next.kind !== 'model' ||
+      redirect.kind !== 'model' ||
+      next.solo !== redirect.solo ||
+      next.staff.length !== eligible.length ||
+      next.staff.some((person, i) => person.id !== eligible[i].id)
+    )
+      return '这段文字会改变当前的发送范围，请只选中要求正文。'
+    const view = reader.current
+    const atEnd = view && view.scrollHeight - view.scrollTop - view.clientHeight < 32
+    setDraft(text)
+    allowModel(undefined)
+    requestAnimationFrame(() => {
+      const field = input.current
+      if (field?.value !== text) return
+      field.focus()
+      field.setSelectionRange(text.length, text.length)
+      field.scrollTop = field.scrollHeight
+      if (atEnd && view.isConnected) view.scrollTop = view.scrollHeight
+    })
+  }
+  // A read error shrinks the viewport and keeps the live result mounted.
+  // Reveal that result once, then leave scrolling under the reader's control.
+  const interruptedTurn = readback?.state !== 'loading' ? readback?.completed?.run : undefined
   useEffect(() => {
     const node = reader.current
     if (!node || offset !== 0) return
@@ -727,7 +864,7 @@ export function Chat() {
       node.removeEventListener('scroll', moved)
       resize.disconnect()
     }
-  }, [tracked, captured, offset])
+  }, [tracked, captured, offset, interruptedTurn])
   useEffect(() => {
     if (split === undefined) return
     const dismiss = (e: KeyboardEvent) => {
@@ -745,9 +882,11 @@ export function Chat() {
   const panelFor = (id: number): WorkPanel => ({
     target: split === id ? rail : null,
     toggle: () => show(split === id ? undefined : id),
+    office: office?.turn === id ? office.view : undefined,
+    setOffice: (view) => setOffice(view && { turn: id, view }),
   })
   async function submit() {
-    if (!draft.trim() || submitting || !worker) return
+    if (!draft.trim() || submitting || !worker || pendingMention || readback) return
     if (active) return toast('上一轮还未结束，已保留当前草稿。')
     if (!access.ready) return toast('正在核对当前会话权限，草稿已保留。')
     if (attached && (attached.scope.model !== selectedModel || !runtime.personal || worker !== 'assistant'))
@@ -765,7 +904,8 @@ export function Chat() {
     }
     if (!note) return
     show(undefined)
-    markSent(chatKey, note)
+    setOffice(undefined)
+    markSent(chatKey, { request: note })
     try {
       const result = await api.call('start', {
         task: draft,
@@ -790,7 +930,13 @@ export function Chat() {
       setRecover(false)
       editDraft(chatKey, { ...note, text: '' }, note)
       reveal(teamCount)
-      markSent(chatKey, note, result.id, access.level)
+      markSent(chatKey, {
+        request: note,
+        run: result.id,
+        access: access.level,
+        before: captured?.revision ?? 0,
+        usedKnowledge: !!attached,
+      })
       if (runtime.personal && selectedModel && role && role.models.length > 1)
         try {
           localStorage.setItem(choiceKey, selectedModel)
@@ -848,12 +994,10 @@ export function Chat() {
       if (value.result && value.result.status !== 'SUCCEEDED') setRecover(true)
       if (value.result?.status === 'SUCCEEDED') {
         if (!session && reader.current?.isConnected) setSession(sessionId)
-        void loadSession().then(() => {
-          clearSent(chatKey, value.run.id)
-        })
+        void loadSession({ run: value.run.id, before: flight?.before })
       }
     },
-    [loadSession, sessionId, setSession, session, clearSent, chatKey],
+    [loadSession, sessionId, setSession, session, flight?.before],
   )
   const latest = runs.find((r) => r.session === sessionId)
   const role = library.roles.find((r) => r.id === worker)
@@ -869,6 +1013,21 @@ export function Chat() {
       ? health.backend.models[0].model
       : runtime.name
   const caption = selectedModel && runtime.modelLabels?.[selectedModel]
+  const reuse =
+    runtime.personal && worker === 'assistant' && selectedModel
+      ? {
+          session: sessionId,
+          model: selectedModel,
+          blocked: attached
+            ? '请先移除当前引用，草稿会保留。'
+            : waitingForTurn || !access.ready
+              ? '请等本轮结束并读取会话后再引用。'
+              : redirect.kind !== 'model' || eligible.length || pendingMention
+                ? '知识仅供主 Agent 核对。请先检查点名或本地任务。'
+                : '',
+          focus: () => input.current?.focus({ preventScroll: true }),
+        }
+      : undefined
   const source =
     caption && !role?.models.some((id) => id !== selectedModel && runtime.modelLabels?.[id] === caption)
       ? caption
@@ -901,17 +1060,22 @@ export function Chat() {
               <div className="r">
                 {latest && (
                   <Button className="textbtn" icon="waveform" onClick={() => openRun(latest.id)}>
-                    工作记录
+                    {teamCount ? '最近工作记录' : '工作记录'}
                   </Button>
                 )}
                 {captured && (
-                  <Button icon="branch" disabled={!!active} className="ghost small" onClick={fork}>
+                  <Button
+                    icon="branch"
+                    disabled={!!active || !!readback}
+                    className="ghost small"
+                    onClick={fork}
+                  >
                     分支
                   </Button>
                 )}
               </div>
             </div>
-            {!home && !messages.length && !tracked && (
+            {!home && !messages.length && !tracked && !readback && (
               <div className="chat-intro">
                 <AgentArt size={76} />
                 <h1>{local ? '一起处理本地文件' : '开始一段新会话'}</h1>
@@ -933,6 +1097,7 @@ export function Chat() {
                 <AutoProgress
                   key={index}
                   tasks={m.team}
+                  saved={{ session: sessionId, receipt: m.receipt }}
                   reveal={
                     revealTeam === teamIndex &&
                     m.team.every((t) => t.status === 'done') &&
@@ -957,19 +1122,38 @@ export function Chat() {
                 </div>
               ) : (
                 <div className="kb-answer" key={index}>
-                  <MessageCitations values={m.localReferences}>
+                  <MessageCitations values={m.localReferences} reuse={reuse}>
                     {(cite) => (
                       <Answer
                         cite={cite}
                         text={m.text}
                         author={
-                          runtime.personal && latest?.worker === 'assistant'
+                          runtime.personal && m.receipt?.worker === 'assistant'
                             ? assignments.assistant
                             : undefined
                         }
                       />
                     )}
                   </MessageCitations>
+                  {m.final && m.receipt?.historyReduction && (
+                    <ContextHistory
+                      key={m.receipt.runId}
+                      receipt={m.receipt}
+                      messages={captured?.messages ?? []}
+                      questions={questions}
+                      draft={draft}
+                      blocked={
+                        attached
+                          ? '请先移除本轮引用，再补入此前的要求。'
+                          : waitingForTurn
+                            ? '请等当前任务与会话读取完成。'
+                            : redirect.kind !== 'model' || note?.localOnly
+                              ? '请先核对当前草稿的发送范围。'
+                              : undefined
+                      }
+                      append={appendHistory}
+                    />
+                  )}
                 </div>
               ),
             )}
@@ -994,7 +1178,6 @@ export function Chat() {
                     className="tonal small"
                     onClick={() => {
                       setDraft(submitted, worker, override, flight?.request)
-                      setRecover(false)
                       input.current?.focus()
                     }}
                   >
@@ -1007,6 +1190,19 @@ export function Chat() {
         </div>
         <div className="chat-dock">
           <div className="chat-limit stack gap12">
+            {readback && readback.state !== 'loading' && (
+              <div className="chat-readback" role="alert">
+                <Icon name="triangle" size={16} />
+                <span className="grow">
+                  {readback.completed && '本轮已完成。'}
+                  {readback.state === 'stale' ? '会话尚未更新。' : '暂时无法读取会话。'}
+                  重新读取不会再次执行任务。
+                </span>
+                <Button className="tonal small" onClick={() => void loadSession(readback.completed)}>
+                  重新读取会话
+                </Button>
+              </div>
+            )}
             {home && (
               <div className="chat-greeting">
                 <div className="chat-identity" data-worker={worker}>
@@ -1017,6 +1213,7 @@ export function Chat() {
               </div>
             )}
             <div className="prompt-box">
+              {mentions.list}
               {attached && (
                 <div className="kb-attached">
                   <Icon name="book" />
@@ -1027,6 +1224,8 @@ export function Chat() {
               )}
               <textarea
                 ref={input}
+                {...mentions.props}
+                autoFocus={needsTask || eligible.length > 0}
                 className="jinput"
                 aria-label="会话输入"
                 value={draft}
@@ -1046,8 +1245,10 @@ export function Chat() {
                 onChange={(e) => {
                   setDraft(e.target.value)
                   allowModel(undefined)
+                  mentions.typed(e.target)
                 }}
                 onKeyDown={(e) => {
+                  mentions.keyDown(e)
                   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
                     e.preventDefault()
                     void submit()
@@ -1072,6 +1273,7 @@ export function Chat() {
                       disabled={!!active || submitting}
                       onClick={() => knowledge.open({ pick: true, model: selectedModel })}
                     />
+                    {mentions.button}
                   </>
                 ) : (
                   <Select
@@ -1090,7 +1292,7 @@ export function Chat() {
                     }}
                   />
                 )}
-                {localHint ? (
+                {localHint && !needsTask && !choosing && !changed ? (
                   <span className="web-route-chip clip" role="status">
                     <Icon name="lock" size={14} />
                     {localHint}
@@ -1106,9 +1308,11 @@ export function Chat() {
                         aria-pressed={!attached && autoTeam && !solo}
                         disabled={!!attached || !!active || submitting}
                         title={
-                          autoTeam && !solo
-                            ? '主 Agent 根据本轮目标、上下文和已启用员工的职责决定是否分工。点击关闭'
-                            : '当前由主 Agent 独立处理。点击启用自动协作'
+                          attached
+                            ? '本轮按知识引用范围执行'
+                            : autoTeam && !solo
+                              ? '主 Agent 根据本轮目标、上下文和已启用员工的职责决定是否分工。点击关闭'
+                              : '当前由主 Agent 独立处理。点击启用自动协作'
                         }
                         onClick={() => {
                           if (autoTeam && !solo) setAutoTeam(false)
@@ -1163,7 +1367,7 @@ export function Chat() {
                     )}
                   </>
                 )}
-                {localHint && <span className="grow" />}
+                {localHint && !needsTask && !choosing && !changed && <span className="grow" />}
                 {runtime.workspace && (
                   <Hit
                     className="chat-folder"
@@ -1203,7 +1407,15 @@ export function Chat() {
                       className="primary chat-send"
                       size={19}
                       icon="up"
-                      disabled={!!active || submitting || !draft.trim() || !worker || !access.ready}
+                      disabled={
+                        !!active ||
+                        submitting ||
+                        !draft.trim() ||
+                        !worker ||
+                        !access.ready ||
+                        pendingMention ||
+                        !!readback
+                      }
                       onClick={submit}
                     />
                   </>
@@ -1221,10 +1433,25 @@ export function Chat() {
                 {permissions[access.level!].name}」。
               </small>
             )}
-            {redirect.kind === 'check' ? (
+            {choosing ? null : needsTask ? (
+              <small className="center mention-task" role="status">
+                {redirect.hint}。
+              </small>
+            ) : redirect.kind === 'check' ? (
               <div className="web-routing" role="alert">
                 <Icon name="lock" size={14} />
                 <span>已暂停发送。{redirect.hint}。</span>
+                {changed && (
+                  <Button
+                    className="small tonal"
+                    onClick={() => {
+                      input.current?.focus()
+                      input.current?.setSelectionRange(changed.start, changed.end)
+                    }}
+                  >
+                    选中原点名
+                  </Button>
+                )}
                 {(redirect.reason === 'mention' || redirect.reason === 'web-mention') &&
                   (solo || !autoTeam) && (
                     <Button className="small tonal" onClick={resumeCollaboration}>
@@ -1245,6 +1472,10 @@ export function Chat() {
                   仅在本机处理，不发送给模型
                 </span>
               </div>
+            ) : !attached && retryable && flight?.usedKnowledge && submitted === draft ? (
+              <small className="center" role="status">
+                仅恢复了问题。需要上轮资料时，请重新选择引用。
+              </small>
             ) : eligible.length ? (
               <small className="center">
                 本次仅可指派 {eligible.map((p) => p.name).join('、')}，由主 Agent 安排具体分工。
@@ -1252,7 +1483,17 @@ export function Chat() {
             ) : independent ? (
               <small className="center web-solo">这次由主 Agent 独立处理。发送后恢复原设置。</small>
             ) : pendingChange ? null : home ? (
-              <FirstActions chatKey={chatKey} draft={draft} />
+              <FirstActions
+                chatKey={chatKey}
+                draft={draft}
+                hint={staffingHint(roster, {
+                  auto: autoTeam,
+                  collaboration: collaborate,
+                  web: access.level !== 'read' && !tooManyWeb,
+                  knowledge: attached ? (attached.scope.grant ? 'granted' : 'main') : undefined,
+                })}
+                create={() => setModal({ kind: 'person', origin: input.current })}
+              />
             ) : (
               <small className="center">
                 {access.level === 'full'

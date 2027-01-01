@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon, vars } from './ui'
+import { Icon, time, vars } from './ui'
+import type { TurnReceipt } from '../shared/contracts'
+import { retainedRun } from './auto-team'
 import { AgentArt } from './AgentArt'
 import { useDesk } from './controller'
 import { CrewScene } from './CrewScene'
+import { ChatOffice } from './office/ChatOffice'
 import { crewReport, routeFor } from './crew-motion'
 import { localTool } from './local-capabilities'
 import type { AutoStep, StepStatus } from './auto-team'
 import './styles/crew.css'
 import './styles/crew-motion.css'
 
-export type WorkPanel = { target: HTMLDivElement | null; toggle: () => void }
-type Actions = { stop: () => void; take?(): void; busy: boolean }
+export type CrewView = { selected?: string; showMore?: boolean; night?: boolean }
+export type WorkPanel = {
+  target: HTMLDivElement | null
+  toggle: () => void
+  office?: CrewView
+  setOffice: (view?: CrewView) => void
+}
+type Actions = { stop: () => void; take?(): void; busy: boolean; approvalFor?: (step: string) => string }
 
 const statuses: Record<StepStatus, [string, string]> = {
   waiting: ['等待中', 'clock'],
@@ -120,8 +129,71 @@ function Controls({ actions }: { actions?: Actions }) {
   )
 }
 
+type SavedWork = { session: string; receipt?: TurnReceipt }
+
+function ReportExcerpt({ text, originalChars }: { text: string; originalChars: number }) {
+  const start = useRef<HTMLSpanElement>(null)
+  const end = useRef<HTMLSpanElement>(null)
+  function jump(tail: boolean) {
+    const anchor = tail ? end.current : start.current
+    if (!anchor) return
+    anchor.scrollIntoView({ block: 'nearest' })
+  }
+  return (
+    <div className="crew-result crew-excerpt">
+      <div className="split wrap gap6">
+        <small>员工交付摘录 · 原文 {originalChars.toLocaleString()} 字符</small>
+        <div className="r gap8">
+          <button type="button" className="crew-upstream" onClick={() => jump(false)}>
+            定位开头
+          </button>
+          <button type="button" className="crew-upstream" onClick={() => jump(true)}>
+            定位末尾
+          </button>
+        </div>
+      </div>
+      <pre className="wrap" tabIndex={0} aria-label="员工交付摘录">
+        <span ref={start} />
+        {text}
+        <span ref={end} />
+      </pre>
+    </div>
+  )
+}
+
+function WorkRecord({ session, receipt }: SavedWork) {
+  const { runs, openRun } = useDesk()
+  if (!receipt)
+    return (
+      <div className="crew-receipt">
+        <span>已保存交付报告，本轮没有关联的运行记录。</span>
+      </div>
+    )
+  const run = retainedRun(receipt, session, runs)
+  const date = new Date(receipt.savedAt)
+  return (
+    <div className="crew-receipt">
+      <time dateTime={date.toISOString()}>
+        {date.toLocaleDateString('zh-CN')} {time(receipt.savedAt, true)}
+      </time>
+      <span>
+        模型 {receipt.usage.modelCalls} 次 · 工具 {receipt.usage.toolCalls} 次
+      </span>
+      {run ? (
+        <button type="button" onClick={() => openRun(run.id)}>
+          <Icon name="waveform" size={14} />
+          本轮工作记录
+        </button>
+      ) : (
+        <span>仅保留摘要和交付报告</span>
+      )}
+    </div>
+  )
+}
+
 export function AutoProgress({
   tasks,
+  saved,
   reveal = false,
   live = false,
   interrupted = false,
@@ -130,6 +202,7 @@ export function AutoProgress({
   actions,
 }: {
   tasks: AutoStep[]
+  saved?: SavedWork
   reveal?: boolean
   live?: boolean
   interrupted?: boolean
@@ -140,14 +213,38 @@ export function AutoProgress({
   const { crewMotion, theme } = useDesk()
   const [hovered, highlight] = useState(-1)
   const { visible, observe } = useSurface()
-  const [selected, pick] = useState<string>()
-  const [showMore, expand] = useState(false)
-  const [history, unfold] = useState(reveal)
+  const [graph, setGraph] = useState<CrewView>({})
+  const view = panel?.office ?? graph
+  const { selected, showMore = false } = view
+  const updateView = (changes: CrewView) => {
+    const next = { ...view, ...changes }
+    if (panel?.office) panel.setOffice(next)
+    else setGraph(next)
+  }
+  const [history, unfold] = useState(reveal || !!panel?.office)
   const panelHead = useRef<HTMLButtonElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const wasSplit = useRef(false)
   const brief = useRef<HTMLElement>(null)
+  const mission = useRef<HTMLElement>(null)
+  const more = useRef<HTMLDivElement>(null)
+  const navigate = useRef<'view' | 'step' | 'upstream' | null>(null)
   const rail = panel?.target
+  // Only follow an explicit selection. Streaming updates and other chat turns must not steal scroll.
+  useLayoutEffect(() => {
+    const target = navigate.current
+    navigate.current = null
+    if (!target) return
+    if (target !== 'view' && more.current) more.current.scrollTop = 0
+    if (target === 'upstream') {
+      const tab = rail
+        ? more.current?.parentElement?.querySelector('button')
+        : more.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+      tab?.focus({ preventScroll: true })
+    }
+    if (target === 'view' || panel?.office) mission.current?.scrollIntoView({ block: 'nearest' })
+    if (target !== 'view') more.current?.scrollIntoView({ block: 'nearest' })
+  })
   useEffect(() => {
     if (rail) panelHead.current?.focus({ preventScroll: true })
     else if (wasSplit.current && document.activeElement === document.body) {
@@ -169,11 +266,17 @@ export function AutoProgress({
     tasks.find((t) => t.status === 'running') ??
     tasks[0]
   const current = tasks.find((s) => s.id === selected) ?? speaking
+  const approval = actions?.approvalFor?.(current.id)
+  const report = tasks.find((t) => t.text && t.status === 'done') ?? tasks.find((t) => t.text)
   const dependencies = (step: AutoStep) =>
     step.after.map((id) => tasks.find((t) => t.id === id)?.title).join('、')
-  const choose = (t: AutoStep) => {
-    pick(t.id)
-    expand(true)
+  const choose = (t: AutoStep, upstream = false) => {
+    navigate.current = upstream ? 'upstream' : 'step'
+    updateView({ selected: t.id, showMore: true })
+  }
+  const expand = (showMore: boolean) => {
+    navigate.current = showMore ? 'step' : 'view'
+    updateView({ showMore })
   }
   const header = (
     <>
@@ -188,7 +291,7 @@ export function AutoProgress({
   const lanes = tasks.map((t) => routeFor(t, phase))
   const selectedIndex = showMore ? tasks.indexOf(current) : -1
   const details = (
-    <div className="crew-more">
+    <div className="crew-more" ref={more}>
       <div className="r gap8 crew-tabs" aria-label="查看员工分工">
         {tasks.map((t) => (
           <button
@@ -203,26 +306,60 @@ export function AutoProgress({
           </button>
         ))}
       </div>
-      <div className="crew-detail">
+      <div className="crew-detail" key={current.id}>
         <b>
           {current.title} · {description(current)}
         </b>
         {current.assignment && <p className="wrap">{current.assignment}</p>}
         <p>
-          {current.after.length
-            ? (current.status === 'waiting' ? '等待 ' : '依赖 ') + dependencies(current) + ' 的交付'
-            : '直接接收主 Agent 的任务'}
+          {current.after.length ? (
+            <>
+              {current.status === 'waiting' ? '等待 ' : '依赖 '}
+              {current.after.map((id, index) => {
+                const source = tasks.find((t) => t.id === id)
+                return (
+                  source && (
+                    <span key={id}>
+                      {index > 0 && '、'}
+                      <button
+                        type="button"
+                        className="crew-upstream"
+                        title={description(source)}
+                        aria-label={'查看上游分工 ' + source.title}
+                        onClick={() => choose(source, true)}
+                      >
+                        {source.title}
+                      </button>
+                    </span>
+                  )
+                )
+              })}
+              {' 的交付'}
+            </>
+          ) : (
+            '直接接收主 Agent 的任务'
+          )}
         </p>
         {current.tool && <p>最近工具 · {localTool(current.tool)?.label ?? current.tool}</p>}
         {current.status === 'denied' && <p>该操作没有获得批准。依赖这份交付的工作已跳过。</p>}
         {current.status === 'skipped' && <p>前置任务未完成，未执行这项工作。</p>}
-        {current.text && (
-          <div className="crew-result">
-            <small>
-              {current.status === 'done' ? '员工交付' : live ? '工作草稿 · 尚未完成' : '未完成的草稿'}
-            </small>
-            <pre className="wrap">{current.text}</pre>
-          </div>
+        {current.originalChars ? (
+          <ReportExcerpt text={current.text} originalChars={current.originalChars} />
+        ) : (
+          current.text && (
+            <div className="crew-result">
+              <small>
+                {current.status === 'done'
+                  ? current.preview
+                    ? '输出预览 · 以最终交付为准'
+                    : '员工交付'
+                  : live
+                    ? '工作草稿 · 尚未完成'
+                    : '未完成的草稿'}
+              </small>
+              <pre className="wrap">{current.text}</pre>
+            </div>
+          )
         )}
       </div>
     </div>
@@ -232,7 +369,7 @@ export function AutoProgress({
     panel?.toggle()
   }
   const record = (
-    <section className="mission" aria-label="协作进度">
+    <section className="mission" aria-label="协作进度" ref={mission}>
       <div className="flight-head">
         {(live || interrupted) && (
           <b role="status">
@@ -241,6 +378,23 @@ export function AutoProgress({
           </b>
         )}
         <div className="r crew-menu">
+          {panel && (
+            <button
+              type="button"
+              className="crew-details crew-office-toggle"
+              aria-label="本轮办公室"
+              aria-pressed={!!panel.office}
+              title={panel.office ? '返回本轮分工图' : '在办公室查看本轮分工'}
+              onClick={() => {
+                navigate.current = 'view'
+                if (panel.office) setGraph(panel.office)
+                panel.setOffice(panel.office ? undefined : graph)
+              }}
+            >
+              <Icon name={panel.office ? 'flow' : 'cube'} />
+              {panel.office ? '分工图' : '办公室'}
+            </button>
+          )}
           {phase !== 'quiet' && <MotionToggle />}
           <button
             type="button"
@@ -266,52 +420,68 @@ export function AutoProgress({
           )}
         </div>
       </div>
-      <div className="constellation" ref={observe} data-count={tasks.length}>
-        <CrewScene
-          lanes={lanes}
-          animate={animate}
-          dark={theme === 'dark'}
-          highlighted={hovered < 0 ? selectedIndex : hovered}
+      {panel?.office ? (
+        <ChatOffice
+          tasks={tasks}
+          live={live && !interrupted}
+          playing={crewMotion.enabled && phase !== 'quiet'}
+          done={done}
+          lead={mainStatus}
+          night={!!view.night}
+          toggleNight={() => updateView({ night: !view.night })}
+          selected={showMore ? current.id : undefined}
+          describe={description}
+          choose={(t) => (t.id === current.id && showMore ? expand(false) : choose(t))}
+          observe={observe}
         />
-        <button
-          type="button"
-          className="crew-node node-main"
-          onClick={() => expand(!showMore)}
-          aria-expanded={showMore}
-          title="查看主 Agent 的分工"
-        >
-          <Orb index={0} />
-          <strong>主 Agent</strong>
-          <small>{mainStatus}</small>
-        </button>
-        <div className="crew-workers">
-          {tasks.map((t, i) => {
-            const status = description(t)
-            return (
-              <button
-                type="button"
-                key={t.id}
-                className="crew-node crew-worker"
-                title={t.title + ' · ' + status + (t.after.length ? ' · 依赖 ' + dependencies(t) : '')}
-                aria-pressed={i === selectedIndex}
-                data-state={t.status}
-                data-approval={t.status === 'running' && !!t.awaiting}
-                data-route={lanes[i]}
-                onMouseEnter={() => highlight(i)}
-                onMouseLeave={() => highlight(-1)}
-                onFocus={() => highlight(i)}
-                onBlur={() => highlight(-1)}
-                onClick={() => (i === selectedIndex ? expand(false) : choose(t))}
-              >
-                <Orb index={i + 1} step={t} />
-                <strong className="clip">{t.title}</strong>
-                <small className="clip">{status}</small>
-                <Icon name={i === selectedIndex ? 'down' : 'right'} size={13} />
-              </button>
-            )
-          })}
+      ) : (
+        <div className="constellation" ref={observe} data-count={tasks.length}>
+          <CrewScene
+            lanes={lanes}
+            animate={animate}
+            dark={theme === 'dark'}
+            highlighted={hovered < 0 ? selectedIndex : hovered}
+          />
+          <button
+            type="button"
+            className="crew-node node-main"
+            onClick={() => expand(!showMore)}
+            aria-expanded={showMore}
+            title="查看主 Agent 的分工"
+          >
+            <Orb index={0} />
+            <strong>主 Agent</strong>
+            <small>{mainStatus}</small>
+          </button>
+          <div className="crew-workers">
+            {tasks.map((t, i) => {
+              const status = description(t)
+              return (
+                <button
+                  type="button"
+                  key={t.id}
+                  className="crew-node crew-worker"
+                  title={t.title + ' · ' + status + (t.after.length ? ' · 依赖 ' + dependencies(t) : '')}
+                  aria-pressed={i === selectedIndex}
+                  data-state={t.status}
+                  data-approval={t.status === 'running' && !!t.awaiting}
+                  data-route={lanes[i]}
+                  onMouseEnter={() => highlight(i)}
+                  onMouseLeave={() => highlight(-1)}
+                  onFocus={() => highlight(i)}
+                  onBlur={() => highlight(-1)}
+                  onClick={() => (i === selectedIndex ? expand(false) : choose(t))}
+                >
+                  <Orb index={i + 1} step={t} />
+                  <strong className="clip">{t.title}</strong>
+                  <small className="clip">{status}</small>
+                  <Icon name={i === selectedIndex ? 'down' : 'right'} size={13} />
+                </button>
+              )
+            })}
+          </div>
         </div>
-      </div>
+      )}
       {showMore && details}
       <div className="flight-note">
         <span className="progress-note">
@@ -323,21 +493,37 @@ export function AutoProgress({
           已交付 {done} / {tasks.length} 项
         </span>
         <div className="flight-actions">
-          <Controls actions={actions} />
-          {tasks.some((t) => t.text) && (
+          {approval && (
             <button
               type="button"
               className="crew-read"
-              onClick={() =>
-                choose(tasks.find((t) => !!t.text && t.status === 'done') ?? tasks.find((t) => !!t.text)!)
-              }
+              aria-controls={approval}
+              onClick={() => {
+                const request = document.getElementById(approval)
+                request?.focus({ preventScroll: true })
+                request?.scrollIntoView({ block: 'start' })
+              }}
             >
+              <Icon name="shield" size={14} />
+              查看审批
+            </button>
+          )}
+          <Controls actions={actions} />
+          {report && !showMore && (
+            <button type="button" className="crew-read" onClick={() => choose(report)}>
               <Icon name="file" size={14} />
-              {done ? '查看交付' : '查看草稿'}
+              {report.status !== 'done'
+                ? '查看草稿'
+                : report.preview
+                  ? '查看预览'
+                  : report.originalChars
+                    ? '查看摘录'
+                    : '查看交付'}
             </button>
           )}
         </div>
       </div>
+      {saved && <WorkRecord {...saved} />}
     </section>
   )
   return (
@@ -396,6 +582,7 @@ export function AutoProgress({
                   ))}
                 </ol>
               </div>
+              {saved && <WorkRecord {...saved} />}
               <div className="crew-panel-bottom">
                 <span className="progress-note">
                   <i className="stage-status" />

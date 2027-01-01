@@ -200,7 +200,7 @@ export function TeamPlanner({ record, initialGoal }: { record?: RecordReference;
     runtime.personal &&
     !record &&
     !chatDrafts.get(chatKey)?.localOnly &&
-    !chatDrafts.get(chatKey)?.text.includes('@')
+    !/[@＠]/.test(chatDrafts.get(chatKey)?.text ?? '')
       ? chatDrafts.get(chatKey)?.text?.trim()
       : '') ??
     ''

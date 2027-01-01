@@ -46,6 +46,7 @@ public final class AfterSales implements AgentModule {
                 .description("核对订单和售后规则，审批后创建处理工单。")
                 .flow(review.graph()).nodeLabels(Map.of("order", "订单核对", "policy", "规则检查", "advice", "处理建议"))
                 .field(Field.text("orderId", "订单编号", "输入订单编号"))
+                .recordField("orderId")
                 .field(Field.choice("reason", "售后类型", "商品破损", "缺少配件", "退换申请"))
                 .field(new Field("note", "客户反馈", Kind.MULTILINE, false, List.of(), "补充客户反馈或跟进说明"))
                 .items(() -> orders.list().stream().map(this::item).toList())

@@ -34,7 +34,11 @@ public final class MemorySessions implements SessionStore {
             }
 
             public void save(List<Message> history) {
-                var snapshot = new Snapshot(id, read().revision() + 1, history);
+                saveTurn(history, null);
+            }
+
+            @Override public void saveTurn(List<Message> history, TurnReceipt receipt) {
+                var snapshot = read().next(history, receipt);
                 sessions.put(id, new Saved(snapshot, Summary.from(snapshot, System.currentTimeMillis())));
             }
 

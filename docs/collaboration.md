@@ -103,6 +103,7 @@ function dispatch(start: boolean) {
 | type | input | 行为 |
 |---|---|---|
 | accept / pause / resume / stop / retry | task | 接收、暂停、恢复、停止或重试当前任务 |
+| taskMemory | task、revision、text | 设置下一次执行参考的任务备注。空字符串清除备注 |
 | post | to、kind、text，按需提供 quote 与 file | 创建负责人的消息，发件人不可指定 |
 | review | task、file、verdict，退回时另带 feedback | 校验当前交付编号，pass 解除依赖，return 退回并保留意见 |
 | decide | question、choice | 补货示例选择 include 或 exclude，服务端重算数量 |
@@ -113,6 +114,32 @@ function dispatch(start: boolean) {
 普通通信 kind 包括 message、question、reply、delivery 和 broadcast。可向 atlas、某个任务编号或 all 发送。reply 必须带 quote，delivery 必须带有效的 file。广播冻结发送时的收件名单。操作人可以浏览全局历史，任务端只使用绑定运行和指派版本的 Mailbox。任务间直接提问要求接收方未被改派且能够执行，禁止等待依赖自己的任务。收件人停止、改派或未答复就结束时，等待方会收到失败通知。
 
 工作区中的 approve 只处理补货模拟意图。真实工具审批使用 `POST /v1/runs/{runId}/approvals/{approvalId}` 并明确提交布尔值 allow。业务系统执行实际修改之前仍需检查权限、数据版本、幂等和审计。
+
+## 任务记忆与交接记录
+
+负责人向 `POST /v1/boards/{id}/commands` 提交普通版本化命令。示例中的 `expectedVersion` 取自当前工作区，`revision` 取自目标任务。每次新操作使用新的 `commandId`。
+
+```json
+{
+  "commandId": "note-937",
+  "expectedVersion": 12,
+  "type": "taskMemory",
+  "input": { "task": "T-03", "revision": 1, "text": "逐项注明发货单和版本。" }
+}
+```
+
+每个任务只保留一条主动保存的备注，去除首尾空白后最多 320 个 UTF-16 单元。执行或等待中需先暂停，业务托管任务不接受该命令。保存本身不会启动任务。备注随工作区持久化，重试、局部重做时保留，改派时清除。它会作为用户参考资料进入下一次 `Work.input()`，不扩展工具权限，也不会替换 `Work.context()` 的业务数据。清除备注不会撤回已发送的内容。
+
+读取任务可见两个可选字段。缺少字段的旧快照仍可读取。若需回退到不认识新字段的旧版本，请使用升级前备份。
+
+- `memory` 是当前备注的编号、正文、指派版本与保存时间。
+- `handoff` 记录最近一次实际调度。通过 `memoryId` 可核对是否使用当前备注。`dependencies` 固定上游任务、指派版本、交付物编号及是否摘录。`messages` 与 `memory` 分别是原文和摘录的消息编号，`omitted` 是未放入的合规消息数。通过同一工作区的 `files` 和 `messages` 回查原文。
+- 可选的 `excerpts` 记录 `memory` 中每条消息的编号 `message` 和 UTF-16 截取位置。用原文的 `slice(0, prefixEnd)`、`" … "`、`slice(suffixStart)` 拼出启动输入中的摘录。两个位置都等于原文长度时整段保留，不插入省略号。
+- 可选的 `omittedMessages` 按投递顺序列出最近 24 条符合收信规则却未进入 `Work.input()` 的消息编号，不含其他任务的私信。旧记录缺字段时不要用现在的收件箱反推。交接记录不包括启动后的通信，宿主的 `Work.context()` 保留原有业务数据。
+- 上游交付被截取时，`dependencies[].cut` 记录 `prefixEnd`、`suffixStart` 和实际分隔文字 `marker`。在本次交接指定的同一文件原文上执行 `text.slice(0, prefixEnd) + marker + text.slice(suffixStart)` 可还原带入任务的内容。两个位置按 UTF-16 计数。不同下游任务或执行次数可能采用不同截取范围。若只有 `excerpt: true` 而没有 `cut`，只能确定当时使用了摘录。
+- `beforeChars` 是本次可用材料按输入格式完整展开时的长度，`afterChars` 是实际任务输入的长度。两者按 UTF-16 计数，包含序列化开销，不含模型的系统指令与工具定义。
+
+任务启动和运行时收信均检查指派版本、交付物和引用链。启动时优先保留当前决策、答复和直接消息，最多使用 24 条完整消息和 8 条带来源的短摘录。任务输入上限为 128,000 个 UTF-16 单元。超长依赖可标明原件并截取首尾，Java 执行器仍可从 `Work.context()` 取完整依赖。任务目标、宿主资料、反馈和当前决定放不下时会明确失败。
 
 ## 按依赖重做
 

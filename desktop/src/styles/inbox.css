@@ -61,6 +61,59 @@
 .ja .from-name b {
   font-weight: 550;
 }
+.ja .message-peer {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  line-height: 1.22;
+}
+.ja .message-peer .clip {
+  max-width: 100%;
+}
+.ja .message-peer small {
+  font-size: 10.5px;
+  color: var(--sub);
+}
+.ja .fullMessage:focus {
+  outline: 1px solid var(--purple);
+  outline-offset: -1px;
+  border-radius: 8px;
+  background: var(--tint);
+}
+.ja .comm-foot .textbtn {
+  font-size: 12px;
+  color: var(--purple);
+  white-space: nowrap;
+}
+.ja .comm-foot textarea:read-only {
+  color: var(--muted);
+}
+.ja .broadcast-list p {
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 0 0 12px;
+}
+.ja .broadcast-list p[role='alert'] {
+  color: var(--amber);
+}
+.ja .broadcast-list ul {
+  padding: 0;
+  margin: 0;
+}
+.ja .broadcast-list li {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ja .broadcast-list li:last-child {
+  border-bottom: 0;
+}
+.ja .broadcast-list h3 {
+  margin: 20px 0 2px;
+  font-size: 13px;
+}
+.ja .broadcast-list .wrap {
+  overflow-wrap: anywhere;
+}
 .ja .to-name {
   width: 68px;
   font-size: 12px;
@@ -197,6 +250,12 @@
   color: var(--body);
   line-height: 1.7;
 }
+.ja .fullMessage .post-replay {
+  gap: 5px;
+  font-size: 12px;
+  color: var(--action);
+  white-space: nowrap;
+}
 .ja .fullMessage .quoted {
   border-left: 2px solid var(--purple);
   font-size: 12px;
@@ -316,7 +375,7 @@
   .ja .feed-top .vr,
   .ja .channel-filter > svg:last-child,
   .ja .feed-top .tabs .badge,
-  .ja .feedRow .to-name {
+  .ja .feedRow .to-name:not(.task-peer) {
     display: none;
   }
   .ja .feed-top .r {

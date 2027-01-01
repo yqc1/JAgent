@@ -19,21 +19,25 @@ import type {
 } from '../shared/contracts'
 import { assignments, providers, specialties, type Provider } from '../shared/models'
 import { errorText } from './ui'
-import { roleLabel, taskBy, type Destination, type Draft } from './model'
+import { reconcileMemory } from './memory-drafts'
+import type { FileUse } from './handoff'
+import { rememberBoard, resumePlace, type DraftBook } from './board-drafts'
+import { destinationFor, roleLabel, taskBy, type Destination, type SavedDraft } from './model'
 
-import { employeeRoute, protectDraft } from '../shared/employee-route'
+import { draftEmployees, employeeRoute, protectDraft, type DraftEmployee } from '../shared/employee-route'
 import { loadEmployees, useRoster } from './web/roster'
 import type { Employee, EmployeeIdea } from '../shared/employees'
 import type { WebEmployee, WebMode } from '../shared/web-employee'
 
 export type Page =
   'employees' | 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' | 'history' | 'knowledge'
-export type Inspector = 'summary' | 'config' | 'messages'
+export type Inspector = 'summary' | 'config' | 'messages' | 'memory'
 export type Overlay =
   | {
       kind: 'new' | 'search' | 'settings' | 'models' | 'roster' | 'templates'
     }
   | { kind: 'local'; chatKey?: string }
+  | { kind: 'officePreview' }
   | { kind: 'assign'; task?: string; role?: string; preset?: number }
   | {
       kind: 'web'
@@ -44,8 +48,15 @@ export type Overlay =
       text?: string
       chatKey?: string
     }
-  | { kind: 'person'; person?: Employee; idea?: EmployeeIdea; chatKey?: string; sourceText?: string }
-  | { kind: 'artifact'; id: string }
+  | {
+      kind: 'person'
+      person?: Employee
+      idea?: EmployeeIdea
+      chatKey?: string
+      sourceText?: string
+      origin?: HTMLElement | null
+    }
+  | { kind: 'artifact'; id: string; usedBy?: FileUse }
   | { kind: 'run'; id: string }
   | { kind: 'review' | 'rework'; task: string }
   | { kind: 'teamPlan'; goal?: string }
@@ -54,11 +65,20 @@ export type ChatNote = {
   text: string
   worker: string
   model: string
+  employees?: DraftEmployee[]
   solo?: boolean
   localOnly?: boolean
 }
+type SentMessage = {
+  request: ChatNote
+  run?: string
+  access?: PermissionLevel
+  before?: number
+  usedKnowledge?: boolean
+}
 export interface Props {
   notes: Map<string, Map<string, ChatNote>>
+  boardDrafts: DraftBook
   runtime: Runtime & { arrivalKey?: string }
   theme: Appearance
   mode: Appearance | 'system'
@@ -142,7 +162,7 @@ function initialTask(view: View) {
 }
 type CrewMotion = 'system' | 'on' | 'off'
 
-function useCrewMotion() {
+export function useCrewMotion() {
   const reduced = useMedia('(prefers-reduced-motion: reduce)')
   const [preference, set] = useState<CrewMotion>(() => {
     const saved = localStorage.getItem('crew-motion')
@@ -157,7 +177,7 @@ function useCrewMotion() {
 
 export function useWorkbench(props: Props, initial: Initial) {
   const crewMotion = useCrewMotion()
-  const { runtime } = props
+  const { runtime, boardDrafts } = props
   const roster = useRoster(runtime, initial.employees)
   const refreshRoster = roster.refresh
   const { panels, workers } = initial
@@ -212,7 +232,11 @@ export function useWorkbench(props: Props, initial: Initial) {
         tools: catalog.library.tools.filter((t) => tools.has(t.id)),
         skills: catalog.library.skills.filter((s) => skills.has(s.id)),
       }
+  const [resume] = useState(() =>
+    !runtime.arrivalKey ? resumePlace(boardDrafts, runtime.namespace, board) : undefined,
+  )
   const [page, setPage] = useState<Page>(() => {
+    if (resume) return resume.full ? 'messages' : 'team'
     if (!runtime.personal) return 'team'
     if (runtime.arrivalKey) return 'chat'
     const last = localStorage.getItem('personal-page:' + runtime.namespace)
@@ -227,14 +251,25 @@ export function useWorkbench(props: Props, initial: Initial) {
   }, [runtime.personal, runtime.namespace, page])
   const [panel, setPanel] = useState(review ? '' : (panels[0]?.id ?? ''))
   const [modal, setModal] = useState<Overlay | null>(null)
-  const [selected, setSelected] = useState(() => initialTask(view))
-  const [tab, setTab] = useState<Inspector>('summary')
+  const [selected, setSelected] = useState(() => resume?.memoryTask ?? initialTask(view))
+  const [inspection, setInspection] = useState(0)
+  const [officeExpanded, setOfficeExpanded] = useState(false)
+  // A single navigation between the full message feed and a board's office.
+  // Message IDs are only unique within that board.
+  const [transferJump, setTransferJump] = useState<{ board: string; id: string; channel: string }>()
+  // Drafts are transient. Never put an unsaved note in local storage or a worker input.
+  const [memoryDrafts, setMemoryDrafts] = useState(() =>
+    reconcileMemory(boardDrafts.get(runtime.namespace)?.memory ?? new Map(), board),
+  )
+  const [tab, setTab] = useState<Inspector>(resume?.memoryTask ? 'memory' : 'summary')
   const [rail, setRail] = useState(true)
   const [navOpen, setNavOpen] = useState(false)
   const [inspector, setInspector] = useState(true)
-  const [draw, setDraw] = useState(false)
-  const [destination, setDestination] = useState<Destination>({ to: 'atlas' })
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  const [draw, setDraw] = useState(() => !!resume?.memoryTask && media('(width < 1140px)'))
+  const [destination, setDestination] = useState<Destination>(resume?.destination ?? { to: 'atlas' })
+  const [drafts, setDrafts] = useState<Record<string, SavedDraft>>(
+    () => boardDrafts.get(runtime.namespace)?.messages ?? {},
+  )
   const [filter, setFilter] = useState('all')
   const [feedTab, setFeedTab] = useState<'messages' | 'events' | 'files'>('messages')
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null)
@@ -293,16 +328,18 @@ export function useWorkbench(props: Props, initial: Initial) {
       setChatDrafts((prev) => {
         if (expected === null ? prev.has(key) : expected && prev.get(key) !== expected) return prev
         const next = new Map(prev)
-        if (value.text.length) next.set(key, protect(value))
-        else next.delete(key)
+        if (value.text.length) {
+          const employees = personal
+            ? draftEmployees({ entries, people, damaged }, value.text, prev.get(key) ?? value)
+            : undefined
+          next.set(key, protect({ ...value, employees }))
+        } else next.delete(key)
         return next
       })
     },
-    [protect],
+    [protect, personal, entries, people, damaged],
   )
-  const [sent, setSent] = useState(
-    new Map<string, { request: ChatNote; run?: string; access?: PermissionLevel }>(),
-  )
+  const [sent, setSent] = useState(new Map<string, SentMessage>())
   useLayoutEffect(() => {
     // Switching workspaces restarts the service. Carry only editable text, never stale run IDs.
     const drafts = new Map(chatDrafts)
@@ -337,8 +374,8 @@ export function useWorkbench(props: Props, initial: Initial) {
             : '可重编'
       return { key, title, label }
     })
-  const markSent = useCallback((key: string, request: ChatNote, run?: string, access?: PermissionLevel) => {
-    setSent((prev) => new Map(prev).set(key, { request, run, access }))
+  const markSent = useCallback((key: string, message: SentMessage) => {
+    setSent((prev) => new Map(prev).set(key, message))
   }, [])
   const keepSolo = useCallback((key: string, run: string) => {
     setSent((prev) => {
@@ -364,12 +401,43 @@ export function useWorkbench(props: Props, initial: Initial) {
   const narrow = useMedia('(width < 1140px)')
   const compact = useMedia('(width < 960px)')
   const focus = taskBy(board, selected)
-  const inspectorOpen = !!focus && page === 'team' && (narrow ? draw : inspector)
+  // The last inspector may contain actions for a completely different task.
+  const inspectorOpen =
+    !!focus && page === 'team' && transferJump?.board !== board.id && (narrow ? draw : inspector)
+  useLayoutEffect(() => {
+    rememberBoard(boardDrafts, runtime.namespace, board, {
+      memory: memoryDrafts,
+      messages: drafts,
+      place:
+        page === 'team' || page === 'messages'
+          ? {
+              board: board.id,
+              full: page === 'messages',
+              destination,
+              memoryTask: inspectorOpen && tab === 'memory' ? selected : undefined,
+            }
+          : undefined,
+    })
+  }, [
+    boardDrafts,
+    runtime.namespace,
+    board,
+    memoryDrafts,
+    drafts,
+    page,
+    destination,
+    inspectorOpen,
+    tab,
+    selected,
+  ])
   const approvals = runs.flatMap((run) => run.approvals.map((approval) => ({ run, approval })))
   const pending = board.tasks.filter((t) => ['waiting', 'review', 'queued', 'failed'].includes(t.status))
   const label = (id: string) => roleLabel(library.roles, id)
   const addr = (id: string) => label(taskBy(board, id)?.spec.agent ?? id)
   const toast = useCallback((text: string, error = false) => setNotice({ text, error }), [])
+  const dismissToast = useCallback((text: string) => {
+    setNotice((notice) => (notice?.text === text ? null : notice))
+  }, [])
   const report = useCallback((reason: unknown) => toast(errorText(reason), true), [toast])
 
   useEffect(() => {
@@ -387,6 +455,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     const old = current.current.board
     if (!force && (next.board.id !== old.id || next.board.version < old.version)) return
     current.current = next
+    setMemoryDrafts((oldDrafts) => reconcileMemory(oldDrafts, next.board))
     setView(next)
     setCatalog((c) => {
       const b = next.board
@@ -508,22 +577,21 @@ export function useWorkbench(props: Props, initial: Initial) {
   }, [board.id, runtime.namespace, update])
   const working = runs.some((r) => ['RUNNING', 'WAITING_APPROVAL'].includes(r.status))
   useEffect(() => {
-    if (
-      !working &&
-      modal?.kind !== 'assign' &&
-      modal?.kind !== 'web' &&
-      modal?.kind !== 'person' &&
-      !chatDrafts.size &&
-      !props.notes.size
-    )
-      return
     const guard = (e: BeforeUnloadEvent) => {
+      if (
+        !working &&
+        modal?.kind !== 'assign' &&
+        modal?.kind !== 'web' &&
+        modal?.kind !== 'person' &&
+        !chatDrafts.size
+      )
+        return
       e.preventDefault()
       e.returnValue = true
     }
     window.addEventListener('beforeunload', guard)
     return () => window.removeEventListener('beforeunload', guard)
-  }, [working, modal?.kind, chatDrafts, props.notes])
+  }, [working, modal?.kind, chatDrafts])
 
   async function command(cmd: BoardCommand, expectedVersion = board.version): Promise<View | null> {
     if (operation.current || current.current.board.id !== board.id) return null
@@ -556,16 +624,29 @@ export function useWorkbench(props: Props, initial: Initial) {
 
   function go(next: Page) {
     boardRequest.current++
+    setTransferJump(undefined)
     setPage(next)
     setNavOpen(false)
     setDraw(false)
     setModal(null)
+  }
+  function showPost(id: string, channel = 'all') {
+    go('messages')
+    setFilter(channel)
+    setFeedTab('messages')
+    setTransferJump({ board: board.id, id, channel })
+  }
+  function replayTransfer(id: string) {
+    go('team')
+    setOfficeExpanded(false)
+    setTransferJump({ board: board.id, id, channel: filter })
   }
   function inspect(id: string, next: Inspector = 'summary', trigger?: HTMLElement) {
     origin.current =
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     go('team')
     setSelected(id)
+    setInspection((n) => n + 1)
     setTab(next)
     if (media('(width < 1140px)')) setDraw(true)
     else setInspector(true)
@@ -575,7 +656,8 @@ export function useWorkbench(props: Props, initial: Initial) {
     go('panel')
   }
   function message(to: string, quote?: string, full = false) {
-    setDestination({ to, quote })
+    setOfficeExpanded(false)
+    setDestination(destinationFor(board, to, quote))
     setFeedTab('messages')
     if (full || page !== 'team') go('messages')
     else setDraw(false)
@@ -598,6 +680,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     setModal({ kind: 'assign', task: t?.id, role })
   }
   function enter(next: View) {
+    setOfficeExpanded(false)
     update(next, true)
     setSelected(initialTask(next))
     setInspector(true)
@@ -624,8 +707,9 @@ export function useWorkbench(props: Props, initial: Initial) {
       report(e)
     }
   }
-  function openFile(id: string) {
-    setModal({ kind: 'artifact', id })
+  function openFile(id: string, task?: Task) {
+    const usedBy = task && { id: task.id, revision: task.revision, run: task.run }
+    setModal({ kind: 'artifact', id, usedBy })
   }
   function openRun(id: string) {
     setModal({ kind: 'run', id })
@@ -690,6 +774,15 @@ export function useWorkbench(props: Props, initial: Initial) {
     setModal,
     focus,
     inspect,
+    inspection,
+    officeExpanded,
+    setOfficeExpanded,
+    transferJump: transferJump?.board === board.id ? transferJump : undefined,
+    setTransferJump,
+    showPost,
+    replayTransfer,
+    memoryDrafts,
+    setMemoryDrafts,
     tab,
     setTab,
     rail,
@@ -716,6 +809,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     setFeedTab,
     notice,
     toast,
+    dismissToast,
     report,
     disconnected,
     runs,

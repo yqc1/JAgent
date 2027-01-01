@@ -6,6 +6,7 @@ import { current, failNames, formatNames, related, riskNames, taskBy, unfinished
 import { Button, Empty, Face, FileRow, Hit, IB, Icon, KV, Modal, Notice, Options, Pill, State } from './ui'
 import { MessageRow } from './Feed'
 import { ReviewSummary } from './Review'
+import { TaskMemoryPanel } from './TaskMemoryPanel'
 
 export function Decision() {
   const { board, command, openFile, busy, toast, supply } = useDesk()
@@ -441,6 +442,7 @@ export function Inspector() {
           items={[
             ['summary', '概览'],
             ['config', '配置'],
+            ['memory', '记忆'],
             ['messages', '消息', '', posts.length],
           ]}
         />
@@ -448,6 +450,8 @@ export function Inspector() {
       <div className="infoBody box-scroll" key={JSON.stringify([board.id, t.id, t.run, t.revision, tab])}>
         {tab === 'config' ? (
           <Configuration task={t} />
+        ) : tab === 'memory' ? (
+          <TaskMemoryPanel task={t} />
         ) : tab === 'messages' ? (
           posts.length ? (
             posts.map((m) => <MessageRow key={m.id} m={m} mini />)

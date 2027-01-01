@@ -13,6 +13,7 @@ public final class RunContext {
     private final int depth;
     private final List<Message> history;
     private List<Message> turn;
+    private SessionStore.HistoryReduction reduction;
     private final Runnable assignmentGuard;
 
     /** A denied assignment cannot satisfy a dependency, even if the model would reply with text. */
@@ -193,9 +194,12 @@ public final class RunContext {
         return value;
     }
 
-    void remember(List<Message> messages) {
+    void remember(List<Message> messages, SessionStore.HistoryReduction reduction) {
         turn = messages.stream().map(Message::forHistory).toList();
+        this.reduction = reduction;
     }
+
+    SessionStore.HistoryReduction historyReduction() { return reduction; }
 
     List<Message> turn(String task, String answer) {
         return turn == null ? List.of(Message.user(task), Message.assistant(answer)) : turn;

@@ -10,7 +10,17 @@
 
 ## 先创建一个周报助理
 
+新会话里点「创建第一位员工」，选择「周报助理」即可填入一份可编辑的示例。核对名称、职责、工作要求和参与方式后再确认。此前输入的消息保留在原处，创建和取消都不会把消息发给模型。你也可以从空白档案开始。
+
 为员工填写日常职责，例如「提炼本周完成事项、未解决问题和下周计划」。在工作要求里写明「每个事实标明来源。日期不明确的单独列出」。接下来把目标告诉主 Agent。打开「自动协作」后，主 Agent 根据上下文和角色判断分工，无需复述档案里的固定短语。选择「仅点名时参与」的员工，需要显式使用 `@员工名`。
+
+## 指定这次由谁参与
+
+在「我的员工」点「在会话中点名」，或在输入框点 `@`，从名单选择一位本地员工。已有的草稿会保留。也可以在开头输入 `@` 和名字的一部分，用方向键选择，Enter 确认，Esc 收起。再点一次 `@` 可以继续添加，最多 4 位。
+
+例如输入 `@周报助理，@交付复核员，整理本周工作，核对哪些改动已发布。` 发送前核对输入框下方的名单。点名只限定主 Agent 可以指派的人选，实际分工取决于任务。选人不会自动发送或开启协作。网页员工需要单独点名，引用知识时请按本轮授权范围操作。
+
+中文输入法的全角 `＠` 也可点名。草稿会记住当时所选的员工。若档案的身份、名称、职责或工作要求发生变化，发送会暂停。点「选中原点名」，删除该名称，再从名单选择。
 
 委派时主 Agent 提供任务和必要资料。员工得到自己的档案、分工和依赖的上游报告，不会自动收到整个历史对话。修改档案或停用员工会使该员工尚未执行的旧分工失效。已执行的操作需要自行核实。
 
@@ -45,6 +55,8 @@
 ## English
 
 A new workspace contains only the main agent. Describe recurring work and ask to create an assistant. Review and confirm the proposal, or add a profile in **我的员工**. Automatic collaboration considers enabled duties in context. Use `@Name` to narrow the choice or disable automatic collaboration for direct handling. Creation does not start scheduled work.
+
+Choose **在会话中点名** on a local employee's card or click `@` in the composer to add them to your draft. You can also type a leading `@` and part of a name. Use the arrow keys and Enter to pick a person or Esc to dismiss the list. Check the names before sending. Selecting up to four candidates leaves delegation to the main agent and never sends the draft or enables collaboration automatically.
 
 For a website, select a table read, form fill or transfer. Enter the trusted HTTPS origin, sign in personally in the separate window and choose up to 12 fields per page. Review the source, target and mappings. An enabled web profile shares its name, duties and operation type with the model. Enter confidential data directly in the business window. Local recognition cannot detect every sensitive message.
 

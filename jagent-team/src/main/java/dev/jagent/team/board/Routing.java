@@ -34,6 +34,12 @@ final class Routing {
             }
             if (kind.equals("reply")) {
                 if (!source.from().equals(b.address(to))) throw new IllegalArgumentException("回复对象已变化");
+                // A returned or superseded file can leave the same worker assigned.
+                // Do not acknowledge a reply that its live mailbox would drop.
+                if ("me".equals(from) && source.from().revision() > 0 && !"question".equals(source.kind())
+                        && !b.liveInbox(to).contains(source)) {
+                    throw new IllegalStateException("引用的消息或交付已失效，请核对后另发消息");
+                }
                 if (source.kind().equals("question")) {
                     if (!source.audience().contains(sender)) throw new IllegalArgumentException("仅被提问者可以回答");
                     if (b.messages.stream().anyMatch(m -> quote.equals(m.quote()) && "reply".equals(m.kind()))) {

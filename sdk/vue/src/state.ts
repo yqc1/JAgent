@@ -11,6 +11,7 @@ export function useResource<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
   sources: WatchSource[] = [],
   interval = 0,
+  onUnavailable?: (status: number) => void,
 ) {
   const value = shallowRef<T>(),
     loading = ref(false),
@@ -30,7 +31,11 @@ export function useResource<T>(
       }
     } catch (e) {
       if (!control.signal.aborted) {
-        if (e instanceof JAgentError && [401, 403, 404].includes(e.status)) value.value = undefined
+        if (e instanceof JAgentError && [401, 403, 404].includes(e.status)) {
+          value.value = undefined
+          // A failed return to a previously visited resource can start with an already empty value.
+          onUnavailable?.(e.status)
+        }
         error.value = errorText(e)
       }
     } finally {

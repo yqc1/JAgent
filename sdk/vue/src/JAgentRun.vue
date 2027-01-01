@@ -53,8 +53,14 @@ function track() {
     }
     pending = true
     try {
-      const next = await client.call('run', { id }, { signal: control.signal })
+      const response = await client.call('run', { id }, { signal: control.signal })
       if (ended) return
+      // Some host bridges read status before completion and result just after.
+      // The final result settles the badge and the view exposed to the parent.
+      const { result, run } = response
+      const next = result
+        ? { run: { ...run, status: result.status, usage: result.usage, approvals: [] }, result }
+        : response
       view.value = next
       error.value = ''
       emit('change', next)

@@ -77,7 +77,7 @@ export function Knowledge() {
   const requestId = useRef(0)
   const body = useRef<HTMLDivElement>(null)
   const load = useCallback(
-    async (id?: string, initial = false) => {
+    async (id?: string, initial = false, keepMessage = false) => {
       const n = ++requestId.current
       const result = await request('list')
       const current =
@@ -90,7 +90,7 @@ export function Knowledge() {
       if (next) {
         localStorage.setItem(namespace, next.library.id)
         if (initial && entry.ref) setCite(await request('read', { library: next.library.id, ref: entry.ref }))
-        if (!initial)
+        if (!initial && !keepMessage)
           setScreen({
             tab: next.sources.length ? 'home' : 'sources',
             role: next.sources.length ? undefined : 'new',
@@ -221,20 +221,32 @@ export function Knowledge() {
             </div>
             <Chip icon="lock">本机 · 当前工作区</Chip>
             <h1>创建你的知识库</h1>
-            <p>
-              收录项目资料，给每个回答保留一条回到原文的路。
-              <br />
-              需要时，再交给模型整理为 Wiki。
-            </p>
+            {message ? (
+              <p>
+                {message.excerpt ? '已保留选中的文字。' : '已保留整条内容。'}创建后可先预览，再决定是否收录。
+              </p>
+            ) : (
+              <p>
+                收录项目资料，给每个回答保留一条回到原文的路。
+                <br />
+                需要时，再交给模型整理为 Wiki。
+              </p>
+            )}
             {form}
-            <div className="kb-start-icons">
-              {(['file', 'web', 'db', 'api', 'git'] as const).map((k) => (
-                <span key={k}>
-                  <Icon name={kinds[k][1]} />
-                  {kinds[k][0]}
-                </span>
-              ))}
-            </div>
+            {message ? (
+              <Button className="ghost" disabled={!!busy} icon="back" onClick={knowledge.cancelMessage}>
+                返回会话
+              </Button>
+            ) : (
+              <div className="kb-start-icons">
+                {(['file', 'web', 'db', 'api', 'git'] as const).map((k) => (
+                  <span key={k}>
+                    <Icon name={kinds[k][1]} />
+                    {kinds[k][0]}
+                  </span>
+                ))}
+              </div>
+            )}
             <small>本机文件按系统账号保护。请勿收录密码或密钥。</small>
           </div>
         ) : (
@@ -320,8 +332,7 @@ export function Knowledge() {
               disabled={!!busy}
               change={(id) =>
                 run('正在打开知识库', async () => {
-                  setMessage(undefined)
-                  await load(id)
+                  await load(id, false, !!message)
                 })
               }
               describe={(id) => ({
@@ -355,7 +366,9 @@ export function Knowledge() {
           </div>
         )}
         <div className="kb-body box-scroll" ref={body}>
-          <div key={libraryId + screen.tab} className="kb-inner">
+          {/* A user-edited chat excerpt follows an explicit library choice.
+              SourceForm independently scopes and expires its preview. */}
+          <div key={message ? 'chat-import' : libraryId + screen.tab} className="kb-inner">
             {screen.tab === 'home' && <Home />}
             {screen.tab === 'sources' && (
               <SourcePanel key={screen.role + (screen.source?.id ?? '')} message={message} />

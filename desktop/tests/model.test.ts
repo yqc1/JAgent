@@ -1,9 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { audienceChanges, broadcastAudience, draftAudience } from '../../sdk/shared/broadcast.ts'
 import {
+  activeLink,
+  archivedDrafts,
+  assigned,
+  assignmentPosts,
   canAttach,
   canTalk,
+  current,
+  destinationFor,
   draftKey,
+  expiredDestination,
   interpolate,
   newAssignment,
   requires,
@@ -13,7 +21,7 @@ import {
   type Editor,
 } from '../src/model.ts'
 import { identifier, route } from '../host/transport.ts'
-import type { Board, Library, Role, Task } from '../shared/contracts.ts'
+import type { Board, Library, Post, Role, Task } from '../shared/contracts.ts'
 
 const iris: Role = {
   id: 'iris',
@@ -98,6 +106,136 @@ test('draft context pins workspace, board, recipient revision and quoted message
     draftKey('store', { ...b, tasks: [first, { ...second, revision: 3 }] }, { to: 'T-02' }),
   ]
   assert.equal(new Set(keys).size, keys.length)
+})
+
+test('a destination stays pinned through a reassignment and old drafts stay within their board and workspace', () => {
+  const destination = destinationFor(b, 'T-02')
+  const key = draftKey('store', b, destination)
+  const entry = { destination, draft: { text: 'inventory only', kind: 'message' as const } }
+  const drafts = { [key]: entry }
+  assert.deepEqual(archivedDrafts('store', b, drafts), [])
+  for (const changed of [
+    { ...second, revision: 3 },
+    { ...second, spec: { ...second.spec, agent: 'flux' } },
+  ]) {
+    const next = { ...b, tasks: [first, changed] }
+    assert.equal(draftKey('store', next, destination), key)
+    assert.notEqual(draftKey('store', next, destinationFor(next, 'T-02')), key)
+    assert.equal(assigned(next, destination.recipient!), false)
+    assert.ok(expiredDestination(next, destination))
+    assert.deepEqual(archivedDrafts('store', next, drafts), [[key, entry]])
+    assert.deepEqual(archivedDrafts('other', next, drafts), [])
+    assert.deepEqual(archivedDrafts('store', { ...next, id: 'other' }, drafts), [])
+  }
+})
+
+test('a replaced question stays readable without authorizing a reply to the next one', () => {
+  const question = {
+    id: 'M-1',
+    kind: 'question',
+    from: { id: 'T-01', agent: 'iris', revision: 1 },
+    to: 'me',
+  } as Post
+  const start = {
+    ...b,
+    data: {},
+    messages: [question],
+    tasks: [{ ...first, status: 'waiting', pendingQuestion: { id: 'M-1' } } as Task],
+  }
+  const reply = destinationFor(start, 'T-01', question.id)
+  assert.equal(expiredDestination(start, reply), '')
+  assert.ok(expiredDestination(start, { ...reply, to: 'T-02' }))
+  assert.ok(expiredDestination({ ...start, messages: [] }, reply))
+  const next = { ...start, tasks: [{ ...start.tasks[0], pendingQuestion: { id: 'M-2' } } as Task] }
+  assert.ok(expiredDestination(next, reply))
+  assert.equal(expiredDestination(next, destinationFor(next, 'T-01')), '')
+})
+
+test('file ownership and graph endpoints are checked on different timelines', () => {
+  const message = {
+    id: 'M-1',
+    from: b.files[0].by,
+    to: 'T-02',
+    kind: 'delivery',
+    file: 'F-1',
+    audience: [{ id: 'T-02', agent: 'iris', revision: 2 }],
+  } as Post
+  const board = { ...b, messages: [message] }
+  assert.ok(current(board, message))
+  assert.ok(activeLink(board, message))
+  const newer = { ...board, tasks: [first, { ...second, revision: 3 }] }
+  assert.equal(activeLink(newer, message), false)
+  assert.equal(assignmentPosts(newer, 'T-02').length, 0)
+  assert.equal(assignmentPosts(newer, 'T-01').length, 1)
+  const replaced = { ...board, tasks: [{ ...first, output: 'F-2' }, second] }
+  assert.equal(current(replaced, message), false)
+  assert.ok(activeLink(replaced, message))
+  const mismatched = {
+    ...board,
+    files: [{ ...board.files[0], by: { ...board.files[0].by, agent: 'other' } }],
+  }
+  assert.equal(canAttach(mismatched, 'F-1', 'T-01'), false)
+  assert.equal(current(mismatched, message), false)
+})
+
+test('a quoted reply requires an intact chain in the original author’s current mailbox', () => {
+  const a = b.files[0].by,
+    z = { id: 'T-02', agent: 'iris', revision: 2 }
+  const root = { id: 'M-1', from: a, to: z.id, audience: [z], kind: 'delivery', file: 'F-1' } as Post
+  const response = { id: 'M-2', from: z, to: a.id, audience: [a], kind: 'reply', quote: root.id } as Post
+  const follow = { id: 'M-3', from: a, to: z.id, audience: [z], kind: 'reply', quote: response.id } as Post
+  const start = { ...b, data: {}, messages: [root, response, follow] }
+  const quoted = destinationFor(start, a.id, follow.id)
+  assert.ok(current(start, follow))
+  assert.ok(current(start, response))
+  assert.equal(expiredDestination(start, quoted), '')
+  const after = { ...start, tasks: [{ ...first, output: 'F-2' }, second] }
+  assert.ok(expiredDestination(after, quoted))
+  assert.equal(current(after, response), false)
+  assert.equal(current({ ...start, messages: [response, follow] }, follow), false)
+  const closed = {
+    ...start,
+    messages: [{ ...root, kind: 'question' as const, file: null }, response, follow],
+  }
+  assert.equal(current(closed, response), false)
+  assert.ok(current(closed, follow), 'a worker can refer to their own answered question')
+})
+
+test('owner broadcasts compare actual assignments and keep original recipients through edits', () => {
+  const initial = broadcastAudience(b)
+  assert.deepEqual(
+    initial.map((a) => a.id),
+    ['atlas', 'T-01'],
+  )
+  const open = { ...second, spec: { ...second.spec, channel: 'team' as const } }
+  const larger = broadcastAudience({ ...b, tasks: [open, first] })
+  assert.deepEqual(
+    audienceChanges(initial, larger).added.map((a) => a.id),
+    ['T-02'],
+  )
+  assert.deepEqual(
+    audienceChanges(larger, initial).removed.map((a) => a.id),
+    ['T-02'],
+  )
+  assert.equal(audienceChanges(initial, initial.toReversed()).changed, false)
+  assert.equal(
+    audienceChanges(initial, broadcastAudience({ ...b, tasks: [{ ...first, status: 'paused' }, second] }))
+      .changed,
+    false,
+  )
+  assert.ok(
+    audienceChanges(initial, broadcastAudience({ ...b, tasks: [{ ...first, revision: 2 }, second] })).changed,
+  )
+  assert.ok(
+    audienceChanges(
+      initial,
+      broadcastAudience({ ...b, tasks: [{ ...first, spec: { ...first.spec, agent: 'flux' } }, second] }),
+    ).changed,
+  )
+  assert.equal(draftAudience({ text: '', file: 'F-1' }, undefined, initial), initial)
+  assert.equal(draftAudience({ text: 'revised' }, initial, larger), initial)
+  assert.equal(draftAudience({ text: '' }, initial, larger), initial)
+  assert.equal(draftAudience({ text: '' }, undefined, larger), undefined)
 })
 
 test('template strips sensitive tools, files, peers and dependencies', () => {

@@ -7,6 +7,7 @@ import { Button, cx, Empty, Field, Hit, IB, Icon, Modal, Notice, Pill, Select } 
 import { RunPane } from '../Runs'
 import { panelBody } from './registry'
 import type { Activity } from './activity'
+import { amend, panelDraft, reconcile, serverValue, recordChanged, type Drafts } from './drafts'
 
 function StepStatus({
   activity,
@@ -87,38 +88,39 @@ function Operation({ id }: { id: string }) {
   const { runtime, report, refreshRuns, openRun } = useDesk()
   const [view, setView] = useState<PanelView>()
   const [selected, setSelected] = useState('')
-  const [fields, setFields] = useState<Fields>({})
+  const [drafts, setDrafts] = useState<Drafts>(() => new Map())
+  const [refreshing, setRefreshing] = useState(false)
   const [active, setActive] = useState(false)
   const [confirm, setConfirm] = useState<PanelAction>()
-  const [run, setRun] = useState('')
+  const [execution, setExecution] = useState<{ id: string; basis?: PanelItem }>()
+  const run = execution?.id
   const [progress, setProgress] = useState<Activity>()
   const [invalid, setInvalid] = useState<Fields>({})
-  const drafts = useRef(new Map<string, Fields>())
   const [failed, setFailed] = useState(false)
   const ticket = useRef(0)
   const busy = useRef(false)
-  const load = useCallback(
-    async (initial: boolean) => {
-      const operation = ++ticket.current
-      try {
-        const next = await api.call('panel', { id })
-        if (operation !== ticket.current) return
-        setFailed(false)
-        setView(next)
-        if (initial) {
-          const first = next.items[0]
-          setSelected(first?.id ?? '')
-          setFields(first?.values ?? {})
-        }
-      } catch (e) {
-        setFailed(true)
-        report(e)
-      }
-    },
-    [id, report],
-  )
+  const load = useCallback(async () => {
+    const operation = ++ticket.current
+    setRefreshing(true)
+    setConfirm(undefined)
+    try {
+      const next = await api.call('panel', { id })
+      if (operation !== ticket.current) return
+      setFailed(false)
+      setView(next)
+      setInvalid({})
+      setSelected((previous) => previous || next.items[0]?.id || '')
+      setDrafts((previous) => reconcile(previous, next))
+    } catch (e) {
+      if (operation !== ticket.current) return
+      setFailed(true)
+      report(e)
+    } finally {
+      if (operation === ticket.current) setRefreshing(false)
+    }
+  }, [id, report])
   useEffect(() => {
-    void load(true)
+    void load()
     return () => {
       ticket.current++
     }
@@ -127,41 +129,44 @@ function Operation({ id }: { id: string }) {
     (result: RunView) => {
       setActive(false)
       busy.current = false
-      if (result.result?.status === 'SUCCEEDED') {
-        drafts.current.delete(selected)
-        void load(false)
-      }
+      if (result.result?.status === 'SUCCEEDED') void load()
     },
-    [load, selected],
+    [load],
   )
   if (!view)
     return (
       <Empty title={failed ? '面板加载失败' : '正在读取业务数据…'}>
-        {failed && <Button onClick={() => load(true)}>重试</Button>}
+        {failed && (
+          <Button disabled={refreshing} onClick={load}>
+            重试
+          </Button>
+        )}
       </Empty>
     )
   const { spec, items } = view
-  const item = items.find((v) => v.id === selected)
+  const { item, missing, values: fields, conflicts } = panelDraft(drafts, view, selected)
+  const locked = active || refreshing || failed
+  const blocked = locked || missing || conflicts.size > 0
   const Body = panelBody(id)
   const formOnly = !items.length && !Body && !Object.keys(spec.flow).length
   const required = spec.fields.filter((f) => f.required)
   const ready = required.filter((f) => fields[f.id]?.trim()).length
   function pick(record: PanelItem) {
-    if (active) return
+    if (locked) return
     setSelected(record.id)
-    setFields(drafts.current.get(record.id) ?? record.values)
-    setRun('')
+    setExecution(undefined)
+    setProgress(undefined)
     setInvalid({})
   }
-  function update(key: string, value: string) {
-    if (active || !spec.fields.some((f) => f.id === key)) return
-    const updated = { ...fields, [key]: value }
-    drafts.current.set(selected, updated)
-    setFields(updated)
+  function update(key: string, value: string, keep = false) {
+    if (locked || missing || spec.recordField === key || !spec.fields.some((f) => f.id === key)) return
+    setDrafts((previous) => amend(previous, selected, key, serverValue(item, key), value, keep))
     setInvalid({})
-    setRun('')
+    setExecution(undefined)
+    setProgress(undefined)
   }
   function submit(action: PanelAction) {
+    if (blocked || action.risk === 'DENY') return
     const errors = fieldErrors(spec.fields, fields)
     const issue = spec.fields.find((f) => errors[f.id])
     if (issue) {
@@ -173,7 +178,7 @@ function Operation({ id }: { id: string }) {
     else setConfirm(action)
   }
   async function start(action: PanelAction) {
-    if (busy.current) return
+    if (blocked || action.risk === 'DENY' || busy.current) return
     busy.current = true
     setActive(true)
     setConfirm(undefined)
@@ -181,7 +186,8 @@ function Operation({ id }: { id: string }) {
       const data = Object.fromEntries(
         spec.fields.filter((f) => fields[f.id]?.trim()).map((f) => [f.id, fields[f.id]]),
       )
-      const response = await api.call('act', { id, action: action.id, fields: data })
+      const record = spec.recordField && item ? { panelId: id, recordId: item.id } : undefined
+      const response = await api.call('act', { id, action: action.id, fields: data, record })
       if ('field' in response) {
         busy.current = false
         setActive(false)
@@ -191,7 +197,7 @@ function Operation({ id }: { id: string }) {
         } else report(response.error)
         return
       }
-      setRun(response.id)
+      setExecution({ id: response.id, basis: action.risk === 'READ' ? item : undefined })
       void refreshRuns().catch(report)
     } catch (e) {
       busy.current = false
@@ -208,8 +214,21 @@ function Operation({ id }: { id: string }) {
           </Pill>
           <small>{runtime.name}</small>
         </div>
-        <IB icon="refresh" label="刷新业务数据" onClick={() => load(false)} disabled={active} />
+        <IB icon="refresh" label="刷新业务数据" onClick={load} disabled={active || refreshing} />
       </div>
+      {failed && (
+        <div className="biz-reload" role="alert">
+          <span>未能刷新业务数据，草稿已保留。请重试后再操作。</span>
+          <Button disabled={refreshing} onClick={load} className="small tonal">
+            重新加载
+          </Button>
+        </div>
+      )}
+      {missing && (
+        <div className="biz-reload" role="status">
+          当前记录已不可用，请刷新或选择其他记录。
+        </div>
+      )}
       <div className={cx('biz-grid', formOnly && 'form-only')}>
         {!formOnly && (
           <div className="stack gap16">
@@ -225,7 +244,7 @@ function Operation({ id }: { id: string }) {
                       key={row.id}
                       className={cx('record-item', row.id === selected && 'picked')}
                       aria-pressed={row.id === selected}
-                      disabled={active}
+                      disabled={locked}
                       onClick={() => pick(row)}
                     >
                       <span className="stack tight grow">
@@ -253,12 +272,12 @@ function Operation({ id }: { id: string }) {
                 </div>
               </div>
             )}
-            {item && spec.assistant && (
-              <RecordAssistant panelId={id} worker={spec.assistant} item={item} disabled={active} />
+            {item && !missing && spec.assistant && (
+              <RecordAssistant panelId={id} worker={spec.assistant} item={item} disabled={locked} />
             )}
-            {Body && (
+            {Body && !missing && (
               <div className="biz-card">
-                <Body view={view} item={item} fields={fields} readOnly={active} setField={update} />
+                <Body view={view} item={item} fields={fields} readOnly={locked} setField={update} />
               </div>
             )}
             {!!Object.keys(spec.flow).length && (
@@ -290,11 +309,13 @@ function Operation({ id }: { id: string }) {
             </div>
             {spec.fields.map((f) => {
               const key = 'panel-' + f.id
+              const fixed = spec.recordField === f.id
               const props = {
                 id: key,
                 value: fields[f.id] ?? '',
                 placeholder: f.hint ?? '',
-                disabled: active,
+                disabled: locked || missing,
+                readOnly: fixed,
                 className: 'jinput',
                 'aria-invalid': !!invalid[f.id],
               }
@@ -308,6 +329,8 @@ function Operation({ id }: { id: string }) {
                       <span className="team-plan-issue" role="alert">
                         {invalid[f.id]}
                       </span>
+                    ) : fixed && !missing ? (
+                      '请在业务记录中切换'
                     ) : undefined
                   }
                 >
@@ -316,7 +339,7 @@ function Operation({ id }: { id: string }) {
                       label={f.label}
                       value={props.value}
                       id={key}
-                      disabled={active}
+                      disabled={props.disabled || fixed}
                       items={[['', '请选择'], ...f.choices.map((c) => [c, c] as [string, string])]}
                       change={(v) => update(f.id, v)}
                     />
@@ -330,6 +353,30 @@ function Operation({ id }: { id: string }) {
                       onChange={(e) => update(f.id, e.target.value)}
                     />
                   )}
+                  {conflicts.has(f.id) && (
+                    <div className="biz-conflict" role="group" aria-label={f.label + '变更'}>
+                      <b role="status">
+                        <Icon name="triangle" size={15} /> {f.label}已更新，请核对后再操作
+                      </b>
+                      <div className="biz-latest">{serverValue(item, f.id) || '（已清空）'}</div>
+                      <div className="r wrap gap8">
+                        <Button
+                          className="small tonal"
+                          disabled={locked}
+                          onClick={() => update(f.id, serverValue(item, f.id))}
+                        >
+                          采用最新值
+                        </Button>
+                        <Button
+                          className="small ghost"
+                          disabled={locked}
+                          onClick={() => update(f.id, fields[f.id], true)}
+                        >
+                          保留我的输入
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </Field>
               )
             })}
@@ -339,7 +386,7 @@ function Operation({ id }: { id: string }) {
                   key={action.id}
                   icon={action.risk === 'READ' ? 'spark' : 'shield'}
                   className={action.risk === 'READ' ? 'primary' : 'tonal'}
-                  disabled={active}
+                  disabled={blocked || action.risk === 'DENY'}
                   onClick={() => submit(action)}
                 >
                   {action.label}
@@ -370,12 +417,19 @@ function Operation({ id }: { id: string }) {
               )}
             </section>
           )}
-          {run && (
+          {run && !missing && (
             <section className="biz-card stack gap12">
               <div className="split">
                 <h3>执行结果</h3>
                 <IB label="查看运行详情" icon="expand" onClick={() => openRun(run)} />
               </div>
+              {recordChanged(execution?.basis, item) && (
+                <div role="status">
+                  <Notice title="单据已更新，以下是此前的分析" tone="amber" icon="triangle">
+                    请按最新记录重新分析后再采纳。
+                  </Notice>
+                </div>
+              )}
               <RunPane
                 key={run}
                 id={run}
@@ -396,7 +450,7 @@ function Operation({ id }: { id: string }) {
           footer={
             <>
               <Button onClick={() => setConfirm(undefined)}>取消</Button>
-              <Button className="primary" disabled={active} onClick={() => start(confirm)}>
+              <Button className="primary" disabled={blocked} onClick={() => start(confirm)}>
                 发起审批
               </Button>
             </>
@@ -419,7 +473,7 @@ function Operation({ id }: { id: string }) {
   )
 }
 
-type Question = { text: string; run?: string; pending?: boolean }
+type Question = { text: string; run?: string; pending?: boolean; basis?: PanelItem }
 
 function RecordAssistant({
   panelId,
@@ -448,7 +502,7 @@ function RecordAssistant({
   }, [id])
   async function ask() {
     if (disabled || thread.pending || !thread.text.trim()) return
-    change({ pending: true, run: undefined })
+    change({ pending: true, run: undefined, basis: item })
     try {
       const { id: run } = await api.call('start', { worker, record, task: thread.text.trim() })
       change({ run })
@@ -496,6 +550,13 @@ function RecordAssistant({
           </Button>
         )}
       </div>
+      {thread.run && recordChanged(thread.basis, item) && (
+        <div role="status">
+          <Notice title="单据已更新，以下是此前的回答" tone="amber" icon="triangle">
+            请按最新记录重新提问。
+          </Notice>
+        </div>
+      )}
       {thread.run && <RunPane compact label="单据核对" id={thread.run} key={thread.run} onFinish={finish} />}
     </section>
   )

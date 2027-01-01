@@ -17,6 +17,8 @@ export async function personalWindow(run, reply) {
     try {
       assert.equal(req.url, '/v1/chat/completions')
       assert(!req.headers.authorization)
+      // An HTTP chunk can end in the middle of a multibyte character.
+      req.setEncoding('utf8')
       let raw = ''
       for await (const c of req) raw += c
       const body = JSON.parse(raw)

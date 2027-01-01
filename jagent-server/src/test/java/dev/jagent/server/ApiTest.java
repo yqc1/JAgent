@@ -71,7 +71,12 @@ class ApiTest {
         var replay = send(req(path + "/events").header("Last-Event-ID", "5")).body();
         assertTrue(replay.startsWith("id: 6\n"));
         assertTrue(backend.handle(id).await().requireText().contains("空值"));
-        var result = Json.parse(send(req(path)).body()).get("result");
+        var view = Json.parse(send(req(path)).body());
+        var result = view.get("result");
+        assertEquals(result.path("status"), view.at("/run/status"));
+        assertEquals(result.path("usage"), view.at("/run/usage"));
+        assertEquals(id, view.at("/run/id").asText());
+        assertTrue(view.at("/run/approvals").isEmpty());
         assertEquals("SUCCEEDED", result.get("status").asText());
         assertEquals(3, result.at("/usage/toolCalls").asInt());
         assertEquals(201, post("/sessions/s/fork", Map.of("destination", "copy")).statusCode());
@@ -112,8 +117,15 @@ class ApiTest {
     @Test void cancellationDuringApprovalNeverCommits() throws Exception {
         String id = run("editor");
         String request = approval(id);
+        var waiting = Json.parse(send(req("/runs/" + id)).body());
+        assertEquals("WAITING_APPROVAL", waiting.at("/run/status").asText());
+        assertTrue(waiting.path("result").isNull());
         assertEquals(202, post("/runs/" + id + "/cancel", Map.of()).statusCode());
         assertEquals(RunResult.Status.CANCELLED, backend.handle(id).await().status());
+        var cancelled = Json.parse(send(req("/runs/" + id)).body());
+        assertEquals("CANCELLED", cancelled.at("/run/status").asText());
+        assertEquals(cancelled.at("/result/status"), cancelled.at("/run/status"));
+        assertTrue(cancelled.at("/run/approvals").isEmpty());
         assertFalse(changed.get());
         assertEquals(409, post("/runs/" + id + "/approvals/" + request, Map.of("allow", true)).statusCode());
         assertTrue(backend.sessions().isEmpty());
@@ -134,6 +146,26 @@ class ApiTest {
         var denied = backend.handle(id).await().requireText();
         assertTrue(denied.contains("请先切换订单"));
         assertFalse(denied.contains("蓝牙音箱"));
+    }
+
+    @Test void theSelectedOrderAndSubmittedFieldsMustAgreeBeforeARequestCanStart() throws Exception {
+        String path = "/panels/support/actions/open_ticket";
+        var spec = Json.parse(send(req("/panels/support")).body()).get("spec");
+        assertEquals("orderId",spec.path("recordField").asText());
+        var record = Map.of("panelId","support","recordId","JA-1047");
+        var wrong = Map.of("orderId","JA-1046","reason","缺少配件","note","来自另一张单的反馈");
+        var rejected = post(path, Map.of("record",record,"fields",wrong));
+        assertEquals(422,rejected.statusCode());
+        assertEquals("orderId",Json.parse(rejected.body()).path("field").asText());
+        assertFalse(rejected.body().contains("来自另一张单的反馈"));
+        assertEquals(400,post(path, Map.of("record",Map.of("panelId","inventory","recordId","JA-1046"),
+                "fields",wrong)).statusCode());
+        assertTrue(Json.parse(send(req("/runs")).body()).isEmpty());
+        var fields = Map.of("orderId","JA-1047","reason","缺少配件");
+        var accepted = post("/panels/support/actions/review",Map.of("record",record,"fields",fields));
+        assertEquals(202,accepted.statusCode());
+        var result = backend.handle(Json.parse(accepted.body()).path("id").asText()).await();
+        assertTrue(result.requireText().contains("机械键盘"));
     }
 
     @Test void businessPanelValidatesInputApprovesAndRefreshesIdempotently() throws Exception {
@@ -165,6 +197,33 @@ class ApiTest {
             else assertEquals(first, done.requireText());
             String status = Json.parse(send(req(panel)).body()).at("/items/0/status").asText();
             assertEquals(allow ? "已登记" : "待处理", status);
+        }
+    }
+
+    @Test void committedPanelReceiptUsesThePublicRunName() throws Exception {
+        var values = Json.parse(send(req("/panels/inventory")).body()).at("/items/0/values");
+        var response = post("/panels/inventory/actions/estimate", Map.of("fields", values, "session", "check"));
+        assertEquals(202, response.statusCode());
+        String id = Json.parse(response.body()).get("id").asText();
+        assertTrue(backend.handle(id).await().requireText().contains("补货 94 件"));
+        var receipt = Json.parse(send(req("/sessions/check")).body()).at("/receipts/0");
+        assertEquals(id, receipt.path("runId").asText());
+        assertEquals("inventory/estimate", receipt.path("worker").asText());
+        assertEquals(backend.info(id).worker(), receipt.path("worker").asText());
+    }
+
+    @Test void aliasedWorkersKeepTheirPublicNameAfterRunEviction() throws Exception {
+        Worker worker = (t, c) -> "ok";
+        try (var service = new Backend(Map.of("review", worker), new MemorySessions(), RunOptions.defaults(), 1, 1)) {
+            var original = service.submit("review", "same", "test").await();
+            assertEquals("ok", original.requireText());
+            assertEquals("review", service.info(original.id()).worker());
+            assertEquals("ok", service.submit("review","same","test").await().requireText());
+            assertThrows(NoSuchElementException.class, () -> service.info(original.id()));
+            var receipts = service.session("test").receipts();
+            assertEquals(2, receipts.size());
+            assertEquals(original.id(), receipts.getFirst().runId());
+            assertTrue(receipts.stream().allMatch(r -> r.worker().equals("review")));
         }
     }
 

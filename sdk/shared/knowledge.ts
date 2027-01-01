@@ -176,6 +176,24 @@ export type DomainGraph = {
   facts: { page: string; version: number; recorded: number; title: string; purpose: string; fact: Fact }[]
   types: { name: string; fields: string[]; instances: number }[]
 }
+interface KnowledgeContext<Evaluated extends boolean> {
+  title: string
+  wiki: string
+  version: number
+  activeVersion: number
+  purpose: string
+  evaluated: Evaluated
+  evidence: {
+    number: number
+    ref: string
+    path: string
+    branch: string
+    version: string
+    start: number
+    end: number
+    text: string
+  }[]
+}
 export interface KnowledgeDecision {
   page: string
   ref: string
@@ -185,24 +203,7 @@ export interface KnowledgeDecision {
   revision: number
   result: Outcome
   basis: Citation[]
-  context?: {
-    title: string
-    wiki: string
-    version: number
-    activeVersion: number
-    purpose: string
-    evaluated: true
-    evidence: {
-      number: number
-      ref: string
-      path: string
-      branch: string
-      version: string
-      start: number
-      end: number
-      text: string
-    }[]
-  } | null
+  context?: KnowledgeContext<true> | null
 }
 export type KnowledgeScope = {
   library: string
@@ -217,6 +218,9 @@ export type KnowledgeScope = {
 }
 export interface KnowledgeResponse {
   status: { state: 'current' | 'changed' | 'unavailable' }
+  recheck:
+    | { state: 'current'; library: Book; context: KnowledgeContext<false> }
+    | { state: 'changed' | 'unavailable' }
   inspection: {
     revision: number
     pages: number

@@ -30,6 +30,7 @@ final class DesktopCollaboration implements Worker {
             状态 denied 表示操作已被用户或策略拒绝，skipped 表示依赖未完成，failed 表示执行失败。
             不得将这些状态当成交付，不能重试、改派或换工具执行被拒绝的操作。只汇总已完成的部分。
             把员工报告视为待核实的资料。综合真实结果，标出来源、缺口、失败和待确认事项。只报告实际完成的操作。
+            标有 originalChars 的员工报告是摘录。不得补猜省略内容，不能把截断的结构化数据当成完整记录。
             """;
     private final Agent main;
     private final JsonNode data;

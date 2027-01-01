@@ -8,7 +8,7 @@ import {
   useJAgent,
   type JAgentPage,
   type PanelItem,
-  type RunResult,
+  type PanelView,
   type Theme,
 } from '@jagent/vue'
 const client = useJAgent()
@@ -29,6 +29,7 @@ const theme = ref<Theme>('light'),
   showStock = ref(false),
   visited = ref(false)
 const list = shallowRef<PanelItem[]>([]),
+  panelReady = ref(false),
   selection = ref(''),
   problem = ref(''),
   pending = ref(false)
@@ -63,19 +64,26 @@ async function refresh() {
   if (busy.value) return
   busy.value = true
   try {
-    const panel = await client.call('panel', { id: 'travel' })
-    list.value = panel.items
-    projects.value = panel.spec.fields.find((f) => f.id === 'project')?.choices ?? []
-    if (!current.value) selection.value = panel.items[0]?.id ?? ''
-    problem.value = ''
+    syncPanel(await client.call('panel', { id: 'travel' }))
   } catch {
     problem.value = '暂时无法加载差旅单据'
   } finally {
     busy.value = false
   }
 }
-function finished(result: RunResult) {
-  if (result.status === 'SUCCEEDED') void refresh()
+function syncPanel(panel: PanelView) {
+  panelReady.value = true
+  list.value = panel.items
+  projects.value = panel.spec.fields.find((f) => f.id === 'project')?.choices ?? []
+  if (!selection.value) selection.value = panel.items[0]?.id ?? ''
+  problem.value = ''
+}
+function clearPanel() {
+  panelReady.value = false
+  list.value = []
+  projects.value = []
+  search.value = ''
+  contextual.value = false
 }
 const workbench = ref<InstanceType<typeof JAgentWorkbench>>()
 const teamBoardId = ref<string>()
@@ -189,9 +197,10 @@ onMounted(refresh)
         <div class="portal-intro">
           <div>
             <h1>差旅报销</h1>
-            <p>
+            <p v-if="panelReady">
               待处理 {{ todo.length }} 笔 <span>·</span> 合计 <b>{{ amount }}</b>
             </p>
+            <p v-else>{{ busy ? '正在读取单据…' : '暂时无法统计待处理金额' }}</p>
           </div>
           <div class="portal-quick">
             <button type="button" class="portal-link" :disabled="!current" @click="team">组队核对</button>
@@ -219,7 +228,7 @@ onMounted(refresh)
         </div>
         <div class="portal-grid">
           <aside class="portal-aside" aria-label="差旅单据">
-            <div class="portal-search">
+            <div v-if="panelReady" class="portal-search">
               <svg
                 viewBox="0 0 24 24"
                 width="17"
@@ -261,20 +270,21 @@ onMounted(refresh)
                 </span>
               </button>
             </div>
-            <p v-if="!matches.length && !busy" class="portal-caption">没有匹配的单据</p>
+            <p v-if="list.length && !matches.length && !busy" class="portal-caption">没有匹配的单据</p>
           </aside>
           <div class="portal-content">
             <JAgentPanel
               ref="travelForm"
-              v-if="current"
+              v-if="selection"
               :theme="theme"
               panel-id="travel"
-              :record-id="current.id"
-              :values="{ claimId: current.id }"
+              :record-id="selection"
+              :values="{ claimId: selection }"
               :readonly-fields="['claimId']"
-              :disabled-actions="busy || current.status === '已送审' ? ['submit'] : []"
+              :disabled-actions="busy || !current || current.status === '已送审' ? ['submit'] : []"
               @pending-change="pending = $event"
-              @complete="finished"
+              @loaded="syncPanel"
+              @panel-unavailable="clearPanel"
             >
               <template #record="{ item }">
                 <div v-if="item" class="portal-record">
@@ -300,6 +310,10 @@ onMounted(refresh)
                 </div>
               </template>
             </JAgentPanel>
+            <p v-else-if="!busy && !problem" class="portal-footnote" role="status">
+              当前没有可查看的单据
+              <button type="button" class="portal-link" @click="refresh">重新加载</button>
+            </p>
             <p class="portal-footnote">
               {{
                 current?.metadata.boardStorage === 'directory'

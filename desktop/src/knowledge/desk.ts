@@ -7,11 +7,13 @@ import {
 import type { Runtime } from '../../shared/contracts'
 import type { Page } from '../controller'
 
+export type ChatSource = { text: string; answer: boolean; excerpt: boolean }
+
 export type Entry = {
   library?: string
   draft?: string
   ref?: string
-  message?: { text: string; answer: boolean }
+  message?: ChatSource
   pick?: boolean
   model?: string
 }
@@ -49,6 +51,10 @@ export function useKnowledgeDesk(runtime: Runtime, page: Page, go: (page: Page) 
     open: (intent: Entry = {}) => {
       setEntry(intent)
       go('knowledge')
+    },
+    cancelMessage: () => {
+      setEntry({})
+      go('chat')
     },
     attach: (value: KnowledgeAttachment) => {
       setAttachment(value)

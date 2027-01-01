@@ -190,7 +190,48 @@ function proxy(req, res, backend, path) {
   req.on('error', () => upstream.destroy())
   req.pipe(upstream)
 }
+// https://fetch.spec.whatwg.org/#port-blocking
+// 0 requests OS allocation. The address actually assigned still needs a browser check.
+const blockedPorts = new Set([
+  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104,
+  109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515,
+  526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049,
+  3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
+])
+function checkPort(port) {
+  if (!Number.isInteger(port) || port < 0 || port > 65535)
+    throw Error('JAGENT_DEMO_PORT 需要填写 0 到 65535 的整数，填 0 可自动选择端口。')
+  if (blockedPorts.has(port))
+    throw Error(`浏览器不允许访问端口 ${port}。请更换 JAGENT_DEMO_PORT 或设为 0 自动选择端口。`)
+}
+async function closeGateway(server) {
+  const closed = new Promise((done) => server.close(done))
+  server.closeAllConnections()
+  await closed
+}
+export async function listenForBrowser(server, port = 0) {
+  checkPort(port)
+  // Keep the actual listener open once accepted. A separate free-port check would race other apps.
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      server.listen(port, local)
+      await once(server, 'listening')
+    } catch (e) {
+      if (port && e.code === 'EADDRINUSE')
+        throw Object.assign(
+          Error(`端口 ${port} 已被占用。请更换 JAGENT_DEMO_PORT 或设为 0 自动选择端口。`, { cause: e }),
+          { code: e.code },
+        )
+      throw e
+    }
+    const assigned = server.address().port
+    if (!blockedPorts.has(assigned)) return new URL(`http://${local}:${assigned}`).origin
+    await closeGateway(server)
+  }
+  throw Error('未能分配浏览器可用的端口，请通过 JAGENT_DEMO_PORT 指定其他端口。')
+}
 export async function startDemo({ port = 0, dir = join(root, 'demo-dist') } = {}) {
+  checkPort(port)
   if (!existsSync(join(dir, 'index.html'))) throw Error('请先运行 npm run build:demo')
   const backend = await startJava()
   let origin = ''
@@ -221,15 +262,11 @@ export async function startDemo({ port = 0, dir = join(root, 'demo-dist') } = {}
       .pipe(res)
   })
   try {
-    server.listen(port, local)
-    await once(server, 'listening')
-    origin = 'http://' + local + ':' + server.address().port
+    origin = await listenForBrowser(server, port)
     return {
       origin,
       async close() {
-        const closed = new Promise((done) => server.close(done))
-        server.closeAllConnections()
-        await Promise.all([closed, backend.stop()])
+        await Promise.all([closeGateway(server), backend.stop()])
       },
     }
   } catch (e) {
@@ -237,9 +274,8 @@ export async function startDemo({ port = 0, dir = join(root, 'demo-dist') } = {}
     throw e
   }
 }
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+async function launch() {
   const port = Number(process.env.JAGENT_DEMO_PORT ?? 0)
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('端口无效')
   const demo = await startDemo({ port })
   console.log('差旅管理示例已启动，浏览器访问 ' + demo.origin + ' ，按 Ctrl+C 停止。')
   let closing = false
@@ -251,4 +287,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   }
   process.on('SIGINT', exit)
   process.on('SIGTERM', exit)
+}
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  await launch().catch((error) => {
+    console.error('差旅管理示例启动失败。' + error.message)
+    process.exitCode = 1
+  })
 }

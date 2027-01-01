@@ -189,6 +189,7 @@ public final class TravelDesk implements AgentModule, BoardLibrary {
         catalog.panel(OperationPanel.builder("travel", "报销复核")
                 .description("核对单据后送交财务，每次写入都需要你确认。")
                 .field(OperationPanel.Field.text("claimId", "报销单号", "BX-1042"))
+                .recordField("claimId")
                 .field(new OperationPanel.Field("amount", "报销金额（元）", OperationPanel.Kind.INTEGER,
                         true, List.of(), "整数金额"))
                 .field(OperationPanel.Field.choice("category", "费用类型", "交通费", "住宿费", "餐费"))

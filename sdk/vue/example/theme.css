@@ -224,8 +224,12 @@ body {
   box-shadow: 0 1px 2px #09082504;
 }
 .portal-card:hover:not(:disabled),
-.portal-link:hover {
+.portal-link:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--p-brand) 40%, var(--p-line));
+}
+.portal-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 .portal-theme:hover,
 .portal-tab:hover {

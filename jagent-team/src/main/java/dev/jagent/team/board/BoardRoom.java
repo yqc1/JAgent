@@ -114,7 +114,8 @@ final class BoardRoom {
         if (updated.size() > 1024) updated.pollFirstEntry();
         var post = "post".equals(command.type()) ? next.messages.getLast() : null;
         commitPost(next, post, updated);
-        reconcile();
+        // Editing an annotation must never release ready work or invoke a model.
+        if (!"taskMemory".equals(command.type())) reconcile();
         return view();
     }
 
@@ -211,6 +212,7 @@ final class BoardRoom {
     private void start(String id) {
         var next = board.copy();
         var t = next.task(id);
+        t.handoff = null;
         OwnerGate gate;
         try {
             gate = library.ownerGate(next, t);
@@ -237,8 +239,10 @@ final class BoardRoom {
         // A crash after dispatch must not cause an automatic second invocation.
         save(next, receipts);
         RunHandle handle;
+        AssignmentRules.Dispatch dispatch;
         try {
-            var work = rules.work(board, t);
+            dispatch = rules.work(board, t);
+            var work = dispatch.work();
             handle = dispatcher.start("board/" + board.id + "/" + id,
                     library.worker(work, mailbox), work.input(), work.spec());
         } catch (RuntimeException e) {
@@ -249,6 +253,7 @@ final class BoardRoom {
         }
         var started = board.copy();
         started.task(id).run = handle.id();
+        started.task(id).handoff = dispatch.handoff();
         try {
             save(started, receipts);
         } catch (RuntimeException e) {

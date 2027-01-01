@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch, nextTick } from 'vue'
-import type { Fields, RunResult, View, RecordReference } from '../../shared/protocol'
+import type { Fields, PanelView, RunResult, View, RecordReference } from '../../shared/protocol'
 import { useJAgent, type ComponentOptions, type JAgentPage } from './context'
 import Icon from './Icon.vue'
 import JAgentActivity from './JAgentActivity.vue'
@@ -40,6 +40,8 @@ const emit = defineEmits<{
   complete: [result: RunResult, page: JAgentPage]
   clearRecord: []
   panelPendingChange: [pending: boolean]
+  panelLoaded: [page: PanelView]
+  panelUnavailable: [panelId: string, status: number]
   boardChange: [view: View]
 }>()
 const client = useJAgent(props.client)
@@ -141,6 +143,8 @@ function open(page: JAgentPage) {
       :readonly-fields="readonlyFields"
       :disabled-actions="disabledActions"
       @pending-change="emit('panelPendingChange', $event)"
+      @loaded="emit('panelLoaded', $event)"
+      @panel-unavailable="(id, status) => emit('panelUnavailable', id, status)"
       @unavailable="(id, status) => emit('unavailable', id, status)"
       @start="emit('start', $event, 'panels')"
       @complete="emit('complete', $event, 'panels')"

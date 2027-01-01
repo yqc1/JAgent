@@ -541,6 +541,7 @@ defineExpose({ refresh: () => refresh(), planTeam })
           v-show="tab === 'messages'"
           :key="board.id"
           ref="feed"
+          :roles="catalog.library.roles"
           :board="board"
           :busy="busy"
           @post="command"

@@ -108,7 +108,7 @@ export function route(method: keyof ApiMethods, args?: unknown): Route {
     case 'act':
       return [
         `/panels/${id()}/actions/${identifier(data.action)}`,
-        { fields: data.fields, session: data.session },
+        { fields: data.fields, session: data.session, ...reference(data.record) },
       ]
     case 'start':
       if (data.autoTeam !== undefined && typeof data.autoTeam !== 'boolean') throw Error('自动协作选项无效')

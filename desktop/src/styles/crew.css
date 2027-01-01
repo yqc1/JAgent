@@ -240,6 +240,33 @@
   height: 12px;
   stroke-width: 3;
 }
+.ja .crew .crew-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  align-items: center;
+  border-top: 1px solid var(--mist-line);
+  padding: 9px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ja .crew .crew-receipt > :last-child:not(:only-child) {
+  margin-inline-start: auto;
+}
+.ja .crew .crew-receipt button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--r2);
+  padding: 5px 8px;
+  color: var(--action);
+  font-weight: 600;
+}
+.ja .crew .crew-receipt button:hover {
+  background: var(--tint);
+}
 .ja .crew .flight-note {
   padding: 10px 15px 10px 19px;
   display: flex;
@@ -672,6 +699,16 @@
 .ja .crew .crew-detail p {
   margin-top: 5px;
 }
+.ja .crew .crew-upstream {
+  display: inline;
+  color: var(--action);
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+}
 .ja .crew .crew-result {
   border-top: 1px solid var(--line);
   margin-top: 9px;
@@ -684,6 +721,27 @@
   line-height: 1.8;
   overflow: auto;
   max-height: 32vh;
+}
+.ja .crew .crew-excerpt > .split {
+  padding-block: 6px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.ja .crew .crew-excerpt > .split small {
+  color: var(--amber);
+  font-size: inherit;
+}
+.ja .crew .crew-excerpt pre > span {
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: text-bottom;
+  scroll-margin-block: 6px;
+}
+.ja .crew .crew-excerpt pre > span:first-child {
+  scroll-margin-top: 84px;
 }
 .ja .crew-outlet:empty,
 .ja .crew-scrim {

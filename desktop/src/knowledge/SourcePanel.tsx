@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Hit, IB, Icon, Modal, Select } from '../ui'
 import { useDesk } from '../controller'
+import type { ChatSource } from './desk'
 import {
   Banner,
   Chip,
@@ -41,17 +42,16 @@ const lines = (s: string) =>
     .filter(Boolean)
 const initialScope = (s?: Source) => (s ? (Array.isArray(s.scope) ? s.scope : (s.scope.paths ?? [])) : [])
 const validKinds: SourceKind[] = ['file', 'web', 'db', 'api', 'git']
-type Message = { text: string; answer: boolean }
 
-export function SourcePanel({ message }: { message?: Message }) {
+export function SourcePanel({ message }: { message?: ChatSource }) {
   const { data, screen } = useKb()
   if (!message && screen.role !== 'new' && !screen.source && data.sources.length) return <Manager />
   return <SourceForm key={screen.id ?? screen.source?.id ?? 'add'} message={message} />
 }
 
-function SourceForm({ message }: { message?: Message }) {
+function SourceForm({ message }: { message?: ChatSource }) {
   const { data, screen, show, call, run, busy, reload, list } = useKb()
-  const { runtime, toast } = useDesk()
+  const { runtime, toast, knowledge } = useDesk()
   const original = screen.source
   const scope = original?.scope && !Array.isArray(original.scope) ? original.scope : undefined
   const [kind, setKind] = useState<SourceKind>(
@@ -80,7 +80,16 @@ function SourceForm({ message }: { message?: Message }) {
   const [folders, setFolders] = useState<Record<string, number>>()
   const [paths, setPaths] = useState(initialScope(original).join('\n'))
   const [baseline, setBaseline] = useState('')
-  const [plan, setPlan] = useState<ImportPreview>()
+  const [preview, setPreview] = useState<{ library: string; plan: ImportPreview; cancel: () => void }>()
+  // Never render or submit the previous destination's token, even in the
+  // first render after a switch. Keep just the user's unsaved edits.
+  const plan = preview?.library === data.library.id ? preview.plan : undefined
+  useEffect(() => {
+    if (preview && preview.library !== data.library.id) {
+      preview.cancel()
+      setPreview(undefined)
+    }
+  }, [preview, data.library.id])
   const repo = gitKind(kind)
   const currentTable = tables.find((t) => t.name === table)
   const available = branches.filter(
@@ -94,8 +103,8 @@ function SourceForm({ message }: { message?: Message }) {
   )
   const head = branches.find((b) => b.name === branch)
   function invalidate() {
-    if (plan) void call('cancel', { token: plan.token }).catch(() => {})
-    setPlan(undefined)
+    preview?.cancel()
+    setPreview(undefined)
   }
   function reset(address: string) {
     invalidate()
@@ -214,13 +223,17 @@ function SourceForm({ message }: { message?: Message }) {
     run('正在核对文件与知识依赖', async (job) => {
       invalidate()
       const result = await call('preview', { ...spec, job })
-      setPlan(result)
+      setPreview({
+        library: data.library.id,
+        plan: result,
+        cancel: () => void call('cancel', { token: result.token }).catch(() => {}),
+      })
       setFolders(undefined)
     })
   }
   function applied(confirmed: boolean) {
     if (!plan) return
-    run('正在写入本地索引', async (job) => {
+    run(plan.state === 'current' ? '正在核对已收录的内容' : '正在写入本地索引', async (job) => {
       const saved = await call('apply', {
         token: plan.token,
         empty: confirmed && !plan.count,
@@ -252,9 +265,11 @@ function SourceForm({ message }: { message?: Message }) {
     <>
       <Title
         subtitle={
-          repo
-            ? '选择要跟踪的分支，每条分支独立保留版本和引用。'
-            : '检查要收录的内容，确认后仅在本机建立索引。'
+          message
+            ? (message.excerpt ? '已填入选中的文字。' : '已填入整条内容。') + '确认后仅在本机收录下方正文。'
+            : repo
+              ? '选择要跟踪的分支，每条分支独立保留版本和引用。'
+              : '检查要收录的内容，确认后仅在本机建立索引。'
         }
         actions={
           <>
@@ -276,7 +291,7 @@ function SourceForm({ message }: { message?: Message }) {
                 disabled={!!busy}
                 onClick={() => {
                   invalidate()
-                  show({ tab: 'home' })
+                  knowledge.cancelMessage()
                 }}
               >
                 取消收录
@@ -680,7 +695,7 @@ function SourceForm({ message }: { message?: Message }) {
                 )}
                 {(['web', 'message', 'note'].includes(kind) || (kind === 'api' && !live)) && (
                   <Field
-                    label={kind === 'api' ? '已获准的 JSON 响应' : '选中的文字'}
+                    label={kind === 'api' ? '已获准的 JSON 响应' : message ? '收录正文' : '选中的文字'}
                     hint={
                       kind === 'note'
                         ? '模型回答只作笔记，不能作为新的业务事实。'
@@ -815,8 +830,9 @@ function SourceForm({ message }: { message?: Message }) {
           </fieldset>
         </form>
         <Preview
-          key={plan?.token ?? 'empty'}
+          key={data.library.id + ':' + (plan?.token ?? 'empty')}
           plan={plan}
+          agreement={agreement && !!message && !message.answer}
           left={repo ? branch || '所选分支' : kinds[kind][0]}
           projection={shape ? { shape, key, fields } : undefined}
           repo={repo}
@@ -829,6 +845,7 @@ function SourceForm({ message }: { message?: Message }) {
 }
 function Preview({
   plan: p,
+  agreement,
   projection,
   left,
   repo,
@@ -836,6 +853,7 @@ function Preview({
   apply,
 }: {
   plan?: ImportPreview
+  agreement: boolean
   projection?: { shape: KnowledgeResponse['schema'][number]; key: string; fields: string[] }
   left: string
   repo: boolean
@@ -1029,7 +1047,11 @@ function Preview({
           <Icon name="lock" size={14} />
           仅本机收录，不调用模型
         </small>
-        {p?.state === 'current' ? (
+        {p?.state === 'current' && agreement ? (
+          <Button className="primary" disabled={!!busy} onClick={() => apply(false)}>
+            起草工作约定
+          </Button>
+        ) : p?.state === 'current' ? (
           <Button className="primary" onClick={() => show({ tab: 'search', source: active })}>
             查看原文
           </Button>

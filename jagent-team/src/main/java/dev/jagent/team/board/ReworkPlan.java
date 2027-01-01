@@ -86,6 +86,10 @@ public record ReworkPlan(String boardId, long expectedVersion, String root,
         for (var file : rerun) {
             var t = b.task(file.task());
             // Rotate the address to prevent late replies and old attachments reaching the new run.
+            var note = t.memory;
+            t.memory = note != null && note.revision() == t.revision
+                    ? new Board.TaskMemory(note.id(), note.text(), t.revision + 1, note.at()) : null;
+            t.handoff = null;
             t.revision++;
             t.run = t.output = null;
             t.status = "blocked";

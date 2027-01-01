@@ -48,16 +48,22 @@ await runHost(async ({ page, demo, click, button, field, snap, requests, fit, se
     async (route) => {
       const response = await route.fetch()
       const json = await response.json()
-      json.items.find((item) => item.id === 'BX-1042').values.amount = '371'
+      const updated = json.items.find((item) => item.id === 'BX-1042')
+      updated.values.amount = '371'
+      updated.status = '已送审'
       await route.fulfill({ response, json })
     },
     { times: 1 },
   )
   await click('刷新面板', panel)
   await settled(async () => (await input('报销金额').inputValue()) === '371', 'refreshed server value')
+  assert.match(await card('BX-1042').innerText(), /已送审/)
+  assert(await button('提交复核', panel).isDisabled())
   assert.equal(await input('补充说明').inputValue(), '临时备注 A')
   await click('刷新面板', panel)
   await settled(async () => (await input('报销金额').inputValue()) === '368', 'original server value')
+  assert.match(await card('BX-1042').innerText(), /待处理/)
+  assert(await button('提交复核', panel).isEnabled())
   assert.equal(await input('补充说明').inputValue(), '临时备注 A')
   await click('重置', panel)
   await input('报销金额').fill('3.68')
@@ -268,12 +274,34 @@ await runHost(async ({ page, demo, click, button, field, snap, requests, fit, se
   await button('通过复核', board).waitFor()
   await read('春季交付项目', board.locator('.jg-output'))
   await snap('board-review')
+  await nav('消息').click()
+  const reviewPost = board.locator('.jg-post').filter({ hasText: '交付待复核' }).first()
+  await click('回复', reviewPost)
+  await field('附加交付物', board).selectOption({ index: 1 })
+  const pendingReply = '附件仍需复核，请先保留草稿。'
+  await editor.fill(pendingReply)
+  await nav('任务').click()
   await field('复核意见', board).fill('核实最新项目名')
   await click('退回修改', board)
   await read('已暂停', task('核对杭州市内差旅'))
   await read('等待依赖', task('整理财务汇总'))
+  await nav('消息').click()
+  await read('原消息已无法回复', board)
+  assert.equal(await button('回复', reviewPost).count(), 0)
+  assert.equal(await editor.inputValue(), pendingReply)
+  assert.equal(await editor.isEditable(), false)
+  assert.equal(await button('发送回复', board).isDisabled(), true)
+  const priorWrites = writes().length
+  await editor.press('Control+Enter')
+  assert.equal(writes().length, priorWrites)
+  await snap('review-returned')
+  await nav('任务').click()
   await click('恢复执行', board)
   await click('回答问题', board)
+  await settled(
+    async () => (await editor.inputValue()) === '' && (await editor.isEditable()),
+    'clean question after returned delivery',
+  )
   await editor.fill('青岚交付项目')
   await click('发送回复', board)
   await nav('任务').click()
@@ -286,6 +314,12 @@ await runHost(async ({ page, demo, click, button, field, snap, requests, fit, se
   assert.ok(!(await board.locator('.jg-output').innerText()).includes('春季交付项目'))
   await snap('board-handoff')
   await nav('消息').click()
+  await click('查看旧草稿', board)
+  assert.equal(await editor.inputValue(), pendingReply)
+  assert.equal(await editor.isEditable(), false)
+  console.log(
+    'PASS · returned delivery stays read-only after retry and approval, no stale reply or attachment reused',
+  )
   await field('收件人', board).selectOption('atlas')
   assert.equal(await editor.inputValue(), '协调补充材料')
   await field('附加交付物', board).selectOption({ index: 1 })
