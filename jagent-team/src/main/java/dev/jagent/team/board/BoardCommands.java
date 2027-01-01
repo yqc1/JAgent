@@ -18,6 +18,7 @@ final class BoardCommands {
         switch (type) {
             case "assign" -> assign(board, in, false);
             case "assignTeam" -> assignTeam(board, in);
+            case "taskMemory" -> taskMemory(board, in);
             case "rework" -> ReworkPlan.inspect(board, required(in, "task"), library).apply(board, in);
             case "post" -> post(board, in);
             case "review" -> review(board, in);
@@ -83,6 +84,9 @@ final class BoardCommands {
             board.tasks.add(t);
         }
         t.decision = null;
+        t.memory = null;
+        t.memoryVersion = 0;
+        t.handoff = null;
         t.spec = spec;
         t.resolved = rules.resolve(board, spec);
         t.skillVersions = rules.versions(spec);
@@ -108,6 +112,7 @@ final class BoardCommands {
             for (var task : b.tasks) {
                 if (!task.spec.deps().contains(source) || !visited.add(task.id)) continue;
                 pending.add(task.id);
+                task.handoff = null;
                 if (task.is("blocked", "queued", "stopped")) continue;
                 task.decision = null;
                 task.output = task.run = null;
@@ -136,6 +141,23 @@ final class BoardCommands {
         if (t.managed) throw new IllegalStateException("该任务由业务流程管理");
     }
 
+    private static void taskMemory(Board board, JsonNode in) {
+        var t = board.task(required(in, "task"));
+        editable(t);
+        var revision = in.path("revision");
+        if (!revision.isIntegralNumber() || !revision.canConvertToInt() || revision.intValue() != t.revision)
+            throw new IllegalStateException("指派已变化，请重新打开任务");
+        if (t.is("active", "waiting")) throw new IllegalStateException("请先暂停任务再修改记忆");
+        var text = required(in, "text").strip();
+        if (text.length() > 320 || !java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(text))
+            throw new IllegalArgumentException("任务记忆须为不超过 320 个字符的有效文本");
+        // Each command commits one new board version. A receipt stores just this board-local ID.
+        t.memoryVersion = board.version + 1;
+        t.memory = text.isEmpty() ? null :
+                new Board.TaskMemory("N-" + t.memoryVersion, text, t.revision, System.currentTimeMillis());
+        board.event("me", t.id + (text.isEmpty() ? " 已清除任务记忆" : " 已更新任务记忆"), "taskMemory");
+    }
+
     private static void transition(Board b, String type, Board.Task t) {
         editable(t);
         var text = switch (type) {
@@ -147,6 +169,7 @@ final class BoardCommands {
                 };
                 if (!allowed) throw new IllegalStateException("当前状态无法执行此操作");
                 t.accepted = true;
+                t.handoff = null;
                 t.status = "blocked";
                 t.run = null;
                 t.output = null;

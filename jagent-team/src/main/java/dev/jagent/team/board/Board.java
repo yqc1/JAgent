@@ -1,5 +1,6 @@
 package dev.jagent.team.board;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.jagent.core.Json;
 import java.util.*;
 
@@ -41,6 +42,10 @@ public final class Board {
         public boolean managed;
         public PendingQuestion pendingQuestion;
         public OwnerDecision decision;
+        @JsonInclude(JsonInclude.Include.NON_NULL) public TaskMemory memory;
+        /** Board version of the last explicit edit, even when the note was cleared. */
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) public long memoryVersion;
+        @JsonInclude(JsonInclude.Include.NON_NULL) public Handoff handoff;
         public List<String> waitingFor = new ArrayList<>();
 
         public boolean openTo(String peer) {
@@ -67,6 +72,39 @@ public final class Board {
     public record OwnerDecision(String questionId, String revision, List<String> choices, String value) {
         public OwnerDecision { choices = List.copyOf(choices); }
     }
+
+    /** An explicit user note, scoped to this board and assignment. Rework keeps it, reassignment does not. */
+    public record TaskMemory(String id, String text, int revision, long at) {}
+
+    /** A receipt for the last actual dispatch, not a recomputation against today's inbox. */
+    public record Handoff(int revision, long beforeChars, int afterChars, List<Dependency> dependencies,
+                          List<String> messages, List<String> memory, int omitted, String memoryId,
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<MessageExcerpt> excerpts,
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> omittedMessages) {
+        public Handoff {
+            dependencies = List.copyOf(dependencies);
+            messages = List.copyOf(messages);
+            memory = List.copyOf(memory);
+            excerpts = excerpts == null ? List.of() : List.copyOf(excerpts);
+            omittedMessages = omittedMessages == null ? List.of() : List.copyOf(omittedMessages);
+        }
+        // Source and snapshot compatibility with count-only receipts.
+        public Handoff(int revision, long beforeChars, int afterChars, List<Dependency> dependencies,
+                       List<String> messages, List<String> memory, int omitted, String memoryId) {
+            this(revision, beforeChars, afterChars, dependencies, messages, memory, omitted, memoryId,
+                    List.of(), List.of());
+        }
+    }
+    /** UTF-16 offsets in the original post. A zero-width cut preserves the entire text. */
+    public record MessageExcerpt(String message, int prefixEnd, int suffixStart) {}
+    public record Dependency(String task, int revision, String file, boolean excerpt,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) FileExcerpt cut) {
+        public Dependency(String task, int revision, String file, boolean excerpt) {
+            this(task, revision, file, excerpt, null);
+        }
+    }
+    /** Offsets and separator from this dispatch, without another copy of the business document. */
+    public record FileExcerpt(int prefixEnd, int suffixStart, String marker) {}
 
     public record Revision(String id, int revision, Assignment spec, String resolved, Map<String, String> skills,
                            long at) {}
@@ -121,14 +159,41 @@ public final class Board {
         Routing.post(this, from, to, kind, text, quote, file);
     }
 
-    /** Preserve the history, but deliver only live questions to running workers. */
+    /** One view for dispatch and later mailbox reads. History keeps its original addresses. */
     List<Post> liveInbox(String id) {
-        return inbox(id).stream().filter(m -> {
-            if (!m.kind().equals("question") || m.from().revision() == 0) return true;
-            var source = task(m.from().id());
-            return source.pendingQuestion != null && source.pendingQuestion.id().equals(m.id())
-                    && !source.pendingQuestion.expired(System.currentTimeMillis());
-        }).toList();
+        var worker = task(id);
+        var sources = new HashMap<String, Post>();
+        var posts = new ArrayList<Post>();
+        for (var m : inbox(id)) {
+            boolean own = m.from().id().equals(id);
+            if (!current(m)) continue;
+            boolean live = live(m);
+            // An answered question may be the worker's own source for a valid reply.
+            // Keep it as a reference, without presenting it as a pending question.
+            if (!own && !live) continue;
+            var quote = sources.get(m.quote());
+            if (m.quote() != null && quote == null) continue;
+            if (worker.decision != null && "reply".equals(m.kind()) && "me".equals(m.from().id())
+                    && quote != null && "question".equals(quote.kind())
+                    && !worker.decision.questionId().equals(quote.id())) continue;
+            sources.put(m.id(), m);
+            if (live) posts.add(m);
+        }
+        return List.copyOf(posts);
+    }
+
+    private boolean current(Post m) {
+        if (!m.from().equals(address(m.from().id()))) return false;
+        if (m.file() == null) return true;
+        var source = file(m.file()).by();
+        return source.equals(address(source.id())) && m.file().equals(task(source.id()).output);
+    }
+
+    private boolean live(Post m) {
+        if (!m.kind().equals("question") || m.from().revision() == 0) return true;
+        var source = task(m.from().id());
+        return source.pendingQuestion != null && source.pendingQuestion.id().equals(m.id())
+                && !source.pendingQuestion.expired(System.currentTimeMillis());
     }
 
     public List<Post> inbox(String id) {

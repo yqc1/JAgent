@@ -699,6 +699,16 @@
 .ja .crew .crew-detail p {
   margin-top: 5px;
 }
+.ja .crew .crew-upstream {
+  display: inline;
+  color: var(--action);
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+}
 .ja .crew .crew-result {
   border-top: 1px solid var(--line);
   margin-top: 9px;

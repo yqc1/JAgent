@@ -68,6 +68,9 @@ class CollaborationTest {
                 await("T-03","review");
             }
             assertEquals(3, service.get(board.id).reworkable().size());
+            execute("taskMemory", Map.of("task", "T-03", "revision", 1, "text", "本轮演练的提示"));
+            assertNotNull(board.task("T-03").memory);
+            assertNotNull(board.task("T-03").handoff);
             var first = board.task("T-03").output;
             execute("review",Map.of("task","T-03","verdict","pass","file",first));
             assertTrue(service.get(board.id).reworkable().isEmpty());
@@ -75,8 +78,59 @@ class CollaborationTest {
             await("T-03",stock ? "review" : "waiting");
             assertEquals(2,board.task("T-03").revision);
             assertNull(board.task("T-03").decision);
+            assertNull(board.task("T-03").memory, "a fresh practice round cannot retain the previous note");
+            if (stock) {
+                assertEquals(2, board.task("T-03").handoff.revision());
+                assertNull(board.task("T-03").handoff.memoryId());
+            } else assertNull(board.task("T-03").handoff, "a parked task has not run in this round");
             assertNotNull(board.file(first));
             assertThrows(IllegalStateException.class, () -> execute("review",Map.of("task","T-03","verdict","pass","file",first)));
+        }
+    }
+
+    @Test void taskNoteIsUserDataAndLiveInboxCannotRecoverReassignedMessages() throws Exception {
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<Model.Request>();
+        var sender = Agent.builder().model((req, out) -> {
+            if (req.messages().getLast().role() == Message.Role.TOOL) return Model.Reply.text("已通知");
+            return Model.Reply.call("send", "team_send", Json.write(Map.of("to", "T-02", "text", "旧指派库存")));
+        }).build();
+        var receiver = Agent.builder().model((req, out) -> {
+            requests.add(req);
+            if (req.messages().getLast().role() == Message.Role.TOOL) return Model.Reply.text("核验完成");
+            return Model.Reply.call("read", "team_inbox", "{}");
+        }).build();
+        try (var host = new Backend(Map.of("stock", sender, "audit", receiver), new MemorySessions(), RunOptions.defaults())) {
+            service = host.collaboration();
+            board = service.create("live", "核验", "blank").board();
+            var stock = new Assignment("库存", "通知复核员", "stock", "registered", List.of("team_send"),
+                    List.of(), "{{goal}}", List.of(), List.of(), "team", List.of(), "none", "summary", 4, 3, "pause");
+            var audit = new Assignment("复核", "核对库存", "audit", "registered", List.of("team_inbox"),
+                    List.of(), "{{goal}}", List.of(), List.of(), "team", List.of(), "none", "summary", 4, 3, "pause");
+            execute("assign", Map.of("spec", stock));
+            execute("assign", Map.of("spec", audit));
+            execute("accept", Map.of("task", "T-01"));
+            await("T-01", "done");
+            execute("assign", Map.of("task", "T-01", "spec", stock));
+            assertTrue(board.inbox("T-02").stream().anyMatch(m -> m.text().contains("旧指派库存")));
+            execute("post", Map.of("to", "T-02", "kind", "message", "text", "当前核对要求"));
+            execute("taskMemory", Map.of("task", "T-02", "revision", 1, "text", "冻结件不可用"));
+            execute("accept", Map.of("task", "T-02"));
+            await("T-02", "done");
+
+            assertEquals(2, requests.size());
+            var first = requests.getFirst();
+            assertFalse(first.system().contains("冻结件不可用"));
+            assertEquals(Message.Role.USER, first.messages().getLast().role());
+            assertTrue(first.messages().getLast().text().contains("冻结件不可用"));
+            assertTrue(first.messages().getLast().text().contains("当前核对要求"));
+            var inbox = requests.getLast().messages().getLast();
+            assertEquals(Message.Role.TOOL, inbox.role());
+            assertTrue(inbox.text().contains("当前核对要求"));
+            assertFalse(inbox.text().contains("冻结件不可用"));
+            assertFalse(Json.write(requests).contains("旧指派库存"));
+            var task = board.task("T-02");
+            assertEquals(task.memory.id(), task.handoff.memoryId());
+            assertFalse(Json.write(task.handoff).contains("冻结件不可用"));
         }
     }
 
@@ -231,6 +285,27 @@ class CollaborationTest {
         execute("reopen", Map.of());
         assertEquals("paused", board.task("T-05").status);
         assertNull(board.task("T-05").output);
+    }
+
+    @Test void offlineHandoffDoesNotRepublishTaskMemoryOrPrivateMailToTheNextAssignee() throws Exception {
+        execute("assign", Map.of("spec", spec("清点记录").put("reviewer","none")));
+        execute("assign", Map.of("spec", spec("复核记录", "T-05")));
+        execute("taskMemory", Map.of("task", "T-05", "revision", 1, "text", "仅发给清点员的提示"));
+        execute("post", Map.of("to", "T-05", "kind", "message", "text", "清点员的收件内容"));
+        execute("accept", Map.of("task", "T-06"));
+        execute("accept", Map.of("task", "T-05"));
+        await("T-06", "review");
+        var original = board.task("T-05");
+        var receiver = board.task("T-06");
+        assertEquals(original.memory.id(), original.handoff.memoryId());
+        assertEquals(1, original.handoff.messages().size());
+        assertEquals(original.output, receiver.handoff.dependencies().getFirst().file());
+        for (var task : List.of(original, receiver)) {
+            var text = board.file(task.output).text();
+            assertFalse(text.contains("仅发给清点员的提示"));
+            assertFalse(text.contains("清点员的收件内容"));
+            assertTrue(text.contains("清点记录"));
+        }
     }
 
     @Test void questionAndReplyUnblockOnlyTheirBoundExecution() throws Exception {

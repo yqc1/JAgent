@@ -1,6 +1,6 @@
 import { formatApproval } from '../../sdk/shared/approval'
 import { runProblem } from '../shared/provider-errors'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { localTool } from './local-capabilities'
 import { AutoProgress, type WorkPanel } from './AutoProgress'
 import {
@@ -13,7 +13,8 @@ import {
   sessionReady,
   type CompletedTurn,
 } from './auto-team'
-import { employeeRoute } from '../shared/employee-route'
+import { employeeRoute, staffingHint } from '../shared/employee-route'
+import { useEmployeeMentions } from './EmployeeMentions'
 import { assignmentFor } from '../shared/employees'
 import { AgentArt } from './AgentArt'
 import { AccessPicker, useSessionAccess } from './SessionAccess'
@@ -125,11 +126,13 @@ function FilePreview({ request, raw }: { request: Approval; raw: string }) {
   return <pre className="wrap code-card">{raw}</pre>
 }
 function ApprovalCard({
+  anchor,
   request,
   caller,
   act,
   disabled,
 }: {
+  anchor: string
   request: Approval
   caller?: string
   act: (ok: boolean) => void
@@ -171,6 +174,8 @@ function ApprovalCard({
   return (
     <section
       ref={region}
+      id={anchor}
+      tabIndex={-1}
       className={'stack gap12 approval-card' + (hire ? ' hire-review' : '')}
       aria-label="单次工具审批"
     >
@@ -390,6 +395,7 @@ export function RunPane({
 }) {
   const { report, toast, refreshRuns, modelName, runtime, label: roleLabel } = useDesk()
   const { view, timeline, deltas, error, gap } = useTracking(id)
+  const approvalPrefix = useId()
   useEffect(() => {
     if (onActivity && view && view.run.id === id) onActivity(activityFor(view, timeline))
   }, [id, view, timeline, onActivity])
@@ -481,6 +487,7 @@ export function RunPane({
       )}
       {run.approvals.map((a) => (
         <ApprovalCard
+          anchor={approvalPrefix + a.id}
           key={a.id}
           request={a}
           caller={
@@ -504,7 +511,17 @@ export function RunPane({
         panel={workPanel}
         actions={
           focused
-            ? { busy: pending || !!takeover?.pending, stop: () => void action(), take: takeover?.take }
+            ? {
+                busy: pending || !!takeover?.pending,
+                stop: () => void action(),
+                take: takeover?.take,
+                approvalFor: run.approvals.length
+                  ? (step) => {
+                      const target = run.approvals.find((a) => a.path === run.worker + '/auto/' + step)
+                      return approvalPrefix + (target ?? run.approvals[0]).id
+                    }
+                  : undefined,
+              }
             : undefined
         }
       />
@@ -593,24 +610,33 @@ export function RunDialog({ id }: { id: string }) {
   )
 }
 
-function FirstActions({ draft, chatKey }: { draft: string; chatKey: string }) {
-  const { setModal, autoTeam, roster, go } = useDesk()
+function FirstActions({
+  draft,
+  chatKey,
+  create,
+  hint,
+}: {
+  draft: string
+  chatKey: string
+  create: () => void
+  hint: string
+}) {
+  const { setModal, roster, go } = useDesk()
   const typed = !!draft.trim()
+  const empty = !roster.damaged && !roster.people.length && !roster.entries.length
   return (
     <div className="welcome-actions" aria-label="会话快捷操作">
-      {typed ? (
-        <small className="auto-advice">
-          {autoTeam
-            ? '由主 Agent 处理。读取内容可能发送给当前模型。'
-            : '主 Agent 独立处理，本工作区已关闭自动协作。'}
+      {(typed || empty) && (
+        <small className="auto-advice" role="status">
+          {hint}
+          {typed && '。读取内容可能发送给当前模型。'}
         </small>
-      ) : (
-        <>
-          <button type="button" onClick={() => go('employees')}>
-            <Icon name="users" size={16} />
-            <b>{roster.people.length + roster.entries.length ? '查看我的员工' : '创建第一位员工'}</b>
-          </button>
-        </>
+      )}
+      {(empty || !typed) && (
+        <button type="button" onClick={empty ? create : () => go('employees')}>
+          <Icon name="users" size={16} />
+          <b>{empty ? '创建第一位员工' : '查看我的员工'}</b>
+        </button>
       )}
       <button type="button" aria-label="本地任务" onClick={() => setModal({ kind: 'local', chatKey })}>
         <Icon name="folder" size={19} />
@@ -665,6 +691,7 @@ export function Chat() {
   const directory = runtime.personal ? roster : undefined
   const redirect = employeeRoute(directory, draft, {
     localOnly: note?.localOnly,
+    employees: note?.employees,
     auto: autoTeam,
     solo,
     allowModel: !!note && note === approved,
@@ -673,7 +700,14 @@ export function Chat() {
   const eligible = redirect.kind === 'model' ? redirect.staff : []
   const independent = solo || (redirect.kind === 'model' && redirect.solo)
   const setDraft = (text: string, who = worker, model = override, source = note) => {
-    editDraft(chatKey, { text, worker: who, model, solo: source?.solo, localOnly: source?.localOnly })
+    editDraft(chatKey, {
+      text,
+      worker: who,
+      model,
+      solo: source?.solo,
+      localOnly: source?.localOnly,
+      employees: source?.employees,
+    })
   }
   const { choices, selected } = chatTargets(
     workers,
@@ -709,6 +743,24 @@ export function Chat() {
   const [revealTeam, reveal] = useState<number>()
   const active = runs.find((r) => r.session === sessionId && running(r))
   const tracked = current ?? active?.id
+  const changed = redirect.kind === 'check' && redirect.changed
+  const mentions = useEmployeeMentions(
+    runtime.workspace && !attached && !tracked && !submitting && !changed ? directory : undefined,
+    note ?? { text: '' },
+    input,
+    (text) => {
+      setDraft(text)
+      allowModel(undefined)
+    },
+    () => toast('请先检查开头的点名和草稿长度，一次最多选 4 位本地员工。', true),
+  )
+  const needsTask = redirect.kind === 'check' && redirect.reason === 'task'
+  const choosing = !!mentions.list && redirect.kind === 'check' && redirect.reason === 'mention'
+  const pendingMention =
+    !!changed ||
+    !!mentions.list ||
+    (redirect.kind === 'check' &&
+      (redirect.reason === 'task' || redirect.reason === 'mention' || redirect.reason === 'capacity'))
   const runningLevel = active && active.id === flight?.run ? flight.access : undefined
   const pendingChange = runningLevel && access.level && runningLevel !== access.level
   const retryable =
@@ -759,6 +811,7 @@ export function Chat() {
       auto: autoTeam,
       solo,
       allowModel: false,
+      employees: note?.employees,
       localOnly: note?.localOnly,
     })
     if (
@@ -825,7 +878,7 @@ export function Chat() {
     toggle: () => show(split === id ? undefined : id),
   })
   async function submit() {
-    if (!draft.trim() || submitting || !worker || readback) return
+    if (!draft.trim() || submitting || !worker || pendingMention || readback) return
     if (active) return toast('上一轮还未结束，已保留当前草稿。')
     if (!access.ready) return toast('正在核对当前会话权限，草稿已保留。')
     if (attached && (attached.scope.model !== selectedModel || !runtime.personal || worker !== 'assistant'))
@@ -960,7 +1013,7 @@ export function Chat() {
             ? '请先移除当前引用，草稿会保留。'
             : waitingForTurn || !access.ready
               ? '请等本轮结束并读取会话后再引用。'
-              : redirect.kind !== 'model' || eligible.length
+              : redirect.kind !== 'model' || eligible.length || pendingMention
                 ? '知识仅供主 Agent 核对。请先检查点名或本地任务。'
                 : '',
           focus: () => input.current?.focus({ preventScroll: true }),
@@ -1151,6 +1204,7 @@ export function Chat() {
               </div>
             )}
             <div className="prompt-box">
+              {mentions.list}
               {attached && (
                 <div className="kb-attached">
                   <Icon name="book" />
@@ -1161,6 +1215,8 @@ export function Chat() {
               )}
               <textarea
                 ref={input}
+                {...mentions.props}
+                autoFocus={needsTask || eligible.length > 0}
                 className="jinput"
                 aria-label="会话输入"
                 value={draft}
@@ -1180,8 +1236,10 @@ export function Chat() {
                 onChange={(e) => {
                   setDraft(e.target.value)
                   allowModel(undefined)
+                  mentions.typed(e.target)
                 }}
                 onKeyDown={(e) => {
+                  mentions.keyDown(e)
                   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
                     e.preventDefault()
                     void submit()
@@ -1206,6 +1264,7 @@ export function Chat() {
                       disabled={!!active || submitting}
                       onClick={() => knowledge.open({ pick: true, model: selectedModel })}
                     />
+                    {mentions.button}
                   </>
                 ) : (
                   <Select
@@ -1224,7 +1283,7 @@ export function Chat() {
                     }}
                   />
                 )}
-                {localHint ? (
+                {localHint && !needsTask && !choosing && !changed ? (
                   <span className="web-route-chip clip" role="status">
                     <Icon name="lock" size={14} />
                     {localHint}
@@ -1240,9 +1299,11 @@ export function Chat() {
                         aria-pressed={!attached && autoTeam && !solo}
                         disabled={!!attached || !!active || submitting}
                         title={
-                          autoTeam && !solo
-                            ? '主 Agent 根据本轮目标、上下文和已启用员工的职责决定是否分工。点击关闭'
-                            : '当前由主 Agent 独立处理。点击启用自动协作'
+                          attached
+                            ? '本轮按知识引用范围执行'
+                            : autoTeam && !solo
+                              ? '主 Agent 根据本轮目标、上下文和已启用员工的职责决定是否分工。点击关闭'
+                              : '当前由主 Agent 独立处理。点击启用自动协作'
                         }
                         onClick={() => {
                           if (autoTeam && !solo) setAutoTeam(false)
@@ -1297,7 +1358,7 @@ export function Chat() {
                     )}
                   </>
                 )}
-                {localHint && <span className="grow" />}
+                {localHint && !needsTask && !choosing && !changed && <span className="grow" />}
                 {runtime.workspace && (
                   <Hit
                     className="chat-folder"
@@ -1338,7 +1399,13 @@ export function Chat() {
                       size={19}
                       icon="up"
                       disabled={
-                        !!active || submitting || !draft.trim() || !worker || !access.ready || !!readback
+                        !!active ||
+                        submitting ||
+                        !draft.trim() ||
+                        !worker ||
+                        !access.ready ||
+                        pendingMention ||
+                        !!readback
                       }
                       onClick={submit}
                     />
@@ -1357,10 +1424,25 @@ export function Chat() {
                 {permissions[access.level!].name}」。
               </small>
             )}
-            {redirect.kind === 'check' ? (
+            {choosing ? null : needsTask ? (
+              <small className="center mention-task" role="status">
+                {redirect.hint}。
+              </small>
+            ) : redirect.kind === 'check' ? (
               <div className="web-routing" role="alert">
                 <Icon name="lock" size={14} />
                 <span>已暂停发送。{redirect.hint}。</span>
+                {changed && (
+                  <Button
+                    className="small tonal"
+                    onClick={() => {
+                      input.current?.focus()
+                      input.current?.setSelectionRange(changed.start, changed.end)
+                    }}
+                  >
+                    选中原点名
+                  </Button>
+                )}
                 {(redirect.reason === 'mention' || redirect.reason === 'web-mention') &&
                   (solo || !autoTeam) && (
                     <Button className="small tonal" onClick={resumeCollaboration}>
@@ -1392,7 +1474,17 @@ export function Chat() {
             ) : independent ? (
               <small className="center web-solo">这次由主 Agent 独立处理。发送后恢复原设置。</small>
             ) : pendingChange ? null : home ? (
-              <FirstActions chatKey={chatKey} draft={draft} />
+              <FirstActions
+                chatKey={chatKey}
+                draft={draft}
+                hint={staffingHint(roster, {
+                  auto: autoTeam,
+                  collaboration: collaborate,
+                  web: access.level !== 'read' && !tooManyWeb,
+                  knowledge: attached ? (attached.scope.grant ? 'granted' : 'main') : undefined,
+                })}
+                create={() => setModal({ kind: 'person', origin: input.current })}
+              />
             ) : (
               <small className="center">
                 {access.level === 'full'

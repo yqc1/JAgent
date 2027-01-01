@@ -59,7 +59,40 @@ export interface PendingQuestion {
   revision: string | null
   choices: string[]
 }
+/** The owner explicitly saved this note for one assignment on one board. */
+export interface TaskMemory {
+  id: string
+  revision: number
+  text: string
+  at: number
+}
+/** Input receipt at dispatch. Original messages and artifacts remain on the board. */
+export interface Handoff {
+  revision: number
+  beforeChars: number
+  afterChars: number
+  dependencies: {
+    task: string
+    revision: number
+    file: string
+    excerpt: boolean
+    /** The two retained slices of this artifact and the separator used in Work.input(). */
+    cut?: { prefixEnd: number; suffixStart: number; marker: string } | null
+  }[]
+  messages: string[]
+  memory: string[]
+  omitted: number
+  /** Exact UTF-16 cuts in the original messages. Empty on legacy receipts. */
+  excerpts?: { message: string; prefixEnd: number; suffixStart: number }[]
+  /** IDs of the latest 24 eligible omissions in delivery order at dispatch. */
+  omittedMessages?: string[]
+  memoryId?: string | null
+}
 export interface Task {
+  memory?: TaskMemory | null
+  /** Last edit of this note, including an explicit clear. Absent on older servers. */
+  memoryVersion?: number
+  handoff?: Handoff | null
   /** Undefined only on servers older than v0.6. Null marks a closed question. */
   pendingQuestion?: PendingQuestion | null
   decision?: { questionId: string; revision: string; choices: string[]; value: string } | null
@@ -260,6 +293,7 @@ export interface Catalog {
   library: Library
 }
 export type BoardCommand =
+  | { type: 'taskMemory'; input: { task: string; revision: number; text: string } }
   | { type: `host.${string}`; input: Record<string, unknown> }
   | { type: 'rework'; input: { task: string; rerun: DeliveryVersion[]; feedback: string } }
   | { type: 'assignTeam'; input: { steps: TeamStep[]; start: boolean } }

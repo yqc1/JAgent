@@ -145,6 +145,9 @@ final class RetailLibrary implements BoardLibrary {
             b.data.remove("arrival");
             for (var t : b.tasks) {
                 t.decision = null;
+                t.memory = null;
+                t.memoryVersion = 0;
+                t.handoff = null;
                 t.run = t.output = null;
                 t.feedback = "";
                 t.attempts = 0;
@@ -229,7 +232,17 @@ final class RetailLibrary implements BoardLibrary {
             if (results.isEmpty()) results.put("状态", "未选择数据工具，仅整理任务说明。");
             results.put("任务", goal);
             results.put("执行要求", work.resolved());
-            if (task.length() > goal.length()) results.put("参考资料", task.substring(goal.length()).strip());
+            // Publish business evidence, never a copy of the worker's prompt, inbox or private note.
+            for (var key : spec.context()) results.put(library.contexts().get(key), work.context().get(key));
+            if (work.context().containsKey("feedback")) results.put("复核反馈", work.context().get("feedback"));
+            for (var dep : spec.deps()) {
+                var evidence = work.context().get(dep);
+                // Don't recursively copy an entire chain of dependencies into every new delivery.
+                if (evidence.codePointCount(0, evidence.length()) > 512) {
+                    evidence = evidence.substring(0, evidence.offsetByCodePoints(0, 512)) + "…（完整内容见上游交付）";
+                }
+                results.put("依据 " + dep, evidence);
+            }
             return switch (spec.format()) {
                 case "json" -> Json.write(results);
                 case "table" -> {

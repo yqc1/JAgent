@@ -1,6 +1,6 @@
 import { runProblem } from '../shared/provider-errors.ts'
-import { isPendingQuestion } from '../../sdk/shared/questions.ts'
-import type { Assignment, Board, Capability, Library, Post, PostKind, Role, Task } from '../shared/contracts'
+import { taskBy } from '../../sdk/shared/messages.ts'
+import type { Assignment, Board, Capability, Library, Post, Role, Task } from '../shared/contracts'
 
 export const colors: Record<string, string> = {
   atlas: 'purple',
@@ -43,7 +43,6 @@ export const distinct = <T>(items: T[]) => Array.from(new Set(items))
 export const toggle = <T>(items: T[], item: T) =>
   items.includes(item) ? items.filter((t) => t !== item) : [...items, item]
 export const sensitive = (t: Capability) => ['WRITE', 'EXECUTE', 'EXTERNAL'].includes(t.risk)
-export const taskBy = (b: Board, id: string) => b.tasks.find((t) => t.id === id)
 export function unfinishedDeps(board: Board, task: Task) {
   return task.spec.deps.filter((id) => taskBy(board, id)?.status !== 'done')
 }
@@ -66,35 +65,7 @@ export const roleLabel = (roles: Role[], id: string) =>
         : roles.find((t) => t.id === id)?.label || id
 export const related = (b: Board, peer: string) =>
   b.messages.filter((m) => m.from.id === peer || m.audience.some((a) => a.id === peer))
-export const current = (b: Board, m: Post) =>
-  m.kind === 'question'
-    ? isPendingQuestion(b, m)
-    : !m.from.revision || taskBy(b, m.from.id)?.revision === m.from.revision
-export const answered = (b: Board, m: Post) =>
-  b.messages.some((v) => v.quote === m.id && ['decision', 'reply'].includes(v.kind))
-export function canTalk(a: Task, b: Task) {
-  return (
-    a.id !== b.id &&
-    (a.spec.channel === 'team' || a.spec.recipients.includes(b.id)) &&
-    (b.spec.channel === 'team' || b.spec.recipients.includes(a.id))
-  )
-}
-export function canAttach(b: Board, id: string, to: string) {
-  const file = b.files.find((f) => f.id === id)
-  const source = file && taskBy(b, file.by.id)
-  if (!source || source.output !== id || source.revision !== file?.by.revision) return false
-  if (to === 'all') return source.spec.channel === 'team'
-  const dest = taskBy(b, to)
-  return !dest || source === dest || canTalk(source, dest)
-}
-
-export type Draft = { text: string; kind: PostKind; file?: string }
-export type Destination = { to: string; quote?: string }
-export function draftKey(workspace: string, board: Board, destination: Destination) {
-  const { to, quote } = destination
-  const rev = taskBy(board, to)?.revision ?? 0
-  return JSON.stringify([workspace, board.id, 'me', to, rev, quote ?? ''])
-}
+export * from '../../sdk/shared/messages.ts'
 
 export function newAssignment(role: Role, library: Library, initial = false): Assignment {
   return {

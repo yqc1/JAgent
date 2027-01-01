@@ -1,12 +1,176 @@
+.ja .infotabs .tabs {
+  gap: clamp(12px, 1.3vw, 21px);
+}
+.ja .memory-panel {
+  font-size: 13px;
+}
+.ja .memory-panel textarea.jinput {
+  min-height: 74px;
+  resize: vertical;
+  line-height: 1.55;
+}
+.ja .memory-panel #task-memory {
+  field-sizing: content;
+  max-height: min(32vh, 230px);
+}
+.ja .memory-panel small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ja .memory-panel > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.ja .memory-panel .memory-budget {
+  background: var(--field);
+  border-radius: 10px;
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ja .memory-panel .memory-conflict {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--amber);
+  padding: 10px;
+  border-radius: 9px;
+}
+.ja .memory-panel .memory-conflict p,
+.ja .memory-panel .memory-draft p {
+  white-space: pre-wrap;
+  user-select: text;
+  max-height: 9em;
+  overflow: auto;
+  line-height: 1.5;
+}
+.ja .memory-panel .memory-draft small {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.ja .memory-bar {
+  height: 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--line);
+}
+.ja .memory-bar > div {
+  height: 100%;
+  background: var(--action);
+}
+.ja .memory-panel .memory-source {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  background: var(--field);
+  color: var(--text);
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 9px 11px;
+}
+.ja .memory-panel .memory-source:hover {
+  border-color: var(--action);
+}
+.ja .memory-panel summary {
+  color: var(--action);
+  cursor: pointer;
+  font-size: 12px;
+}
+.ja .memory-panel summary .clip {
+  display: block;
+  margin: 4px 0 0 13px;
+  color: var(--body);
+}
+.ja .memory-panel details[open] summary .clip {
+  display: none;
+}
+.ja .memory-panel details p {
+  margin: 7px 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.ja .handoff-skipped {
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--field);
+}
+.ja .handoff-skipped > .hit,
+.ja .handoff-body .textbtn {
+  color: var(--action);
+  font-size: 12px;
+}
+.ja .handoff-skipped > .hit {
+  width: 100%;
+  justify-content: space-between;
+}
+.ja .handoff-post[open] summary {
+  margin-bottom: 8px;
+}
+.ja .handoff-actions {
+  justify-content: space-between;
+}
+.ja .quote-picker {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ja .quote-picker .jinput {
+  width: 100%;
+  font-size: 13px;
+}
+.ja .quote-picker .quote-preview {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--action);
+  max-height: 6.4em;
+  overflow: auto;
+}
+.ja .memory-addition .textbtn {
+  color: var(--action);
+  font-size: 12px;
+}
+.ja .handoff-excerpt {
+  background: var(--field);
+  padding: 10px;
+  margin-block: 6px;
+  border-inline-start: 3px solid var(--action);
+  border-radius: 7px;
+}
+.ja .handoff-excerpt strong {
+  color: var(--action);
+  font-size: 12px;
+}
+.ja .handoff-body p {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.ja .memory-panel .handoff-original,
+.ja .memory-panel .handoff-excerpt p {
+  max-height: 13em;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.ja .handoff-original,
 .ja .file-comparison .code-card {
   position: relative;
 }
+.ja .handoff-original mark,
 .ja .file-comparison mark {
   background: color-mix(in srgb, var(--amber) 20%, transparent);
   color: var(--text);
   border-bottom: 1px solid var(--amber);
 }
-.ja .file-comparison small {
+.ja .file-use {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ja .file-comparison small,
+.ja .file-use small {
   color: var(--muted);
 }
 .ja .file-comparison .textbtn {
@@ -17,4 +181,8 @@
   overflow-anchor: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.ja .handoff-body .textbtn:hover,
+.ja .handoff-skipped > .hit:hover {
+  text-decoration: underline;
 }

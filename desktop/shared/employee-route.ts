@@ -11,11 +11,35 @@ import {
   type PageKind,
 } from './web-employee.ts'
 
-type Roster = { entries: WebEmployee[]; people: Employee[]; damaged: boolean }
+export type Roster = { entries: WebEmployee[]; people: Employee[]; damaged: boolean }
+
+// Describe candidates for an ordinary, unaddressed draft. Never infer a dispatch from the switch alone.
+export function staffingHint(
+  roster: Roster,
+  options: { auto: boolean; collaboration: boolean; web: boolean; knowledge?: 'main' | 'granted' },
+) {
+  if (options.knowledge === 'main') return '本轮引用仅供主 Agent 使用'
+  if (options.knowledge === 'granted') return '本轮引用限已授权的员工使用'
+  if (roster.damaged) return '请先检查员工档案'
+  if (!options.auto) return '已关闭自动协作'
+  if (!options.collaboration || (!roster.people.length && !roster.entries.length)) return '当前仅有主 Agent'
+  const local = roster.people.filter((person) => person.active)
+  if (local.some((person) => person.automatic) || (options.web && roster.entries.some((e) => e.automatic)))
+    return '主 Agent 按需分工'
+  if (local.length || (options.web && roster.entries.length)) return '需要协作时，请在开头 @ 点名'
+  return '当前没有可参与的员工'
+}
+
 type WebsiteIdea = { mode: WebMode; addresses: Partial<Record<PageKind, string>> }
 type Route =
   | { kind: 'web'; employee?: WebEmployee; setup?: WebsiteIdea; hint: string }
-  | { kind: 'check'; hint: string; allowModel?: boolean; reason?: 'mention' | 'web-mention' | 'capacity' }
+  | {
+      kind: 'check'
+      hint: string
+      allowModel?: boolean
+      reason?: 'mention' | 'web-mention' | 'capacity' | 'task' | 'changed'
+      changed?: DraftEmployee
+    }
   | { kind: 'model'; staff: Employee[]; solo: boolean }
 
 // Ignore staff words that are part of a document title when inferring intent.
@@ -118,10 +142,48 @@ function mentionsWebsite(entries: WebEmployee[], text: string) {
     })
 }
 
+// Keep the original local profile for each address until the author removes it.
+// Drafts are in memory only. Never put these snapshots in the model request.
+export type DraftEmployee = { person: Employee; start: number; end: number }
+export function draftEmployees(
+  roster: Roster,
+  text: string,
+  previous?: { text: string; employees?: DraftEmployee[] },
+) {
+  if (!/[@＠]/.test(text)) return
+  const rows = [...roster.people, ...roster.entries]
+  const known = new Map(previous?.employees?.map(({ person }) => [person.name, person]))
+  const address = resolveMentions([...known.values(), ...rows.filter((p) => !known.has(p.name))], text)
+  const selected = address?.spans.filter((s): s is DraftEmployee => 'active' in s.person) ?? []
+  // While a greeting or a second name is being typed the complete list may
+  // be temporarily unparseable. Retain the untouched tokens on either side of
+  // the edit. Never find them by searching for another occurrence in the prose.
+  if (!address?.people.length && previous?.employees) {
+    for (const tag of previous.employees) {
+      const { person, start, end } = tag
+      if (selected.some((s) => s.person.name === person.name)) continue
+      const tip = start + 1 + person.name.length
+      if (text.startsWith(previous.text.slice(0, tip)))
+        selected.push({ ...tag, end: text.startsWith(previous.text.slice(0, end)) ? end : tip })
+      else if (text.endsWith(previous.text.slice(start))) {
+        const shift = text.length - previous.text.length
+        selected.push({ person, start: start + shift, end: end + shift })
+      }
+    }
+  }
+  return selected.length ? selected : undefined
+}
+
 export function employeeRoute(
   roster: Roster | undefined,
   task: string,
-  options: { auto: boolean; solo: boolean; allowModel: boolean; localOnly?: boolean },
+  options: {
+    auto: boolean
+    solo: boolean
+    allowModel: boolean
+    localOnly?: boolean
+    employees?: DraftEmployee[]
+  },
 ): Route {
   const direct: Route = { kind: 'model', staff: [], solo: options.solo }
   const text = task.trim()
@@ -132,6 +194,27 @@ export function employeeRoute(
   const prose = web ? text.replace(/https?:\/\/[^\s，,。；;、（）<>]+/gi, '') : text
   if (privateInput(prose)) return { kind: 'check', hint: '请先移除账号、密钥或登录凭据' }
   if (unsafeLink(prose)) return { kind: 'check', hint: '网址可能包含登录凭据，请只保留系统域名' }
+  if (roster && options.employees?.length) {
+    const changed = options.employees.find(({ person: p }) => {
+      const now = roster.people.find((e) => e.id === p.id)
+      return (
+        !now ||
+        now.name !== p.name ||
+        now.duty !== p.duty ||
+        now.rules !== p.rules ||
+        (address?.people.length && !address.people.includes(now))
+      )
+    })
+    if (changed)
+      return {
+        kind: 'check',
+        reason: 'changed',
+        changed,
+        hint: '「' + changed.person.name + '」的档案已变化，请删除原点名并重新选择',
+      }
+    if (!address && !web)
+      return { kind: 'check', reason: 'mention', hint: '请把点名放在开头，或删除点名后再发送' }
+  }
   if (web) return { kind: 'web', setup: web, hint: '创建网页员工' }
   if (!roster) return direct
   if (hiring.test(text) && /登录|登陆/.test(text))
@@ -151,6 +234,20 @@ export function employeeRoute(
   }
   if (named?.some((e) => 'mode' in e))
     return { kind: 'check', hint: '网页任务仅在本机处理，请单独点名一位网页员工' }
+  if (named && named.length > 4)
+    return { kind: 'check', reason: 'capacity', hint: '一次最多点名 4 位员工，请缩小范围' }
+  // A bare selection has no work to send, even via the explicit solo fallback.
+  if (named?.length && !address?.body) {
+    if (named.some((e) => 'active' in e && !e.active))
+      return { kind: 'check', reason: 'mention', hint: '点名的员工已停用，请重新选择' }
+    if (options.solo || !options.auto)
+      return { kind: 'check', reason: 'mention', hint: '当前为独立处理，请补充任务并开启协作，或移除点名' }
+    return {
+      kind: 'check',
+      reason: 'task',
+      hint: '已点名 ' + named.map((e) => e.name).join('、') + '，请补充任务',
+    }
+  }
   // An explicit exception for the unchanged message never enables delegation.
   if (options.allowModel) return { ...direct, solo: true }
   if (roster.damaged) return { kind: 'check', hint: '员工档案无法读取，请检查发送内容', allowModel: true }
@@ -161,8 +258,6 @@ export function employeeRoute(
   if (!named) return direct
   if (!named.length)
     return { kind: 'check', reason: 'mention', hint: '未找到点名的员工，请核对名称', allowModel: true }
-  if (named.length > 4)
-    return { kind: 'check', reason: 'capacity', hint: '一次最多点名 4 位员工，请缩小范围。' }
   if (options.solo || !options.auto || named.some((e) => 'active' in e && !e.active))
     return {
       kind: 'check',

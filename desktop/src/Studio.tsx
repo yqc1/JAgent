@@ -370,6 +370,7 @@ function Topbar() {
     navOrigin,
     setModal,
     inspectorOpen,
+    transferJump,
     narrow,
     setInspector,
     setDraw,
@@ -396,7 +397,7 @@ function Topbar() {
   }
   const options: [Page, string, string][] = []
   if (workers.length) options.push(['chat', '会话', 'msg'])
-  options.push(['team', '协作', 'hub'])
+  options.push(['team', runtime.personal ? '协作看板' : '协作', 'hub'])
   if (panel) options.push(['panel', '业务面板', 'panel'])
   return (
     <header className="mast">
@@ -460,7 +461,7 @@ function Topbar() {
             </>
           )
         )}
-        {page === 'team' && focus && (
+        {page === 'team' && !transferJump && focus && (
           <IB
             icon="panel"
             label={inspectorOpen ? '隐藏详情' : '显示详情'}
@@ -481,12 +482,12 @@ function Body() {
   switch (page) {
     case 'team':
       return (
-        <div className="splitstage">
+        <div className="splitstage" key={board.id}>
           <div className="team-session">
-            <Graph key={board.id} />
-            <Feed key={board.id} />
+            <Graph />
+            <Feed />
           </div>
-          {inspectorOpen && <Inspector key={board.id} />}
+          {inspectorOpen && <Inspector />}
         </div>
       )
     case 'messages':

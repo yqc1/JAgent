@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { ExcerptComparison } from './ExcerptComparison'
+import { dependencyUse, evidenceChanged, type FileUse } from './handoff'
 import { api, useDesk } from './controller'
 import { Button, Empty, Face, Field, Hit, Icon, KV, Modal, Notice, Options, Pill, State, time } from './ui'
 import { taskBy } from './model'
@@ -31,7 +33,7 @@ export function Dialogs() {
     case 'run':
       return <RunDialog id={modal.id} />
     case 'artifact':
-      return <ArtifactDialog id={modal.id} />
+      return <ArtifactDialog key={modal.id} id={modal.id} usedBy={modal.usedBy} />
     case 'review':
       return <ReviewDialog id={modal.task} />
     case 'new':
@@ -448,16 +450,39 @@ function Settings() {
     </Modal>
   )
 }
-function ArtifactDialog({ id }: { id: string }) {
-  const { board, label, setModal, toast, review } = useDesk()
+function ArtifactDialog({ id, usedBy }: { id: string; usedBy?: FileUse }) {
+  const { board, label, setModal, toast, review, openFile } = useDesk()
+  const [view, setView] = useState<'excerpt' | 'original'>('excerpt')
   const file = board.files.find((f) => f.id === id)
   if (!file) return null
-  const live = taskBy(board, file.by.id)?.output === file.id
-  const content = review ? artifactText(file.text, review.recordId) : file.text
+  const owner = taskBy(board, file.by.id)
+  const live = owner?.output === file.id
+  const usage = usedBy && dependencyUse(board, file, usedBy)
+  const staleSource = evidenceChanged(owner, review?.staleTasks)
+  const staleRecipient = usedBy && usage && evidenceChanged(taskBy(board, usedBy.id), review?.staleTasks)
+  const cut = usage?.status === 'ready' ? usage : undefined
+  const invalid = !!usedBy && !usage
+  const content = usedBy ? file.text : review ? artifactText(file.text, review.recordId) : file.text
+  const formatted = content !== file.text
+  const display = formatted && view === 'original' ? file.text : content
+  const copyLabel = formatted
+    ? view === 'original'
+      ? '复制原件'
+      : '复制摘要'
+    : !usedBy
+      ? '复制内容'
+      : cut && view === 'excerpt'
+        ? '复制摘录'
+        : '复制原件'
   async function copy() {
+    if (invalid) return
     try {
-      await navigator.clipboard.writeText(content)
-      toast('已复制交付物')
+      const value =
+        cut && view === 'excerpt'
+          ? content.slice(0, cut.left) + cut.marker + content.slice(cut.right)
+          : display
+      await navigator.clipboard.writeText(value)
+      toast(usedBy || formatted ? '已' + copyLabel : '已复制交付物')
     } catch {
       toast('未能访问剪贴板，请选中文本后复制。', true)
     }
@@ -470,9 +495,21 @@ function ArtifactDialog({ id }: { id: string }) {
       close={() => setModal(null)}
       footer={
         <>
-          <Button icon="copy" onClick={copy}>
-            复制内容
-          </Button>
+          {invalid ? (
+            <Button
+              icon="file"
+              onClick={() => {
+                setView('original')
+                openFile(id)
+              }}
+            >
+              查看原件
+            </Button>
+          ) : (
+            <Button icon="copy" onClick={copy}>
+              {copyLabel}
+            </Button>
+          )}
           <Button className="primary" onClick={() => setModal(null)}>
             完成
           </Button>
@@ -489,12 +526,55 @@ function ArtifactDialog({ id }: { id: string }) {
           </small>
         </div>
         {!live && <Notice title="历史版本，不能再作为当前任务交付物转发" tone="amber" />}
-        <pre className="wrap code-card">{content}</pre>
-        {content !== file.text && (
-          <details>
-            <summary>原始交付数据</summary>
-            <pre className="wrap code-card">{file.text}</pre>
-          </details>
+        {live && (staleSource || staleRecipient) && (
+          <Notice
+            title={
+              staleSource ? '业务依据已变化，以下为更新前的交付' : '接收任务的依据已变化，仍可核对这份原件'
+            }
+            tone="amber"
+          />
+        )}
+        {usedBy && cut && (
+          <>
+            <div className="split wrap file-use">
+              <Options
+                label="交接内容"
+                items={[
+                  ['excerpt', '任务摘录'],
+                  ['original', '完整原件'],
+                ]}
+                value={view}
+                change={setView}
+              />
+              <small>
+                {usedBy.id} · 指派 v{usedBy.revision} · 省略 {(cut.right - cut.left).toLocaleString()} 字符
+              </small>
+            </div>
+            <ExcerptComparison text={content} {...cut} original={view === 'original'} />
+          </>
+        )}
+        {usedBy && usage?.status === 'full' && (
+          <small>
+            {usedBy.id} · 指派 v{usedBy.revision} · 启动时带入全文
+          </small>
+        )}
+        {usage?.status === 'legacy' && <Notice title="这次交接未记录截取位置，以下为完整原件" tone="amber" />}
+        {invalid && <Notice title="这次交接记录已失效，仍可单独查看原件" tone="amber" />}
+        {formatted && (
+          <Options
+            label="交付内容"
+            items={[
+              ['excerpt', '业务摘要'],
+              ['original', '原始交付数据'],
+            ]}
+            value={view}
+            change={setView}
+          />
+        )}
+        {!cut && !invalid && (
+          <pre key={view} className="wrap code-card">
+            {display}
+          </pre>
         )}
       </div>
     </Modal>

@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatNote } from './controller'
+import { hasBoardEdits, type DraftBook } from './board-drafts'
 import { Brand, Button, Empty, errorText } from './ui'
 import type { ConnectionKind, Runtime } from '../shared/contracts'
 import { Studio } from './Studio'
@@ -45,6 +46,17 @@ function Session() {
   const theme = mode === 'system' ? (dark ? 'dark' : 'light') : mode
   const [generation, reload] = useState(0)
   const notes = useRef(new Map<string, Map<string, ChatNote>>()).current
+  const boardDrafts = useRef<DraftBook>(new Map()).current
+  // Stay on guard while Studio is reloading and if the new connection fails.
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => {
+      if (!notes.size && !hasBoardEdits(boardDrafts)) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [notes, boardDrafts])
   useEffect(() => {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const update = () => setDark(mq.matches)
@@ -96,7 +108,10 @@ function Session() {
   return (
     <div className="ja" id="ja-v2" data-mode={theme} data-os={runtime?.platform ?? access?.platform}>
       {runtime ? (
-        <Studio key={generation} {...{ runtime, theme, mode, setMode, connect, connected, notes }} />
+        <Studio
+          key={generation}
+          {...{ runtime, theme, mode, setMode, connect, connected, notes, boardDrafts }}
+        />
       ) : access && access.stage !== 'ready' ? (
         <AccessGate identity={access.identity} connected={connected} />
       ) : (

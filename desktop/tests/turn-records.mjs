@@ -55,12 +55,9 @@ await personalWindow(async (first) => {
     await prepare(ui)
     const { page, field, click, calls } = ui
     await click('创建第一位员工')
-    await click('创建员工')
-    await field('员工名称').fill('交付复核员')
-    await field('日常职责').fill('核对交付内容和依据')
+    await click('交付复核员')
     await click('确认创建员工')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
-    await click('新会话')
     const cards = page.locator('.auto-progress[data-live=false]')
     for (let i = 0; i < 2; i++) {
       if (i === 1) {

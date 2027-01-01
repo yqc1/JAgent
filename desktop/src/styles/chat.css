@@ -136,6 +136,53 @@
   gap: 6px;
   min-width: 0;
 }
+.ja .mention-add {
+  font-size: 18px;
+  font-weight: 600;
+}
+.ja .mention-picker {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ja .mention-picker > .r {
+  padding-inline: 9px;
+  flex-wrap: wrap;
+}
+.ja .mention-picker [role='listbox'] {
+  min-width: 0;
+  overflow: auto;
+  max-height: min(152px, 23vh);
+}
+.ja .mention-picker [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  border-radius: var(--r2);
+  color: var(--body);
+}
+.ja .mention-picker [role='option']:hover {
+  background: var(--field);
+}
+.ja .mention-picker [aria-selected='true'] {
+  color: var(--action);
+  background: color-mix(in srgb, var(--action) 10%, transparent);
+}
+.ja .mention-picker [role='option'] strong {
+  max-width: 45%;
+}
+.ja .mention-picker [role='option'] span {
+  color: var(--body);
+  font-size: 13px;
+}
+.ja .mention-task {
+  overflow-wrap: anywhere;
+}
 .ja .chat-identity {
   display: inline-flex;
   align-items: center;

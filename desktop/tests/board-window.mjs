@@ -12,10 +12,10 @@ process.once('exit', () => temp.close())
 const executablePath = resolveElectron()
 const screenshots = join(desktop, 'test-results')
 export async function withBoards(test) {
-  await withBoardService((host) => test({ ...host, launch: (run) => launch(host, run) }))
+  await withBoardService((host) => test({ ...host, launch: (run, options) => launch(host, run, options) }))
 }
 export const errors = []
-async function launch(host, test) {
+async function launch(host, test, { graphics = false } = {}) {
   const env = {
     ...process.env,
     JAGENT_TEST: '1',
@@ -34,7 +34,7 @@ async function launch(host, test) {
     delete env[key]
   const app = await electron.launch({
     executablePath,
-    args: ['--disable-gpu', fixtureApp],
+    args: graphics ? [fixtureApp] : ['--disable-gpu', fixtureApp],
     env,
     timeout: 30000,
   })

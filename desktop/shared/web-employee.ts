@@ -230,7 +230,7 @@ export function checkRecipe(recipe: WebEmployee): WebEmployee {
 function withoutGreeting(text: string) {
   // An explicit addressee takes precedence over duty words in the task.
   // Only strip a short list of addressing phrases immediately before @.
-  const at = text.indexOf('@')
+  const at = text.search(/[@＠]/)
   if (at > 0 && at <= 56) {
     const prefix = text.slice(0, at).replace(/[\s，,]/g, '')
     if (
@@ -253,22 +253,31 @@ export function mentionedEmployees<T extends { name: string }>(rows: T[], task: 
 // request describes the job, even when the employee is called “CRM 专员”.
 export function resolveMentions<T extends { name: string }>(rows: T[], task: string) {
   let rest = withoutGreeting(task.trim())
-  if (!rest.startsWith('@')) return
+  if (!/^[@＠]/.test(rest)) return
   const matches: T[] = []
-  while (rest.startsWith('@')) {
+  const spans: { person: T; start: number; end: number }[] = []
+  const limit = task.trimEnd().length
+  while (/^[@＠]/.test(rest)) {
     const candidates = rows
       .filter((e) => {
-        if (!rest.startsWith('@' + e.name)) return false
+        if (!rest.startsWith(e.name, 1)) return false
         const tail = rest.slice(1 + e.name.length)
         return !tail || /^[\s，,。:：、！!?？]/.test(tail)
       })
       .sort((a, b) => b.name.length - a.name.length)
     const found = candidates[0]
-    if (!found || candidates[1]?.name === found.name) return { people: [] as T[], body: task }
+    if (!found || candidates[1]?.name === found.name) return { people: [] as T[], body: task, spans }
     if (!matches.includes(found)) matches.push(found)
+    const start = limit - rest.length
+    const nameEnd = start + 1 + found.name.length
     rest = rest.slice(1 + found.name.length).replace(/^[\s，,。:：、！!?？]+/, '')
+    // Remove separators between names together. Keep the author's original indentation
+    // and punctuation after the last separator inserted by the picker.
+    const boundary = limit - rest.length
+    const end = rest && !/^[@＠]/.test(rest) ? Math.min(nameEnd + 1, boundary) : boundary
+    spans.push({ person: found, start, end })
   }
-  return { people: matches, body: rest }
+  return { people: matches, body: rest, spans }
 }
 
 // Only an explicit mention can attach raw, locally labelled values to a browser workflow.

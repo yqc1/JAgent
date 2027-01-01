@@ -46,12 +46,9 @@ await personalWindow(async (first) => {
   try {
     await prepare(ui)
     await ui.click('创建第一位员工')
-    await ui.click('创建员工')
-    await ui.field('员工名称').fill('交付复核员')
-    await ui.field('日常职责').fill('核对交付内容和依据')
+    await ui.click('交付复核员')
     await ui.click('确认创建员工')
     await ui.page.getByRole('dialog').waitFor({ state: 'hidden' })
-    await ui.click('新会话')
     for (const [i, text] of prompts.entries()) {
       await ui.field('会话输入').fill(text)
       await ui.click('运行')

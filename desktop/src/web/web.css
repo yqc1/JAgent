@@ -123,6 +123,10 @@
 .ja .web-member details {
   margin-top: 12px;
 }
+.ja .employee-mention {
+  margin-block: 12px;
+  flex-wrap: wrap;
+}
 .ja .web-member summary {
   cursor: pointer;
   width: fit-content;
@@ -185,6 +189,23 @@
 }
 .ja .web-body .fgroup {
   min-width: 0;
+}
+.ja .employee-examples {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ja .employee-examples small {
+  margin-right: 4px;
+}
+.ja .web-dialog .employee-scope {
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 10em;
+}
+.ja .employee-examples .btn[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--action);
 }
 .ja .web-body textarea.jinput {
   height: auto;

@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { revealStart } from './handoff'
 import { Hit } from './ui'
-import './styles/memory.css'
 
 export function ExcerptComparison({
   text,

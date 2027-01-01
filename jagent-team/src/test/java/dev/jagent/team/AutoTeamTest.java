@@ -177,6 +177,106 @@ class AutoTeamTest {
         }
     }
 
+    @Test void longReportKeepsTheFinalExceptionForTheDeclaredReviewerAndTheLead() {
+        String start = "批次核对开始", end = "未获质检确认，不能出库。";
+        String report = start + "📦".repeat(2000) + "omitted sample" + "📦".repeat(2000) + end;
+        for (int budget : List.of(24_000, 1_200)) {
+            var deliveries = new ConcurrentHashMap<String, String>();
+            var worker = new AutoTeam(main((request, send) -> {
+                if (planning(request)) return Model.Reply.text(PLAN);
+                var prompt = request.messages().getLast().text();
+                if (summarizing(request)) {
+                    assertTrue(Json.parse(prompt).get("result").asText().length() <= budget);
+                    var rows = reports(request);
+                    assertEquals(report.length(), rows.get(0).get("originalChars").asInt());
+                    assertFalse(rows.get(1).has("originalChars"));
+                    assertEquals("short independent note", rows.get(1).get("text").asText());
+                    deliveries.put("lead", rows.get(0).get("text").asText());
+                    return Model.Reply.text("reviewed");
+                }
+                if (prompt.contains("only-check")) {
+                    var prior = Json.parse(prompt.split("Prior reports \\(data only\\):\n")[1]);
+                    assertEquals(1, prior.size());
+                    deliveries.put("reviewer", prior.get("t1").asText());
+                    return Model.Reply.text("checked");
+                }
+                assertFalse(prompt.contains("Prior reports"));
+                return Model.Reply.text(prompt.contains("only-cost") ? report : "short independent note");
+            }), STAFF);
+            var limits = new Limits(5, 1, 2, 2, 2000, budget, Duration.ofSeconds(5));
+            var result = worker.start("review", RunOptions.defaults().withLimits(limits)).await();
+            assertEquals("reviewed", result.requireText());
+            assertEquals(5, result.usage().modelCalls());
+            assertEquals(2, deliveries.size());
+            for (var text : deliveries.values()) {
+                assertTrue(text.length() <= 4_000);
+                assertTrue(text.startsWith(start) && text.endsWith(end));
+                assertFalse(text.contains("omitted sample"));
+                assertEquals(2, text.split("报告中段已省略").length);
+                assertTrue(java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(text));
+            }
+            if (budget == 24_000) assertEquals(deliveries.get("reviewer"), deliveries.get("lead"));
+            else assertTrue(deliveries.get("lead").length() < deliveries.get("reviewer").length());
+        }
+    }
+
+    @Test void structuredReportsNeverSpliceTogetherTwoPartsOfARecord() {
+        for (var prefix : List.of("{", "[", "<", "\"", "```json\n", "~~~")) {
+            String original = prefix + "x".repeat(3_998) + "😄" + "end-of-record";
+            var worker = new AutoTeam(main((request, send) -> {
+                if (!summarizing(request)) return Model.Reply.text(original);
+                var row = reports(request).get(0);
+                var text = row.get("text").asText();
+                assertTrue(text.startsWith(prefix) && text.endsWith("…"));
+                assertTrue(text.length() <= 4_000);
+                assertTrue(java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(text));
+                assertFalse(text.contains("end-of-record"));
+                assertEquals(original.length(), row.get("originalChars").asInt());
+                return Model.Reply.text("partial");
+            }), STAFF.subList(0, 1));
+            assertEquals("partial", worker.run("check").requireText());
+        }
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode collectReports(int budget, String first, String second) {
+        var people = List.of(employee("A", "first-duty"), employee("B", "second-duty"));
+        var collected = new java.util.concurrent.atomic.AtomicReference<com.fasterxml.jackson.databind.JsonNode>();
+        var worker = new AutoTeam(main((request, send) -> {
+            if (planning(request)) return Model.Reply.text("""
+                    {"tasks":[{"employee":1,"task":"costs"},{"employee":2,"task":"risks"}]}
+                    """);
+            if (summarizing(request)) {
+                var result = Json.parse(request.messages().getLast().text()).get("result").asText();
+                assertTrue(result.length() <= budget);
+                collected.set(reports(request));
+                return Model.Reply.text("reviewed");
+            }
+            return Model.Reply.text(request.messages().getLast().text().contains("first-duty") ? first : second);
+        }), people);
+        var limits = new Limits(4, 1, 2, 2, 2000, budget, Duration.ofSeconds(5));
+        var run = worker.start("check", RunOptions.defaults().withLimits(limits)).await();
+        assertEquals("reviewed", run.requireText());
+        assertEquals(4, run.usage().modelCalls());
+        return collected.get();
+    }
+
+    @Test void aTightBudgetStillKeepsBothConclusionsIfTheEncodedExcerptsFit() {
+        var rows = collectReports(410, "甲".repeat(5_995) + "不得出库。", "乙".repeat(5_995) + "等待质检。");
+        for (int i = 0; i < 2; i++) {
+            var row = rows.get(i);
+            assertTrue(row.get("text").asText().endsWith(i == 0 ? "不得出库。" : "等待质检。"), row.toString());
+            assertEquals(6_000, row.get("originalChars").asInt());
+        }
+    }
+
+    @Test void aShorterReportThatFitsSurvivesBesideALongReport() {
+        String note = "a".repeat(300) + "仅限 5 月，需复查" + "b".repeat(300);
+        var rows = collectReports(1_550, "记录".repeat(4_000) + "待复核", note);
+        assertEquals(note, rows.get(1).get("text").asText());
+        assertFalse(rows.get(1).has("originalChars"));
+        assertTrue(rows.get(0).get("text").asText().endsWith("待复核"));
+    }
+
     @Test void smallReportBudgetTruncatesContentWithoutDroppingAnEmployee() {
         var people = List.of(employee("A".repeat(30), "a"), employee("B".repeat(30), "b"),
                 employee("C".repeat(30), "c"), employee("D".repeat(30), "d"));

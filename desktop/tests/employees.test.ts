@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { assignmentFor, validateEmployee, type Employee } from '../shared/employees.ts'
-import { employeeRoute, protectDraft } from '../shared/employee-route.ts'
+import { employeeRoute, protectDraft, staffingHint } from '../shared/employee-route.ts'
 import { inspectLegacy } from '../shared/employee-import.ts'
 import { route } from '../../sdk/shared/routes.ts'
 import type { WebEmployee } from '../shared/web-employee.ts'
@@ -32,6 +32,20 @@ const form: WebEmployee = {
 const roster = { entries: [form], people: [weekly, budget], damaged: false }
 const options = { auto: true, solo: false, allowModel: false }
 
+test('ordinary drafts describe only available employees and respect the attached knowledge scope', () => {
+  const ready = { auto: true, collaboration: true, web: true }
+  const staff = { people: [weekly], entries: [], damaged: false }
+  assert.equal(staffingHint(staff, ready), '主 Agent 按需分工')
+  assert.match(staffingHint({ ...staff, people: [budget] }, ready), /点名/)
+  assert.match(staffingHint({ ...staff, people: [{ ...weekly, active: false }] }, ready), /没有可参与/)
+  assert.match(staffingHint(staff, { ...ready, auto: false }), /已关闭/)
+  assert.match(staffingHint(staff, { ...ready, knowledge: 'main' }), /仅供主 Agent/)
+  assert.match(staffingHint(staff, { ...ready, knowledge: 'granted' }), /仅|限已授权/)
+  const browser = { ...staff, people: [], entries: [form] }
+  assert.match(staffingHint(browser, ready), /按需分工/)
+  assert.match(staffingHint(browser, { ...ready, web: false }), /没有可参与/)
+  assert.match(staffingHint({ ...staff, damaged: true }, ready), /检查员工档案/)
+})
 test('name and duty validation never imports capability flags or arbitrary fields', () => {
   assert.deepEqual(validateEmployee({ ...weekly, tools: ['fs'], model: 'other' } as Employee), weekly)
   assert.throws(() => validateEmployee({ ...weekly, active: 1 as unknown as boolean }))
