@@ -1,5 +1,5 @@
 import type { WebEmployee } from '../shared/web-employee'
-import type { RunEvent, Session } from '../shared/contracts'
+import type { RunEvent, RunInfo, Session, TurnReceipt } from '../shared/contracts'
 
 export type StepStatus = 'waiting' | 'running' | 'done' | 'denied' | 'failed' | 'skipped' | 'stopped'
 export type AutoStep = {
@@ -8,6 +8,8 @@ export type AutoStep = {
   after: string[]
   status: StepStatus
   text: string
+  preview?: boolean
+  originalChars?: number
   assignment?: string
   tool?: string
   toolActive?: boolean
@@ -15,7 +17,13 @@ export type AutoStep = {
 }
 type Message = Session['messages'][number]
 export type WebHandoff = Pick<WebEmployee, 'id' | 'name' | 'mode'>
-export type ChatItem = Message & { team?: AutoStep[]; hired?: string; web?: WebHandoff }
+export type ChatItem = Message & {
+  team?: AutoStep[]
+  receipt?: TurnReceipt
+  final?: boolean
+  hired?: string
+  web?: WebHandoff
+}
 
 function assignments(input: unknown, team: AutoStep[]) {
   if (typeof input !== 'string') return
@@ -55,15 +63,105 @@ function steps(value: unknown, saved: boolean): AutoStep[] {
       after: row.after,
       status: saved ? row.status : 'waiting',
       text: saved ? row.text : '',
+      ...(saved &&
+      row.status === 'done' &&
+      row.text &&
+      Number.isSafeInteger(row.originalChars) &&
+      row.originalChars > row.text.length
+        ? { originalChars: row.originalChars }
+        : {}),
     })
   }
   return result
 }
 
-export function transcript(messages: Message[], includeHiring = false): ChatItem[] {
+// Check full, unfiltered session coordinates before hiding tool messages or
+// windowing the transcript. Never guess a run from text, call IDs, order or dates.
+function savedTurns(messages: Message[], receipts?: TurnReceipt[]) {
+  const valid = new Map<number, TurnReceipt>()
+  if (!Array.isArray(receipts) || !receipts.length) return valid
+  const lengths = new Map<number, number>()
+  for (let end = messages.length, i = end - 1; i >= 0; i--) {
+    if (messages[i].role !== 'USER') continue
+    if (messages[end - 1].role === 'ASSISTANT') lengths.set(i, end - i)
+    end = i
+  }
+  const ids = new Set<string>()
+  const starts = new Set<number>()
+  const duplicates = new Set<string>()
+  for (const r of receipts) {
+    if (!r || typeof r.runId !== 'string') continue
+    if (ids.has(r.runId)) duplicates.add(r.runId)
+    ids.add(r.runId)
+    if (starts.has(r.firstMessage)) {
+      valid.delete(r.firstMessage)
+      continue
+    }
+    starts.add(r.firstMessage)
+    if (
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.runId) ||
+      !Number.isSafeInteger(r.messageCount) ||
+      lengths.get(r.firstMessage) !== r.messageCount ||
+      typeof r.worker !== 'string' ||
+      !r.worker ||
+      !Number.isSafeInteger(r.savedAt) ||
+      r.savedAt <= 0 ||
+      !Number.isFinite(new Date(r.savedAt).valueOf()) ||
+      !r.usage ||
+      ![r.usage.modelCalls, r.usage.toolCalls, r.usage.inputTokens, r.usage.outputTokens].every(
+        (n) => Number.isSafeInteger(n) && n >= 0,
+      )
+    )
+      continue
+    valid.set(r.firstMessage, r)
+  }
+  for (const [start, receipt] of valid) if (duplicates.has(receipt.runId)) valid.delete(start)
+  return valid
+}
+
+export function retainedRun(receipt: TurnReceipt, session: string, runs: RunInfo[]) {
+  return runs.find(
+    (r) =>
+      r.id === receipt.runId &&
+      r.session === session &&
+      r.worker === receipt.worker &&
+      r.status === 'SUCCEEDED',
+  )
+}
+
+// Re-entering a chat may race the expiry of its transient run. Only an
+// unambiguous receipt proves that an outstanding request was saved.
+export function savedRun(snapshot: Session, id: string) {
+  if (!snapshot.receipts?.length) return false
+  for (const receipt of savedTurns(snapshot.messages, snapshot.receipts).values())
+    if (receipt.runId === id) return true
+  return false
+}
+
+// A delayed response must never replace a newer displayed turn. Older
+// servers without receipts can still prove a revision advance.
+export type CompletedTurn = { run: string; before?: number }
+export function sessionReady(snapshot: Session, id: string, displayed: number, completed?: CompletedTurn) {
+  if (
+    snapshot.id !== id ||
+    !Array.isArray(snapshot.messages) ||
+    !Number.isSafeInteger(snapshot.revision) ||
+    snapshot.revision < displayed
+  )
+    return false
+  if (!completed) return true
+  if (completed.before !== undefined && snapshot.revision <= completed.before) return false
+  if (snapshot.receipts?.length) return savedRun(snapshot, completed.run)
+  return snapshot.messages.length > 0
+}
+
+export function transcript(messages: Message[], includeHiring = false, receipts?: TurnReceipt[]): ChatItem[] {
   const visible: ChatItem[] = []
   const calls = new Map<string, { name: string; arguments?: string }>()
-  for (const message of messages) {
+  const turns = savedTurns(messages, receipts)
+  let receipt: TurnReceipt | undefined
+  for (const [index, message] of messages.entries()) {
+    if (message.role === 'USER') receipt = turns.get(index)
     if (message.role === 'TOOL') {
       const call = message.callId && calls.get(message.callId)
       if (message.callId && call && calls.delete(message.callId)) {
@@ -95,7 +193,7 @@ export function transcript(messages: Message[], includeHiring = false): ChatItem
             name === 'delegate_tasks' && data?.kind === 'jagent.team.v1' ? steps(data.tasks, true) : []
           if (team.length) {
             assignments(call.arguments, team)
-            visible.push({ ...message, team })
+            visible.push({ ...message, team, receipt })
           }
         } catch {
           /* Denied or invalid tool calls have no report. */
@@ -112,7 +210,12 @@ export function transcript(messages: Message[], includeHiring = false): ChatItem
         )
           calls.set(call.id, call)
     }
-    if (message.text.trim()) visible.push(message)
+    if (message.text.trim()) {
+      if (receipt && message.role === 'ASSISTANT') {
+        const final = index === receipt.firstMessage + receipt.messageCount - 1
+        visible.push({ ...message, receipt, final })
+      } else visible.push(message)
+    }
   }
   return visible
 }
@@ -198,7 +301,10 @@ export function liveSteps(
   for (const t of tasks) {
     const path = plan.path + '/' + t.id
     if (!ended && t.status === 'running' && approvals.some((a) => a.path === path)) t.awaiting = true
-    t.text = outputs.find((o) => o.path === path)?.text ?? deltas[path] ?? ''
+    // Deltas may include prior tool turns and exceed the report handed to a dependent worker.
+    const output = outputs.find((o) => o.path === path)
+    t.text = output?.text ?? deltas[path] ?? ''
+    if (!output && t.text) t.preview = true
     if (ended && (t.status === 'waiting' || t.status === 'running')) t.status = 'stopped'
   }
   return tasks

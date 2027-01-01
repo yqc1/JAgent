@@ -90,7 +90,11 @@ public final class FileSessions implements SessionStore {
             }
 
             public void save(List<Message> history) throws IOException {
-                var snapshot = new Snapshot(id, read().revision() + 1, history);
+                saveTurn(history, null);
+            }
+
+            @Override public void saveTurn(List<Message> history, TurnReceipt receipt) throws IOException {
+                var snapshot = read().next(history, receipt);
                 var temp = Files.createTempFile(directory, "session-", ".tmp");
                 try {
                     Files.writeString(temp, Json.write(snapshot));

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon, vars } from './ui'
+import { Icon, time, vars } from './ui'
+import type { TurnReceipt } from '../shared/contracts'
+import { retainedRun } from './auto-team'
 import { AgentArt } from './AgentArt'
 import { useDesk } from './controller'
 import { CrewScene } from './CrewScene'
@@ -120,8 +122,71 @@ function Controls({ actions }: { actions?: Actions }) {
   )
 }
 
+type SavedWork = { session: string; receipt?: TurnReceipt }
+
+function ReportExcerpt({ text, originalChars }: { text: string; originalChars: number }) {
+  const start = useRef<HTMLSpanElement>(null)
+  const end = useRef<HTMLSpanElement>(null)
+  function jump(tail: boolean) {
+    const anchor = tail ? end.current : start.current
+    if (!anchor) return
+    anchor.scrollIntoView({ block: 'nearest' })
+  }
+  return (
+    <div className="crew-result crew-excerpt">
+      <div className="split wrap gap6">
+        <small>员工交付摘录 · 原文 {originalChars.toLocaleString()} 字符</small>
+        <div className="r gap8">
+          <button type="button" className="crew-upstream" onClick={() => jump(false)}>
+            定位开头
+          </button>
+          <button type="button" className="crew-upstream" onClick={() => jump(true)}>
+            定位末尾
+          </button>
+        </div>
+      </div>
+      <pre className="wrap" tabIndex={0} aria-label="员工交付摘录">
+        <span ref={start} />
+        {text}
+        <span ref={end} />
+      </pre>
+    </div>
+  )
+}
+
+function WorkRecord({ session, receipt }: SavedWork) {
+  const { runs, openRun } = useDesk()
+  if (!receipt)
+    return (
+      <div className="crew-receipt">
+        <span>已保存交付报告，本轮没有关联的运行记录。</span>
+      </div>
+    )
+  const run = retainedRun(receipt, session, runs)
+  const date = new Date(receipt.savedAt)
+  return (
+    <div className="crew-receipt">
+      <time dateTime={date.toISOString()}>
+        {date.toLocaleDateString('zh-CN')} {time(receipt.savedAt, true)}
+      </time>
+      <span>
+        模型 {receipt.usage.modelCalls} 次 · 工具 {receipt.usage.toolCalls} 次
+      </span>
+      {run ? (
+        <button type="button" onClick={() => openRun(run.id)}>
+          <Icon name="waveform" size={14} />
+          本轮工作记录
+        </button>
+      ) : (
+        <span>仅保留摘要和交付报告</span>
+      )}
+    </div>
+  )
+}
+
 export function AutoProgress({
   tasks,
+  saved,
   reveal = false,
   live = false,
   interrupted = false,
@@ -130,6 +195,7 @@ export function AutoProgress({
   actions,
 }: {
   tasks: AutoStep[]
+  saved?: SavedWork
   reveal?: boolean
   live?: boolean
   interrupted?: boolean
@@ -216,13 +282,23 @@ export function AutoProgress({
         {current.tool && <p>最近工具 · {localTool(current.tool)?.label ?? current.tool}</p>}
         {current.status === 'denied' && <p>该操作没有获得批准。依赖这份交付的工作已跳过。</p>}
         {current.status === 'skipped' && <p>前置任务未完成，未执行这项工作。</p>}
-        {current.text && (
-          <div className="crew-result">
-            <small>
-              {current.status === 'done' ? '员工交付' : live ? '工作草稿 · 尚未完成' : '未完成的草稿'}
-            </small>
-            <pre className="wrap">{current.text}</pre>
-          </div>
+        {current.originalChars ? (
+          <ReportExcerpt text={current.text} originalChars={current.originalChars} />
+        ) : (
+          current.text && (
+            <div className="crew-result">
+              <small>
+                {current.status === 'done'
+                  ? current.preview
+                    ? '输出预览 · 以最终交付为准'
+                    : '员工交付'
+                  : live
+                    ? '工作草稿 · 尚未完成'
+                    : '未完成的草稿'}
+              </small>
+              <pre className="wrap">{current.text}</pre>
+            </div>
+          )
         )}
       </div>
     </div>
@@ -338,6 +414,7 @@ export function AutoProgress({
           )}
         </div>
       </div>
+      {saved && <WorkRecord {...saved} />}
     </section>
   )
   return (
@@ -396,6 +473,7 @@ export function AutoProgress({
                   ))}
                 </ol>
               </div>
+              {saved && <WorkRecord {...saved} />}
               <div className="crew-panel-bottom">
                 <span className="progress-note">
                   <i className="stage-status" />

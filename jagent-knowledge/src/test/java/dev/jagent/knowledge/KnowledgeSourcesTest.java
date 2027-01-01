@@ -221,6 +221,38 @@ class KnowledgeSourcesTest {
         assertTrue(call("overview").path("sources").isEmpty());
     }
 
+    @Test void recheckOnlyReturnsTheApprovedVersionAndItsExactQuotes() throws Exception {
+        var source = collect("file",JAVA).get("source");
+        var hit = call("search","source",source).get(0);
+        String quote = hit.get("body").asText().lines().filter(s->!s.isBlank()).findFirst().orElseThrow().strip();
+        var content = object("title","工具复核","purpose","周报","body",quote,"notes","内部备注",
+                "citations",List.of(object("ref",hit.get("ref"),"quote",quote)));
+        var draft = change("draft","content",content);
+        var page = change("publish","draft",draft.get("id")).get("page");
+        var input = object("library",library,"refs",List.of(hit.get("ref")),"page",page,"version",1);
+        long before = revision();
+        var result = tree(space.execute("recheck",input));
+        assertEquals("current",result.path("state").asText());
+        assertEquals(before,result.at("/library/revision").longValue());
+        assertEquals(1,result.at("/context/version").intValue());
+        assertEquals("周报",result.at("/context/purpose").asText());
+        assertEquals(quote,result.at("/context/wiki").asText());
+        assertEquals(quote,result.at("/context/evidence/0/text").asText());
+        assertFalse(result.toString().contains("内部备注"));
+        assertEquals(before,revision());
+        for (String protectedField : List.of("grant","decision","activeVersion"))
+            assertThrows(IllegalStateException.class,()->space.execute("recheck",input.deepCopy().put(protectedField,1)));
+        assertThrows(IllegalStateException.class,()->space.execute("recheck",input.deepCopy().put("version",1.1)));
+        var mismatch = input.deepCopy();
+        mismatch.putArray("refs").add("other");
+        assertEquals(object("state","unavailable"),tree(space.execute("recheck",mismatch)));
+        var edit = change("draft","content",content.deepCopy().put("title","工具复核修订"),"page",page);
+        change("publish","draft",edit.get("id"));
+        assertEquals(object("state","changed"),tree(space.execute("recheck",input)));
+        change("source","action","revoke","source",source,"confirm",true);
+        assertEquals(object("state","unavailable"),tree(space.execute("recheck",input)));
+    }
+
     @Test void approvedPagesShareOneSnapshotAndTheOldAnswerKeepsItsVersion() throws Exception {
         var input = collect("file",JAVA);
         var source = input.get("source");
@@ -366,19 +398,25 @@ class KnowledgeSourcesTest {
     }
 
     private String isolateHistory(Path folder) throws Exception {
-        assumeTrue(git() != null && Files.isDirectory(ROOT.resolve(".git"))
-                && !Files.exists(ROOT.resolve(".git/shallow")), "requires full Git history");
+        // Linked worktrees have a .git file. Ask Git about the shared history before cloning.
+        assumeTrue(git() != null && Files.exists(ROOT.resolve(".git")), "Git history not available");
+        assumeTrue("false".equals(inClone(folder,"-C",ROOT.toString(),"rev-parse","--is-shallow-repository")),
+                "requires full Git history");
         inClone(folder,"clone","--quiet","--no-checkout","--no-hardlinks","--no-tags","--template=",
                 "--",ROOT.toString(),".");
         assertFalse(Files.isSameFile(folder.resolve(".git"),ROOT.resolve(".git")));
-        String ref = inClone(folder,"symbolic-ref","HEAD");
-        assertTrue(ref.startsWith("refs/heads/"));
         assumeTrue(inClone(folder,"rev-list","--all").lines().anyMatch(MERGED::equals), "PR #2 is not in local history");
-        inClone(folder,"update-ref",ref,MERGED);
+        String branch = inClone(folder,"branch","--show-current");
+        if (branch.isEmpty()) {
+            // A checkout of a past commit can leave this disposable clone detached.
+            branch = "knowledge-history";
+            inClone(folder,"symbolic-ref","HEAD","refs/heads/" + branch);
+        }
+        inClone(folder,"update-ref","refs/heads/" + branch,MERGED);
         space.close();
         space = new KnowledgeSpace(home,folder,git(),Map.of(),Map::of);
         library = call("create","name",ROOT.getFileName().toString()).path("id").asText();
-        return ref.substring("refs/heads/".length());
+        return branch;
     }
 
     @Test void actualBranchMovementAndRemovalNeverReplaceTheReviewedSnapshot(@TempDir Path clone) throws Exception {

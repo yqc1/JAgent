@@ -397,9 +397,31 @@ export interface RunEvent {
   type: string
   data: Record<string, unknown>
 }
+export interface HistoryReduction {
+  availableTurns: number
+  retainedTurns: number
+  omittedToolResults: number
+  lastAnswerExcerpt: boolean
+  answerCut?: {
+    prefixEnd: number
+    suffixStart: number
+    originalChars: number
+    marker: string
+  }
+}
+export interface TurnReceipt {
+  runId: string
+  worker: string
+  firstMessage: number
+  messageCount: number
+  savedAt: number
+  usage: Usage
+  historyReduction?: HistoryReduction
+}
 export interface Session {
   id: string
   revision: number
+  receipts?: TurnReceipt[]
   messages: {
     role: string
     text: string

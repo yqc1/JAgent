@@ -1,5 +1,6 @@
 package dev.jagent.core;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -7,11 +8,54 @@ import java.util.List;
 
 /** A non-blocking, exclusive write lease spans the entire turn. Readers see the last commit. */
 public interface SessionStore {
-    record Snapshot(String id, long revision, List<Message> messages) {
+    /** UTF-16 offsets in the last eligible final answer. The marker is supplied by the policy. */
+    record AnswerCut(int prefixEnd, int suffixStart, int originalChars, String marker) {}
+
+    /** Counts after one-turn grants and host operations were excluded. No message content. */
+    record HistoryReduction(int availableTurns, int retainedTurns, int omittedToolResults,
+                            boolean lastAnswerExcerpt,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) AnswerCut answerCut) {
+        public HistoryReduction(int availableTurns, int retainedTurns, int omittedToolResults,
+                                boolean lastAnswerExcerpt) {
+            this(availableTurns, retainedTurns, omittedToolResults, lastAnswerExcerpt, null);
+        }
+    }
+
+    /** Coordinates in the full saved history, never in the model's compacted context. */
+    record TurnReceipt(String runId, String worker, int firstMessage, int messageCount,
+                       long savedAt, RunResult.Usage usage,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) HistoryReduction historyReduction) {
+        public TurnReceipt(String runId, String worker, int firstMessage, int messageCount,
+                           long savedAt, RunResult.Usage usage) {
+            this(runId, worker, firstMessage, messageCount, savedAt, usage, null);
+        }
+    }
+
+    record Snapshot(String id, long revision, List<Message> messages,
+                    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<TurnReceipt> receipts) {
+        public Snapshot(String id, long revision, List<Message> messages) {
+            this(id, revision, messages, List.of());
+        }
+
         public Snapshot {
             Names.check(id);
             if (revision < 0) throw new IllegalArgumentException("Negative revision");
             messages = List.copyOf(messages);
+            receipts = receipts == null ? List.of() : List.copyOf(receipts);
+        }
+
+        Snapshot next(List<Message> history, TurnReceipt receipt) {
+            // Replacing history (including a fork) must not bind it to runs from another session.
+            if (receipt == null) return new Snapshot(id, revision + 1, history);
+            int start = messages.size();
+            if (receipt.firstMessage() != start || receipt.messageCount() != history.size() - start
+                    || receipt.messageCount() < 2 || history.get(start).role() != Message.Role.USER
+                    || !history.subList(0, start).equals(messages)) {
+                throw new IllegalArgumentException("Run receipt must describe the appended turn");
+            }
+            var next = new ArrayList<>(receipts);
+            next.add(receipt);
+            return new Snapshot(id, revision + 1, history, next);
         }
 
         public static Snapshot empty(String id) {
@@ -41,6 +85,10 @@ public interface SessionStore {
     interface Lease extends AutoCloseable {
         Snapshot read() throws IOException;
         void save(List<Message> history) throws IOException;
+        /** Existing external stores can keep saving messages without run metadata. */
+        default void saveTurn(List<Message> history, TurnReceipt receipt) throws IOException {
+            save(history);
+        }
         void delete() throws IOException;
         @Override void close() throws IOException;
     }

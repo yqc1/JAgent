@@ -1,0 +1,20 @@
+.ja .file-comparison .code-card {
+  position: relative;
+}
+.ja .file-comparison mark {
+  background: color-mix(in srgb, var(--amber) 20%, transparent);
+  color: var(--text);
+  border-bottom: 1px solid var(--amber);
+}
+.ja .file-comparison small {
+  color: var(--muted);
+}
+.ja .file-comparison .textbtn {
+  font-size: 12px;
+  color: var(--action);
+}
+.ja .file-comparison .code-card {
+  overflow-anchor: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

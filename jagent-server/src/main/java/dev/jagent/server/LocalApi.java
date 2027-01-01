@@ -180,15 +180,11 @@ public final class LocalApi implements AutoCloseable {
                 }
             }
             case "runs" -> {
-                var handle = backend.handle(id);
                 if (verb.equals("GET") && parts.length == 2) {
-                    var info = backend.info(id);
-                    var response = new LinkedHashMap<String, Object>();
-                    response.put("run", info);
-                    response.put("result", handle.result().orElse(null));
-                    reply(x, 200, response);
+                    reply(x, 200, backend.runView(id));
                     return;
                 }
+                var handle = backend.handle(id);
                 if (verb.equals("GET") && parts.length == 3 && parts[2].equals("events")) {
                     events(x, handle);
                     return;

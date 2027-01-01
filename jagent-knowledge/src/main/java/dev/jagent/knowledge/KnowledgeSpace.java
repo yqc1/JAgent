@@ -220,6 +220,7 @@ public final class KnowledgeSpace implements AutoCloseable {
             case "search" -> Evidence.search(tx,optional(input,"query",300),optional(input,"source",64),
                     input.path("snapshot").asLong(0),input.path("limit").asInt(20),input.path("offset").asInt(0));
             case "read" -> Evidence.read(tx,field(input,"ref",38),false);
+            case "recheck" -> recheck(tx,input);
             case "inspection" -> Inspection.run(tx);
             case "schema" -> ApiRecords.inspect(ApiRecords.parse(input));
             case "related" -> {
@@ -493,6 +494,28 @@ public final class KnowledgeSpace implements AutoCloseable {
         return new KnowledgeTurn(assistant,book.id,page,selection,grantData,gate,proposal);
     }
 
+    // Re-open a regular published Wiki citation from a previous answer. Never substitute
+    // today's text for another version or recreate a grant or a record-specific decision.
+    private Object recheck(Store.Tx tx, JsonNode input) throws SQLException {
+        String page = field(input,"page",40);
+        var version = input.path("version");
+        var refs = strings(input,"refs",12,38);
+        require(version.isIntegralNumber() && version.canConvertToInt() && version.intValue() > 0
+                && !refs.isEmpty() && refs.size() == input.path("refs").size()
+                && !input.has("activeVersion") && !input.has("decision") && !input.has("grant"),
+                "只能重新核对本轮引用过的 Wiki 词条");
+        var latest = Wiki.latest(tx,page);
+        if (latest == null || !Wiki.versionVisible(tx,page,version.intValue()))
+            return Map.of("state","unavailable");
+        if (latest.stale() || latest.version() != version.intValue())
+            return Map.of("state","changed");
+        var selection = articleSelection(tx,latest);
+        if (!refs.equals(selection.evidence().stream().map(KnowledgeTurn.Part::ref).toList()))
+            return Map.of("state","unavailable");
+        // Same transaction and exact input projection as forTurn, without notes or unrelated sources.
+        return Map.of("state","current","library",tx.info(),"context",selection.modelContext());
+    }
+
     private KnowledgeTurn.Selection select(Store.Tx tx, List<String> refs, String page, JsonNode decision) throws SQLException {
         if (decision.isObject()) {
             var evaluated = Decision.resolve(tx,page,decision,Long.MAX_VALUE);
@@ -502,14 +525,18 @@ public final class KnowledgeSpace implements AutoCloseable {
         }
         var article = page.isEmpty() ? null : Wiki.latest(tx,page);
         require(page.isEmpty() || (article != null && !article.stale() && refs.isEmpty()),"请选择有效的词条或一组原文");
+        if (article != null) return articleSelection(tx,article);
         var contents = new LinkedHashMap<String,String>();
-        if (article != null) for (var citation : article.content().citations())
+        for (String ref : refs) contents.put(ref,null);
+        return material(tx,contents,"","",0,0,"",false);
+    }
+
+    private static KnowledgeTurn.Selection articleSelection(Store.Tx tx, Wiki.Page article) throws SQLException {
+        var contents = new LinkedHashMap<String,String>();
+        for (var citation : article.content().citations())
             contents.merge(citation.ref(),citation.quote(),(left,right) -> left+"\n…\n"+right);
-        else for (String ref : refs) contents.put(ref,null);
-        int version = article == null ? 0 : article.version();
-        return material(tx,contents,article == null ? "" : article.content().title(),
-                article == null ? "" : article.content().body(),version,version,
-                article == null ? "" : article.content().purpose(),false);
+        return material(tx,contents,article.content().title(),article.content().body(),
+                article.version(),article.version(),article.content().purpose(),false);
     }
 
     static KnowledgeTurn.Selection material(Store.Tx tx, Map<String,String> contents, String title, String body,

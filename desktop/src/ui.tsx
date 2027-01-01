@@ -387,6 +387,15 @@ export function Modal({
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault()
+              // A command such as “发消息” may have already focused its destination.
+              const active = document.activeElement
+              if (
+                active &&
+                active !== document.body &&
+                active.isConnected &&
+                !(event.target as HTMLElement).contains(active)
+              )
+                return
               const trigger = previous.current
               if (trigger instanceof HTMLElement && trigger.isConnected)
                 trigger.focus({ preventScroll: true })

@@ -217,7 +217,9 @@ public final class RunHandle {
             if (lease != null) {
                 var next = new ArrayList<>(past);
                 next.addAll(context.turn(task, text));
-                lease.save(next);
+                var publicWorker = Objects.requireNonNullElse(options.receiptWorker(), path);
+                lease.saveTurn(next, new SessionStore.TurnReceipt(id, publicWorker, past.size(),
+                        next.size() - past.size(), System.currentTimeMillis(), usage(), context.historyReduction()));
             }
         } catch (TimeoutException e) {
             stop(TIMED_OUT, "Run deadline exceeded");

@@ -31,11 +31,17 @@ public final class Backend implements AutoCloseable {
             this(id, worker, session, status, usage, approvals, null);
         }
     }
+    record RunView(RunInfo run, RunResult result) {}
+
     private record Active(String worker, String session, RunHandle handle, String model) {
-        RunInfo info() {
+        RunInfo info() { return info(handle.result().orElse(null)); }
+
+        RunInfo info(RunResult result) {
+            if (result != null) {
+                return new RunInfo(handle.id(), worker, session, result.status().name(), result.usage(), List.of(), model);
+            }
             var approvals = handle.approvals();
-            String state = handle.result().map(r -> r.status().name())
-                    .orElse(approvals.isEmpty() ? "RUNNING" : "WAITING_APPROVAL");
+            String state = approvals.isEmpty() ? "RUNNING" : "WAITING_APPROVAL";
             return new RunInfo(handle.id(), worker, session, state, handle.usage(), approvals, model);
         }
     }
@@ -301,7 +307,7 @@ public final class Backend implements AutoCloseable {
         for (var it = runs.values().iterator(); runs.size() >= retention && it.hasNext();) {
             if (it.next().handle().done()) it.remove();
         }
-        var settings = session == null ? options.withSession(null, null) : options.withSession(sessions, session);
+        var settings = session == null ? options.withSession(null, null) : options.withSession(sessions, session, worker);
         var handle = target.start(task, settings);
         runs.put(handle.id(), new Active(worker, session, handle, model));
         return handle;
@@ -312,6 +318,14 @@ public final class Backend implements AutoCloseable {
     }
 
     public synchronized RunInfo info(String id) { return find(id).info(); }
+
+    // Completion can race even a synchronized read of the registry. Derive the
+    // status, final usage and response body from one read of the result.
+    synchronized RunView runView(String id) {
+        var active = find(id);
+        var result = active.handle().result().orElse(null);
+        return new RunView(active.info(result), result);
+    }
 
     public synchronized RunHandle handle(String id) { return find(id).handle(); }
 

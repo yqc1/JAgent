@@ -57,6 +57,13 @@ export type ChatNote = {
   solo?: boolean
   localOnly?: boolean
 }
+type SentMessage = {
+  request: ChatNote
+  run?: string
+  access?: PermissionLevel
+  before?: number
+  usedKnowledge?: boolean
+}
 export interface Props {
   notes: Map<string, Map<string, ChatNote>>
   runtime: Runtime & { arrivalKey?: string }
@@ -300,9 +307,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     },
     [protect],
   )
-  const [sent, setSent] = useState(
-    new Map<string, { request: ChatNote; run?: string; access?: PermissionLevel }>(),
-  )
+  const [sent, setSent] = useState(new Map<string, SentMessage>())
   useLayoutEffect(() => {
     // Switching workspaces restarts the service. Carry only editable text, never stale run IDs.
     const drafts = new Map(chatDrafts)
@@ -337,8 +342,8 @@ export function useWorkbench(props: Props, initial: Initial) {
             : '可重编'
       return { key, title, label }
     })
-  const markSent = useCallback((key: string, request: ChatNote, run?: string, access?: PermissionLevel) => {
-    setSent((prev) => new Map(prev).set(key, { request, run, access }))
+  const markSent = useCallback((key: string, message: SentMessage) => {
+    setSent((prev) => new Map(prev).set(key, message))
   }, [])
   const keepSolo = useCallback((key: string, run: string) => {
     setSent((prev) => {
@@ -370,6 +375,9 @@ export function useWorkbench(props: Props, initial: Initial) {
   const label = (id: string) => roleLabel(library.roles, id)
   const addr = (id: string) => label(taskBy(board, id)?.spec.agent ?? id)
   const toast = useCallback((text: string, error = false) => setNotice({ text, error }), [])
+  const dismissToast = useCallback((text: string) => {
+    setNotice((notice) => (notice?.text === text ? null : notice))
+  }, [])
   const report = useCallback((reason: unknown) => toast(errorText(reason), true), [toast])
 
   useEffect(() => {
@@ -716,6 +724,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     setFeedTab,
     notice,
     toast,
+    dismissToast,
     report,
     disconnected,
     runs,
