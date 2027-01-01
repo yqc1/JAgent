@@ -5,6 +5,7 @@ import { useTeamReview, type TeamReviewProps } from './useTeamReview'
 import { choicesFor, stepProblem, toggleCapability } from '../../shared/plan'
 import Icon from './Icon.vue'
 import Message from './Message.vue'
+import TeamHistory from './TeamHistory.vue'
 
 const props = withDefaults(defineProps<TeamReviewProps>(), { allowRework: true })
 const emit = defineEmits<{
@@ -70,12 +71,6 @@ const choices = computed(() =>
 const issues = computed(() => draft.value?.steps.map((s) => stepProblem(s, catalog.value!.library)) ?? [])
 const source = computed(() => review.value?.sources[from.value])
 const invalid = computed(() => !!impact.value && impact.value.expectedVersion !== board.value?.version)
-const messages = computed(
-  () =>
-    board.value?.messages.filter((m) =>
-      ['reply', 'question', 'message', 'return', 'pass'].includes(m.kind),
-    ) ?? [],
-)
 const title = computed(() => props.title || board.value?.title || props.goal)
 const current = computed(() => tasks.value[row.value])
 const delivery = computed(() => board.value?.files.find((f) => f.id === current.value?.output))
@@ -615,13 +610,15 @@ defineExpose({ refresh: load, history: showLog })
         </button>
       </div>
     </div>
-    <div v-else-if="page === 'log'" class="jr-events">
-      <div v-for="m in messages" :key="m.id" class="jr-entry">
-        <b>{{ person(m.from.id) }} → {{ person(m.to) }}</b>
-        <p>{{ m.text }}</p>
-      </div>
-      <p v-if="!messages.length" class="jr-note">{{ label('暂无交接消息', 'No handoffs yet') }}</p>
-    </div>
+    <TeamHistory
+      v-else-if="page === 'log' && board"
+      :key="board.id"
+      :board="board"
+      :record-id="record.recordId"
+      :stale="stale"
+      :person="person"
+      :label="label"
+    />
     <div v-else-if="page === 'task' && member" class="jr-main-view">
       <h4>{{ person(member.id) }}</h4>
       <p>{{ member.spec.goal }}</p>

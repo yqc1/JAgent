@@ -144,6 +144,7 @@ export async function runGlobal() {
       window.teardown = () => app.unmount()
     })
     await field('报销单号', panel).waitFor()
+    assert.equal(await field('报销单号', panel).isEditable(), false)
     await page.evaluate(() => window.reloadPanel())
     assert.equal(requests.slice(start).filter((r) => r.path.endsWith('panels/travel')).length, 2)
     await page.evaluate(() => window.teardown())
@@ -161,7 +162,6 @@ export async function runGlobal() {
               pages: ['panels'],
               panelId: 'travel',
               recordId: 'BX-1042',
-              readonlyFields: ['claimId'],
               disabledActions: ['submit'],
               onComplete: (result, page) => window.events.push([page, result.status]),
               onPanelPendingChange: (pending) => window.panelLocks.push(pending),
@@ -218,7 +218,32 @@ export async function runGlobal() {
     const calls = requests.slice(startCustom).filter((r) => r.method === 'POST')
     assert.equal(calls.length, 1)
     assert.equal(calls[0].data.fields.claimId, 'BX-1042')
+    assert.deepEqual(calls[0].data.record, { panelId: 'travel', recordId: 'BX-1042' })
     assert.equal(calls[0].data.fields.amount, '368')
+    await amount.fill('370')
+    await page.route(
+      '**/api/jagent/panels/travel',
+      async (route) => {
+        const response = await route.fetch()
+        const json = await response.json()
+        json.items.find((row) => row.id === 'BX-1042').values.amount = '372'
+        await route.fulfill({ response, json })
+      },
+      { times: 1 },
+    )
+    await click('刷新面板', panel)
+    const conflict = panel.getByRole('group', { name: '报销金额（元）变更' })
+    await conflict.getByText('372', { exact: true }).waitFor()
+    assert(await button('宿主核对材料').isDisabled())
+    // A host slot ignoring its disabled prop must still go through the component's submit guard.
+    await button('宿主核对材料').evaluate((el) => {
+      el.disabled = false
+      el.click()
+    })
+    await click('采用最新值', conflict)
+    assert.equal(await amount.inputValue(), '372')
+    assert.equal(requests.slice(startCustom).filter((r) => r.method === 'POST').length, 1)
+    assert.deepEqual(await page.evaluate(() => window.panelLocks), [true, false])
     await page.evaluate(() => window.teardown())
     console.log(
       'PASS · host-owned fields, actions and results preserve validation, disabled operations and locked identifiers',

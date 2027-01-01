@@ -375,6 +375,94 @@
   color: var(--jr-dim);
   font-size: 12px;
 }
+.jg-team-review .jr-trail,
+.jg-team-review .jr-files,
+.jg-team-review .jr-file-detail {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.jg-team-review .jr-trail {
+  gap: 18px;
+}
+.jg-team-review .jr-trail .jr-file-warning {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--jr-gold);
+  color: var(--jr-warn);
+}
+.jg-team-review .jr-trail h4 {
+  font-size: 14px;
+  margin: 0 0 2px;
+}
+.jg-team-review .jr-file {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px;
+  background: var(--jr-soft);
+  color: var(--jr-ink);
+  text-align: start;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 9px;
+  border: 1px solid var(--jr-line);
+}
+.jg-team-review .jr-file:is(:hover, [aria-expanded='true']) {
+  color: var(--jr-blue);
+  background: var(--jr-tint);
+  border-color: currentColor;
+}
+.jg-team-review .jr-file span {
+  min-width: 0;
+  flex: 1;
+}
+.jg-team-review .jr-files small {
+  color: var(--jr-dim);
+  font-size: 12px;
+  font-weight: 400;
+}
+.jg-team-review .jr-file-detail {
+  padding: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.jg-team-review .jr-file-detail b {
+  color: var(--jr-warn);
+}
+.jg-team-review .jr-delivered-value {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.jg-team-review .jr-delivered-value small {
+  flex: none;
+  max-width: 40%;
+}
+.jg-team-review .jr-delivered-value strong {
+  text-align: end;
+}
+.jg-team-review .jr-file-detail summary {
+  color: var(--jr-blue);
+  cursor: pointer;
+}
+.jg-team-review .jr-file-detail pre {
+  font: 12px/1.65 monospace;
+  max-height: 13em;
+  padding: 9px;
+  border-radius: 6px;
+  color: var(--jr-ink);
+  background: var(--jr-soft);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .jg-team-review .jr-events {
   gap: 12px;
   padding-inline-start: 8px;

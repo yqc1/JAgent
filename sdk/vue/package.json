@@ -56,7 +56,7 @@
     "test:tour": "node tests/tour.mjs",
     "build:demo": "vite build --mode demo",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "test:e2e": "node tests/browser.mjs && node tests/global-check.mjs && node tests/flow.mjs && node tests/widget.mjs && node tests/recovery.mjs && node tests/stock.mjs && node tests/agui-widget.mjs",
+    "test:e2e": "node tests/browser.mjs && node tests/global-check.mjs && node tests/panel-refresh.mjs && node tests/flow.mjs && node tests/broadcast.mjs && node tests/messages.mjs && node tests/widget.mjs && node tests/recovery.mjs && node tests/stock.mjs && node tests/agui-widget.mjs",
     "test:playground": "node tests/playground.mjs && node tests/restart.mjs",
     "test:soak": "node tests/restart.mjs --five-minutes",
     "test:stock": "node tests/stock.mjs",

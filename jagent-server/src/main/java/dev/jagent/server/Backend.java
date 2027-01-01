@@ -219,7 +219,12 @@ public final class Backend implements AutoCloseable {
     public OperationPanel.View panel(String id) { return catalog.panel(id).view(); }
 
     public RunHandle act(String panel, String action, Map<String, String> input, String session) {
-        var submission = catalog.panel(panel).prepare(action, input);
+        return act(panel, action, input, session, null);
+    }
+
+    public RunHandle act(String panel, String action, Map<String, String> input, String session,
+                         OperationPanel.Reference record) {
+        var submission = catalog.panel(panel).prepare(action, input, record);
         return start(panel + "/" + action, submission.worker(), submission.task(), session);
     }
 

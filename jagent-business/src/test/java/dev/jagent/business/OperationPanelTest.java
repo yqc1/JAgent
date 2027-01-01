@@ -21,6 +21,20 @@ class OperationPanelTest {
         return Map.of("sku", " a-1 ", "reason", "缺失", "amount", "2", "comment", " ");
     }
 
+    @Test void anExplicitRecordFieldMustBeARealTarget() {
+        var builder = OperationPanel.builder("orders","订单").recordField("orderId")
+                .action("check","核对",Tool.Risk.READ,(form,context)->"ok");
+        assertThrows(IllegalArgumentException.class, builder::build);
+        var item = new Item("a","A","","",Map.of("orderId","b"));
+        var panel = builder.field(Field.text("orderId","订单编号",""))
+                .items(()->List.of(item)).build();
+        assertThrows(IllegalArgumentException.class, panel::view);
+        var lookup = builder.lookup(id->item).build();
+        assertThrows(FieldError.class, ()->lookup.prepare("check",Map.of("orderId","a"),new Reference("orders","a")));
+        assertThrows(IllegalArgumentException.class, ()->example((f,c)->"ok")
+                .prepare("save",input(),new Reference("returns","a-1")));
+    }
+
     @Test void freezesInputBeforeApprovalAndRunsExactlyOnce() {
         var count = new AtomicInteger();
         var panel = example((values, ctx) -> {

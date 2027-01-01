@@ -62,7 +62,10 @@ try {
   }
   run(root, ['tests/browser.mjs'], env)
   run(root, ['tests/global-check.mjs'], env)
+  run(root, ['tests/panel-refresh.mjs'], env)
   run(root, ['tests/flow.mjs'], env)
+  run(root, ['tests/broadcast.mjs'], env)
+  run(root, ['tests/messages.mjs'], env)
   run(root, ['tests/widget.mjs'], env)
   run(root, ['tests/recovery.mjs'], env)
   run(root, ['tests/stock.mjs'], env)

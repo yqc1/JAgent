@@ -253,6 +253,45 @@
 .ja .biz-card h3 {
   font-size: 15px;
 }
+.ja .biz-conflict,
+.ja .biz-reload {
+  display: flex;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--amber) 6%, var(--surface));
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ja .biz-reload {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.ja .biz-conflict {
+  flex-direction: column;
+  min-width: 0;
+}
+.ja .biz-conflict b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.ja .biz-conflict b svg {
+  flex-shrink: 0;
+  color: var(--amber);
+}
+.ja .biz-latest {
+  color: var(--body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 9em;
+  overflow: auto;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--amber) 43%, var(--line));
+}
 .ja .bigNum {
   font:
     550 29px/1.25 'Segoe UI',

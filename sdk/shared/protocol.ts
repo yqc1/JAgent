@@ -374,6 +374,8 @@ export interface Panel {
   flow: Record<string, string[]>
   nodeLabels: Fields
   assistant?: string | null
+  /** The host binds this required text field to the selected record's ID. */
+  recordField?: string | null
 }
 export interface PanelView {
   spec: Panel
@@ -499,7 +501,10 @@ export interface ApiMethods {
   ]
   panels: [undefined, Panel[]]
   panel: [{ id: string }, PanelView]
-  act: [{ id: string; action: string; fields: Fields; session?: string }, { id: string }]
+  act: [
+    { id: string; action: string; fields: Fields; session?: string; record?: RecordReference },
+    { id: string },
+  ]
   workers: [undefined, WorkerInfo[]]
   runs: [undefined, RunInfo[]]
   run: [{ id: string }, RunView]

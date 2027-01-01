@@ -148,6 +148,26 @@ class ApiTest {
         assertFalse(denied.contains("蓝牙音箱"));
     }
 
+    @Test void theSelectedOrderAndSubmittedFieldsMustAgreeBeforeARequestCanStart() throws Exception {
+        String path = "/panels/support/actions/open_ticket";
+        var spec = Json.parse(send(req("/panels/support")).body()).get("spec");
+        assertEquals("orderId",spec.path("recordField").asText());
+        var record = Map.of("panelId","support","recordId","JA-1047");
+        var wrong = Map.of("orderId","JA-1046","reason","缺少配件","note","来自另一张单的反馈");
+        var rejected = post(path, Map.of("record",record,"fields",wrong));
+        assertEquals(422,rejected.statusCode());
+        assertEquals("orderId",Json.parse(rejected.body()).path("field").asText());
+        assertFalse(rejected.body().contains("来自另一张单的反馈"));
+        assertEquals(400,post(path, Map.of("record",Map.of("panelId","inventory","recordId","JA-1046"),
+                "fields",wrong)).statusCode());
+        assertTrue(Json.parse(send(req("/runs")).body()).isEmpty());
+        var fields = Map.of("orderId","JA-1047","reason","缺少配件");
+        var accepted = post("/panels/support/actions/review",Map.of("record",record,"fields",fields));
+        assertEquals(202,accepted.statusCode());
+        var result = backend.handle(Json.parse(accepted.body()).path("id").asText()).await();
+        assertTrue(result.requireText().contains("机械键盘"));
+    }
+
     @Test void businessPanelValidatesInputApprovesAndRefreshesIdempotently() throws Exception {
         var panels = Json.parse(send(req("/panels")).body());
         assertEquals(3, panels.size());

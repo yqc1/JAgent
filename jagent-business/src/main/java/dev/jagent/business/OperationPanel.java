@@ -61,7 +61,12 @@ public final class OperationPanel {
     }
 
     public record Spec(String id, String title, String description, List<Field> fields, List<Action> actions,
-                       Map<String, List<String>> flow, Map<String, String> nodeLabels, String assistant) {
+                       Map<String, List<String>> flow, Map<String, String> nodeLabels, String assistant,
+                       String recordField) {
+        public Spec(String id, String title, String description, List<Field> fields, List<Action> actions,
+                    Map<String, List<String>> flow, Map<String, String> nodeLabels, String assistant) {
+            this(id, title, description, fields, actions, flow, nodeLabels, assistant, null);
+        }
         public Spec(String id, String title, String description, List<Field> fields, List<Action> actions,
                     Map<String, List<String>> flow, Map<String, String> nodeLabels) {
             this(id, title, description, fields, actions, flow, nodeLabels, null);
@@ -72,6 +77,9 @@ public final class OperationPanel {
             if (title == null || title.isBlank()) throw new IllegalArgumentException("Missing panel title");
             Objects.requireNonNull(description);
             fields = List.copyOf(fields);
+            if (recordField != null && fields.stream().noneMatch(f -> f.id().equals(recordField)
+                    && f.required() && f.kind() == Kind.TEXT))
+                throw new IllegalArgumentException("Record field must be a required text field");
             actions = List.copyOf(actions);
             var graph = new LinkedHashMap<String, List<String>>();
             flow.forEach((key, deps) -> graph.put(Names.check(key), List.copyOf(deps)));
@@ -117,6 +125,8 @@ public final class OperationPanel {
             var ids = new HashSet<String>();
             for (var item : items) {
                 if (item.id().isBlank() || !ids.add(item.id())) throw new IllegalArgumentException("Invalid or duplicate item id");
+                if (spec.recordField() != null && !item.id().equals(item.values().get(spec.recordField())))
+                    throw new IllegalArgumentException("Record field does not match item id");
             }
         }
     }
@@ -151,7 +161,8 @@ public final class OperationPanel {
 
     private OperationPanel(Builder b) {
         if (b.actions.isEmpty()) throw new IllegalArgumentException("A panel requires at least one action");
-        spec = new Spec(b.id, b.title, b.description, List.copyOf(b.fields.values()), List.copyOf(b.actions.values()), b.flow, b.nodeLabels, b.assistantId);
+        spec = new Spec(b.id, b.title, b.description, List.copyOf(b.fields.values()), List.copyOf(b.actions.values()),
+                b.flow, b.nodeLabels, b.assistantId, b.recordField);
         assistant = b.assistant;
         lookup = b.lookup;
         items = b.items;
@@ -197,9 +208,24 @@ public final class OperationPanel {
 
     /** Bind only after validating and copying input. Resolve the action from the server-owned registry. */
     public Submission prepare(String actionId, Map<String, String> values) {
+        return prepare(actionId, values, null);
+    }
+
+    /** An explicit selection must still resolve to the submitted record. The handler owns authorization. */
+    public Submission prepare(String actionId, Map<String, String> values, Reference selection) {
         var action = spec.actions().stream().filter(a -> a.id().equals(actionId)).findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Unknown panel action"));
         var form = validate(values);
+        if (selection != null) {
+            String key = spec.recordField();
+            if (key == null || !spec.id().equals(selection.panelId()))
+                throw new IllegalArgumentException("Unexpected record reference");
+            if (!selection.recordId().equals(form.get(key)))
+                throw new FieldError(key, "操作目标与所选记录不一致，请重新选择单据");
+            var current = record(selection.recordId());
+            if (!selection.recordId().equals(current.values().get(key)))
+                throw new FieldError(key, "记录已变化，请刷新后重新选择");
+        }
         var arguments = Json.parse(Json.write(form));
         // A malformed panel operation fails before a run or approval is created.
         var bound = bind(action.id(), form);
@@ -296,6 +322,7 @@ public final class OperationPanel {
         private final Map<String, Action> actions = new LinkedHashMap<>();
         private final Map<String, Binding> handlers = new LinkedHashMap<>();
         private String assistantId;
+        private String recordField;
         private Assistant assistant;
         private Function<String, Item> lookup;
 
@@ -304,6 +331,9 @@ public final class OperationPanel {
         public Builder nodeLabels(Map<String, String> labels) { nodeLabels = Map.copyOf(labels); return this; }
         public Builder description(String value) { description = Objects.requireNonNull(value); return this; }
         public Builder items(Supplier<List<Item>> source) { items = Objects.requireNonNull(source); return this; }
+
+        /** Bind this required text field to the selected item's id in record-aware clients. */
+        public Builder recordField(String field) { recordField = Names.check(field); return this; }
 
         public Builder assistant(String worker, Assistant value) {
             assistantId = Names.check(worker);

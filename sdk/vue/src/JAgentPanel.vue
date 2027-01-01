@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
-import type { DraftPatch, Fields, Panel, PanelAction, PanelItem, RunResult } from '../../shared/protocol'
+import type {
+  DraftPatch,
+  Fields,
+  Panel,
+  PanelAction,
+  PanelItem,
+  PanelView,
+  RunResult,
+} from '../../shared/protocol'
+import { amendField, needsReview, recordChanged, serverValue, type Patch } from '../../shared/panel-drafts'
 import { JAgentError } from './client'
 import { useJAgent, type ComponentOptions } from './context'
 import { useResource, useAction, riskNames, sensitive, fieldErrors } from './state'
@@ -23,6 +32,8 @@ const props = defineProps<
 const emit = defineEmits<{
   unavailable: [id: string, status: number]
   select: [item: PanelItem]
+  loaded: [page: PanelView]
+  panelUnavailable: [panelId: string, status: number]
   'update:panelId': [id: string]
   pendingChange: [pending: boolean]
   start: [runId: string, action: PanelAction]
@@ -49,6 +60,12 @@ const {
 } = useResource(
   (signal) => (id.value ? client.call('panel', { id: id.value }, { signal }) : Promise.resolve(undefined)),
   [id],
+  0,
+  (status) => {
+    reconcile(undefined)
+    query.value = ''
+    emit('panelUnavailable', id.value, status)
+  },
 )
 const chosen = ref(''),
   query = ref(''),
@@ -62,7 +79,8 @@ const action = shallowRef<PanelAction>(),
   target = shallowRef<PanelItem>()
 const { busy, failure, perform, reset } = useAction()
 const pending = computed(() => running.value || busy.value)
-const locked = computed(() => pending.value || loading.value)
+const refreshing = computed(() => loading.value || listLoading.value)
+const locked = computed(() => pending.value || refreshing.value || !!error.value || !!listError.value)
 // Lock the host's record selector before awaiting the run ID, even on a slow gateway.
 watch(pending, (value) => emit('pendingChange', value), { flush: 'sync' })
 onBeforeUnmount(() => {
@@ -75,7 +93,11 @@ const item = computed(() => {
   if (!props.values) return items.value[0]
   return undefined
 })
-const missing = computed(() => Boolean((props.recordId ?? chosen.value) && !item.value))
+const missing = computed(() => {
+  const bound = page.value?.spec.recordField
+  if (!item.value) return !!(props.recordId ?? chosen.value) || (!!bound && !props.values)
+  return !!bound && serverValue(item.value, bound) !== item.value.id
+})
 const showList = computed(() => !props.recordId && !props.hideRecords && items.value.length > 0)
 const matches = computed(() =>
   items.value.filter((i) =>
@@ -85,7 +107,24 @@ const matches = computed(() =>
 const fields = computed(() => page.value?.spec.fields ?? [])
 const remoteErrors = ref<Fields>({})
 const errors = computed(() => ({ ...remoteErrors.value, ...fieldErrors(fields.value, values.value) }))
-const drafts = new Map<string, Fields>()
+type Draft = { panel: string; record?: string; initial?: Fields; edits: Patch }
+const drafts = new Map<string, Draft>()
+const edits = shallowRef<Patch>()
+const conflicts = computed(() =>
+  fields.value.filter(({ id }) => needsReview(edits.value?.get(id), sourceValue(id))),
+)
+const blocked = computed(() => locked.value || missing.value || conflicts.value.length > 0)
+const previousInput = shallowRef<Fields>()
+const staleRead = computed(() => {
+  if (!runId.value || running.value || action.value?.risk !== 'READ') return ''
+  if (recordChanged(target.value, item.value)) return '单据已更新，以下是此前的分析'
+  if (
+    previousInput.value &&
+    Object.entries(previousInput.value).some(([key, value]) => values.value[key] !== value)
+  )
+    return '表单已修改，以下是此前的分析'
+  return ''
+})
 const recordKey = computed(() =>
   JSON.stringify([
     id.value,
@@ -94,18 +133,59 @@ const recordKey = computed(() =>
     Object.entries(props.values ?? {}).sort(([a], [b]) => a.localeCompare(b)),
   ]),
 )
+function fixed(field: string) {
+  return (!!item.value && page.value?.spec.recordField === field) || !!props.readonlyFields?.includes(field)
+}
+function initialValue(item: PanelItem | undefined, initial: Fields | undefined, field: string) {
+  return initial && Object.hasOwn(initial, field) ? initial[field] : serverValue(item, field)
+}
 function sourceValue(field: string) {
-  return props.values?.[field] ?? item.value?.values[field] ?? ''
+  if (item.value && page.value?.spec.recordField === field) return item.value.id
+  return initialValue(item.value, props.values, field)
+}
+function remember(patch: Patch) {
+  edits.value = patch
+  if (patch.size)
+    drafts.set(recordKey.value, {
+      panel: id.value,
+      record: item.value?.id,
+      initial: props.values && { ...props.values },
+      edits: patch,
+    })
+  else drafts.delete(recordKey.value)
+}
+// Reconcile off-screen rows too. An edit already saved elsewhere must never reappear later.
+function reconcile(view: PanelView | undefined) {
+  const records = new Map(view?.items.map((row) => [row.id, row]))
+  const keys = new Set(view?.spec.fields.map((f) => f.id))
+  for (const [key, draft] of drafts) {
+    if (draft.panel !== id.value) continue
+    const row = draft.record ? records.get(draft.record) : undefined
+    if (!view || (draft.record ? !row : !draft.initial && records.size > 0)) {
+      drafts.delete(key)
+      continue
+    }
+    const retained = new Map(
+      [...draft.edits].filter(
+        ([field, edit]) =>
+          keys.has(field) &&
+          field !== view.spec.recordField &&
+          initialValue(row, draft.initial, field) !== edit.value,
+      ),
+    )
+    if (retained.size) draft.edits = retained
+    else drafts.delete(key)
+  }
 }
 // A draft is a patch. Server refreshes must update fields that were never edited.
 function fill() {
   remoteErrors.value = {}
-  const patch = drafts.get(recordKey.value)
+  const patch = missing.value ? undefined : drafts.get(recordKey.value)?.edits
+  const usable = new Map([...(patch ?? [])].filter(([key]) => !fixed(key)))
+  if (patch && patch.size !== usable.size) remember(usable)
+  else edits.value = usable
   values.value = Object.fromEntries(
-    fields.value.map(({ id }) => {
-      const edited = patch && Object.hasOwn(patch, id) && !props.readonlyFields?.includes(id)
-      return [id, edited ? patch[id] : sourceValue(id)]
-    }),
+    fields.value.map(({ id }) => [id, usable.get(id)?.value ?? sourceValue(id)]),
   )
 }
 function clear() {
@@ -114,6 +194,7 @@ function clear() {
   submitted.value = false
   runId.value = ''
   action.value = target.value = undefined
+  previousInput.value = undefined
   running.value = false
 }
 function restore() {
@@ -125,7 +206,17 @@ watch(id, () => {
   clear()
 })
 watch([recordKey, () => !!page.value], restore)
-watch([page, () => props.readonlyFields?.join('\0')], fill)
+watch(page, (view) => {
+  if (!view) {
+    fill()
+    return
+  }
+  if (!chosen.value && !props.recordId && !props.values) chosen.value = view.items[0]?.id ?? ''
+  reconcile(view)
+  fill()
+  emit('loaded', view)
+})
+watch(() => props.readonlyFields?.join('\0'), fill)
 watch(
   () => [props.recordId, props.sessionId],
   () => {
@@ -134,16 +225,13 @@ watch(
   },
 )
 function edit(field: string, text: string) {
-  if (locked.value || props.readonlyFields?.includes(field) || !fields.value.some((f) => f.id === field))
-    return
+  applyEdit(field, text, false)
+}
+function applyEdit(field: string, text: string, keep: boolean) {
+  if (locked.value || missing.value || fixed(field) || !fields.value.some((f) => f.id === field)) return
   remoteErrors.value = {}
   values.value[field] = text
-  const key = recordKey.value
-  const patch: Fields = drafts.get(key) ?? Object.create(null)
-  if (text === sourceValue(field)) delete patch[field]
-  else patch[field] = text
-  if (Object.keys(patch).length) drafts.set(key, patch)
-  else drafts.delete(key)
+  remember(amendField(edits.value, field, sourceValue(field), text, keep))
 }
 function change(event: Event, field: string) {
   edit(field, (event.target as HTMLInputElement).value)
@@ -163,8 +251,7 @@ function resetFields() {
 }
 function submit(selected: PanelAction) {
   const op = page.value?.spec.actions.find((a) => a.id === selected.id)
-  if (!op || locked.value || missing.value || op.risk === 'DENY' || props.disabledActions?.includes(op.id))
-    return
+  if (!op || blocked.value || op.risk === 'DENY' || props.disabledActions?.includes(op.id)) return
   submitted.value = true
   remoteErrors.value = {}
   if (Object.keys(errors.value).length) {
@@ -174,12 +261,23 @@ function submit(selected: PanelAction) {
     return
   }
   const fields = Object.fromEntries(Object.entries(values.value).map(([k, v]) => [k, v.trim()]))
+  const bound = page.value?.spec.recordField
+  const record = bound && item.value ? { panelId: id.value, recordId: item.value.id } : undefined
+  if (bound && record && fields[bound] !== record.recordId) {
+    remoteErrors.value = { [bound]: '操作目标与所选记录不一致，请重新选择单据' }
+    return
+  }
   target.value = item.value
+  previousInput.value = { ...values.value }
   action.value = op
   runId.value = ''
   void perform(
     (signal) =>
-      client.call('act', { id: id.value, action: op.id, fields, session: props.sessionId }, { signal }),
+      client.call(
+        'act',
+        { id: id.value, action: op.id, fields, session: props.sessionId, record },
+        { signal },
+      ),
     (run) => {
       runId.value = run.id
       running.value = true
@@ -223,8 +321,8 @@ function canFill(recordId: string, field: string, value: string, expected?: stri
   if (
     current === undefined ||
     !definition ||
-    locked.value ||
-    props.readonlyFields?.includes(field) ||
+    blocked.value ||
+    fixed(field) ||
     (expected !== undefined && current !== expected) ||
     typeof value !== 'string' ||
     value.length > 16000
@@ -256,24 +354,27 @@ function patchDraft(recordId: string, changes: readonly DraftPatch[], reverse = 
     seen.add(change.field)
     entries.push([change.field, value])
   }
-  const patch: Fields = Object.assign(Object.create(null), drafts.get(recordKey.value))
+  let patch: Patch = edits.value ?? new Map()
   for (const [field, value] of entries) {
-    if (value === sourceValue(field)) delete patch[field]
-    else patch[field] = value
+    patch = amendField(patch, field, sourceValue(field), value)
   }
-  if (Object.keys(patch).length) drafts.set(recordKey.value, patch)
-  else drafts.delete(recordKey.value)
+  remember(patch)
   remoteErrors.value = {}
   values.value = { ...values.value, ...Object.fromEntries(entries) }
   return true
+}
+// An explicit host refresh may carry newer information than an in-flight read.
+// useResource aborts the previous read and ignores late results from host bridges.
+async function refreshPanel() {
+  if (pending.value) return
+  if (id.value) await refresh()
+  else await loadPanels()
 }
 defineExpose({
   patchDraft,
   draftValue,
   setDraftField,
-  refresh: async () => {
-    if (!locked.value) await refresh()
-  },
+  refresh: refreshPanel,
   reset: () => {
     if (!locked.value) resetFields()
   },
@@ -289,7 +390,7 @@ defineExpose({
           :value="id"
           class="jg-select jg-heading-select"
           aria-label="选择业务面板"
-          :disabled="locked"
+          :disabled="pending || refreshing || !!listError"
           @change="switchPanel"
         >
           <option v-for="p in panels" :key="p.id" :value="p.id">{{ p.title }}</option>
@@ -303,8 +404,8 @@ defineExpose({
         class="jg-btn jg-icon-btn"
         title="刷新面板"
         aria-label="刷新面板"
-        :disabled="loading || locked"
-        @click="id ? refresh() : loadPanels()"
+        :disabled="refreshing || pending"
+        @click="refreshPanel"
       >
         <Icon name="refresh" />
       </button>
@@ -320,7 +421,7 @@ defineExpose({
     <div v-if="page" :class="showList ? 'jg-split' : 'jg-stack'">
       <div v-if="showList" class="jg-list">
         <input
-          v-if="items.length > 4"
+          v-if="items.length > 4 || query"
           v-model="query"
           class="jg-input"
           aria-label="查找单据"
@@ -394,7 +495,7 @@ defineExpose({
                   v-if="field.kind === 'CHOICE'"
                   class="jg-select"
                   :value="values[field.id] ?? ''"
-                  :disabled="locked || readonlyFields?.includes(field.id)"
+                  :disabled="locked || fixed(field.id)"
                   :aria-label="field.label"
                   :aria-required="field.required"
                   :aria-invalid="submitted && !!errors[field.id]"
@@ -410,7 +511,7 @@ defineExpose({
                   rows="3"
                   maxlength="16000"
                   :value="values[field.id]"
-                  :readonly="readonlyFields?.includes(field.id)"
+                  :readonly="fixed(field.id)"
                   :disabled="locked"
                   :placeholder="field.hint"
                   :aria-label="field.label"
@@ -423,7 +524,7 @@ defineExpose({
                   v-else
                   class="jg-input"
                   :value="values[field.id]"
-                  :readonly="readonlyFields?.includes(field.id)"
+                  :readonly="fixed(field.id)"
                   :disabled="locked"
                   :type="field.kind === 'DATE' ? 'date' : 'text'"
                   :inputmode="
@@ -452,6 +553,45 @@ defineExpose({
               </label>
             </div>
           </slot>
+          <div
+            v-for="field in conflicts"
+            :key="field.id"
+            class="jg-field-review jg-stack jg-tight"
+            role="group"
+            :aria-label="field.label + '变更'"
+          >
+            <strong class="jg-row" role="status"
+              ><Icon name="info" />{{ field.label }}已更新，请核对后再操作</strong
+            >
+            <div class="jg-compare-values">
+              <div>
+                <span class="jg-note">最新值</span>
+                <div>{{ sourceValue(field.id) || '（空）' }}</div>
+              </div>
+              <div>
+                <span class="jg-note">我的输入</span>
+                <div>{{ values[field.id] || '（空）' }}</div>
+              </div>
+            </div>
+            <div class="jg-row jg-wrap">
+              <button
+                type="button"
+                class="jg-btn jg-stroke"
+                :disabled="locked"
+                @click="edit(field.id, sourceValue(field.id))"
+              >
+                采用最新值
+              </button>
+              <button
+                type="button"
+                class="jg-btn jg-stroke"
+                :disabled="locked"
+                @click="applyEdit(field.id, values[field.id], true)"
+              >
+                保留我的输入
+              </button>
+            </div>
+          </div>
           <details v-if="Object.keys(page.spec.flow ?? {}).length" class="jg-details">
             <summary>处理流程</summary>
             <div v-for="(deps, node) in page.spec.flow" :key="node" class="jg-note">
@@ -461,7 +601,7 @@ defineExpose({
               }}
             </div>
           </details>
-          <slot name="actions" :actions="page.spec.actions" :submit="submit" :disabled="locked">
+          <slot name="actions" :actions="page.spec.actions" :submit="submit" :disabled="blocked">
             <div class="jg-row jg-wrap jg-actions">
               <button type="button" class="jg-btn" :disabled="locked" @click="resetFields">重置</button
               ><span class="jg-grow" />
@@ -471,7 +611,7 @@ defineExpose({
                 type="button"
                 class="jg-btn"
                 :class="sensitive(op.risk) ? 'jg-primary' : 'jg-soft'"
-                :disabled="locked || op.risk === 'DENY' || disabledActions?.includes(op.id)"
+                :disabled="blocked || op.risk === 'DENY' || disabledActions?.includes(op.id)"
                 :title="riskNames[op.risk]"
                 @click="submit(op)"
               >
@@ -485,6 +625,9 @@ defineExpose({
           {{ Object.values(remoteErrors)[0] }}
         </div>
         <Message :error="failure" />
+        <div v-if="staleRead" class="jg-row jg-field-review" role="status">
+          <Icon name="info" />{{ staleRead }}。请重新核对后再采用。
+        </div>
         <JAgentRun
           v-if="runId"
           :key="runId"

@@ -173,7 +173,7 @@ public final class LocalApi implements AutoCloseable {
                     var body = body(x);
                     var inputs = dev.jagent.business.OperationPanel.fields(body.path("fields"));
                     var session = body.hasNonNull("session") ? required(body, "session") : null;
-                    var handle = backend.act(id, Names.check(parts[3]), inputs, session);
+                    var handle = backend.act(id, Names.check(parts[3]), inputs, session, recordReference(body));
                     x.getResponseHeaders().set("Location", "/v1/runs/" + handle.id());
                     reply(x, 202, Map.of("id", handle.id()));
                     return;
