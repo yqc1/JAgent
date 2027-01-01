@@ -6,13 +6,20 @@ import { retainedRun } from './auto-team'
 import { AgentArt } from './AgentArt'
 import { useDesk } from './controller'
 import { CrewScene } from './CrewScene'
+import { ChatOffice } from './office/ChatOffice'
 import { crewReport, routeFor } from './crew-motion'
 import { localTool } from './local-capabilities'
 import type { AutoStep, StepStatus } from './auto-team'
 import './styles/crew.css'
 import './styles/crew-motion.css'
 
-export type WorkPanel = { target: HTMLDivElement | null; toggle: () => void }
+export type CrewView = { selected?: string; showMore?: boolean; night?: boolean }
+export type WorkPanel = {
+  target: HTMLDivElement | null
+  toggle: () => void
+  office?: CrewView
+  setOffice: (view?: CrewView) => void
+}
 type Actions = { stop: () => void; take?(): void; busy: boolean; approvalFor?: (step: string) => string }
 
 const statuses: Record<StepStatus, [string, string]> = {
@@ -206,10 +213,15 @@ export function AutoProgress({
   const { crewMotion, theme } = useDesk()
   const [hovered, highlight] = useState(-1)
   const { visible, observe } = useSurface()
-  const [view, setView] = useState<{ selected?: string; showMore?: boolean }>({})
+  const [graph, setGraph] = useState<CrewView>({})
+  const view = panel?.office ?? graph
   const { selected, showMore = false } = view
-  const updateView = (changes: typeof view) => setView({ ...view, ...changes })
-  const [history, unfold] = useState(reveal)
+  const updateView = (changes: CrewView) => {
+    const next = { ...view, ...changes }
+    if (panel?.office) panel.setOffice(next)
+    else setGraph(next)
+  }
+  const [history, unfold] = useState(reveal || !!panel?.office)
   const panelHead = useRef<HTMLButtonElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const wasSplit = useRef(false)
@@ -230,7 +242,7 @@ export function AutoProgress({
         : more.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
       tab?.focus({ preventScroll: true })
     }
-    if (target === 'view') mission.current?.scrollIntoView({ block: 'nearest' })
+    if (target === 'view' || panel?.office) mission.current?.scrollIntoView({ block: 'nearest' })
     if (target !== 'view') more.current?.scrollIntoView({ block: 'nearest' })
   })
   useEffect(() => {
@@ -366,6 +378,23 @@ export function AutoProgress({
           </b>
         )}
         <div className="r crew-menu">
+          {panel && (
+            <button
+              type="button"
+              className="crew-details crew-office-toggle"
+              aria-label="本轮办公室"
+              aria-pressed={!!panel.office}
+              title={panel.office ? '返回本轮分工图' : '在办公室查看本轮分工'}
+              onClick={() => {
+                navigate.current = 'view'
+                if (panel.office) setGraph(panel.office)
+                panel.setOffice(panel.office ? undefined : graph)
+              }}
+            >
+              <Icon name={panel.office ? 'flow' : 'cube'} />
+              {panel.office ? '分工图' : '办公室'}
+            </button>
+          )}
           {phase !== 'quiet' && <MotionToggle />}
           <button
             type="button"
@@ -391,52 +420,68 @@ export function AutoProgress({
           )}
         </div>
       </div>
-      <div className="constellation" ref={observe} data-count={tasks.length}>
-        <CrewScene
-          lanes={lanes}
-          animate={animate}
-          dark={theme === 'dark'}
-          highlighted={hovered < 0 ? selectedIndex : hovered}
+      {panel?.office ? (
+        <ChatOffice
+          tasks={tasks}
+          live={live && !interrupted}
+          playing={crewMotion.enabled && phase !== 'quiet'}
+          done={done}
+          lead={mainStatus}
+          night={!!view.night}
+          toggleNight={() => updateView({ night: !view.night })}
+          selected={showMore ? current.id : undefined}
+          describe={description}
+          choose={(t) => (t.id === current.id && showMore ? expand(false) : choose(t))}
+          observe={observe}
         />
-        <button
-          type="button"
-          className="crew-node node-main"
-          onClick={() => expand(!showMore)}
-          aria-expanded={showMore}
-          title="查看主 Agent 的分工"
-        >
-          <Orb index={0} />
-          <strong>主 Agent</strong>
-          <small>{mainStatus}</small>
-        </button>
-        <div className="crew-workers">
-          {tasks.map((t, i) => {
-            const status = description(t)
-            return (
-              <button
-                type="button"
-                key={t.id}
-                className="crew-node crew-worker"
-                title={t.title + ' · ' + status + (t.after.length ? ' · 依赖 ' + dependencies(t) : '')}
-                aria-pressed={i === selectedIndex}
-                data-state={t.status}
-                data-approval={t.status === 'running' && !!t.awaiting}
-                data-route={lanes[i]}
-                onMouseEnter={() => highlight(i)}
-                onMouseLeave={() => highlight(-1)}
-                onFocus={() => highlight(i)}
-                onBlur={() => highlight(-1)}
-                onClick={() => (i === selectedIndex ? expand(false) : choose(t))}
-              >
-                <Orb index={i + 1} step={t} />
-                <strong className="clip">{t.title}</strong>
-                <small className="clip">{status}</small>
-                <Icon name={i === selectedIndex ? 'down' : 'right'} size={13} />
-              </button>
-            )
-          })}
+      ) : (
+        <div className="constellation" ref={observe} data-count={tasks.length}>
+          <CrewScene
+            lanes={lanes}
+            animate={animate}
+            dark={theme === 'dark'}
+            highlighted={hovered < 0 ? selectedIndex : hovered}
+          />
+          <button
+            type="button"
+            className="crew-node node-main"
+            onClick={() => expand(!showMore)}
+            aria-expanded={showMore}
+            title="查看主 Agent 的分工"
+          >
+            <Orb index={0} />
+            <strong>主 Agent</strong>
+            <small>{mainStatus}</small>
+          </button>
+          <div className="crew-workers">
+            {tasks.map((t, i) => {
+              const status = description(t)
+              return (
+                <button
+                  type="button"
+                  key={t.id}
+                  className="crew-node crew-worker"
+                  title={t.title + ' · ' + status + (t.after.length ? ' · 依赖 ' + dependencies(t) : '')}
+                  aria-pressed={i === selectedIndex}
+                  data-state={t.status}
+                  data-approval={t.status === 'running' && !!t.awaiting}
+                  data-route={lanes[i]}
+                  onMouseEnter={() => highlight(i)}
+                  onMouseLeave={() => highlight(-1)}
+                  onFocus={() => highlight(i)}
+                  onBlur={() => highlight(-1)}
+                  onClick={() => (i === selectedIndex ? expand(false) : choose(t))}
+                >
+                  <Orb index={i + 1} step={t} />
+                  <strong className="clip">{t.title}</strong>
+                  <small className="clip">{status}</small>
+                  <Icon name={i === selectedIndex ? 'down' : 'right'} size={13} />
+                </button>
+              )
+            })}
+          </div>
         </div>
-      </div>
+      )}
       {showMore && details}
       <div className="flight-note">
         <span className="progress-note">

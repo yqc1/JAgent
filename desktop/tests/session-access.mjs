@@ -170,6 +170,19 @@ await personalWindow(async (ui) => {
       .locator('.auto-progress[data-phase="quiet"] .crew-worker[data-approval="true"][data-route="still"]')
       .waitFor()
     await snap('access-employee-approval')
+    await click('本轮办公室')
+    await page.locator('.chat-office .office-pin').filter({ hasText: '等你批准' }).waitFor()
+    await snap('access-office-approval')
+    await click('查看审批')
+    await page.waitForFunction(() => {
+      const active = document.activeElement
+      const reader = document.querySelector('.chat-reader').getBoundingClientRect()
+      return active?.matches('.approval-card') && active.getBoundingClientRect().top >= reader.top - 1
+    })
+    assert.equal(await page.locator('.approval-card').count(), 1)
+    await button('拒绝').waitFor()
+    await snap('access-office-request')
+    await click('本轮办公室')
     await set('请求批准', '完全访问')
     await page
       .locator('.turn-grant')
@@ -183,17 +196,28 @@ await personalWindow(async (ui) => {
       .locator('.auto-progress[data-phase="quiet"] .crew-worker[data-state="denied"][data-route="still"]')
       .waitFor()
     await snap('access-denied')
+    await click('本轮办公室')
+    await page.locator('.chat-office .office-pin[data-state="denied"]').waitFor()
     await page.locator('.turn-grant').waitFor({ state: 'hidden' })
-    await click('新会话')
-    await access('请求批准').waitFor()
-    await send('检查环境')
-    await button('拒绝').waitFor()
-    await field('会话输入').fill('保留后续安排')
-    await click('停止本轮任务')
-    await button('拒绝').waitFor({ state: 'hidden' })
-    await button('运行').waitFor()
-    assert.equal(await field('会话输入').inputValue(), '保留后续安排')
-    assert.equal(await page.evaluate(async () => (await window.jagent.call('runs'))[0].status), 'CANCELLED')
+    for (const stop of ['停止本轮任务', '停止协作']) {
+      await click('新会话')
+      await access('请求批准').waitFor()
+      await send('检查环境')
+      await button('拒绝').waitFor()
+      await field('会话输入').fill('保留后续安排')
+      if (stop === '停止协作') {
+        await click('本轮办公室')
+        await page.locator('.chat-office .office-pin').filter({ hasText: '等你批准' }).waitFor()
+      }
+      await click(stop)
+      await button('拒绝').waitFor({ state: 'hidden' })
+      await button('运行').waitFor()
+      assert.equal(await field('会话输入').inputValue(), '保留后续安排')
+      assert.equal(await page.evaluate(async () => (await window.jagent.call('runs'))[0].status), 'CANCELLED')
+    }
+    console.log(
+      'PASS · approval jump selects the original request, denial and both stop controls preserve user decisions',
+    )
     assert.deepEqual(failures, [])
     assert(existsSync(file))
     ui = await ui.reopen()

@@ -20,7 +20,7 @@ Extract the full ZIP and run `JAgent\JAgent.exe`. It includes Java, Electron and
 ## Open your first workspace
 
 1. [Sign in through your browser](docs/images/desktop-signin.png). Click **通过 GitHub 网页登录**, review the [CLI permissions](docs/github.md#english), then paste the one-time code on `github.com/login/device`. You can also reuse a signed-in GitHub CLI account.
-2. [Choose a provider](docs/images/desktop-provider.png) and enter **your own API key**. Choose DeepSeek, OpenAI, Anthropic or a compatible endpoint. Enter a model ID or fetch the available models.
+2. On the [model setup screen](docs/images/desktop-provider.png), try **体验办公室** to explore a local example before entering a key. For your own tasks, choose DeepSeek, OpenAI, Anthropic or a compatible endpoint, enter **your own API key**, then enter a model ID or fetch the available models.
 3. Click **验证并进入工作台** to verify the model and enter. This sends one short request that may incur charges. The key is encrypted locally for your GitHub profile. [Sign-in and storage](docs/github.md)
 4. Send your first message to the **main agent** on the [chat home screen](docs/images/desktop-start.png). Use Ctrl+Enter to send. Switch models independently in the composer.
 5. Ask for an assistant in your own words or create one in **我的员工**. Review its name, duties and instructions before confirming. The desktop UI is currently in Chinese.
@@ -44,6 +44,12 @@ Extract the full ZIP and run `JAgent\JAgent.exe`. It includes Java, Electron and
 **Full access lets terminal commands run as your OS user.** They can affect files outside the folder and use the network. Full access requires confirmation, follows only this chat's main agent and assigned employees, and resets for a new chat, a fork or a restarted app. Employee creation, MCP and website actions keep their own checks.
 
 The model receives your request and relevant context. Tool calls may send file excerpts, paths and other results to the selected provider. Keep secrets out of prompts and workspaces. [Security and storage](SECURITY.md) · [Verification](docs/verification.md)
+
+## Follow a chat or board from the office
+
+In personal chat, select **办公室** on the delegation card. Pick a workstation to see who the employee is waiting for and follow an upstream name to its report. Select **分工图** to return. Both views show the same turn, including when you reopen a conversation.
+
+For ongoing assignments, open **协作看板** (**协作** in business workspaces) and select **办公室**. Use **交接回放** to open the exact artifact version a teammate received. The **记忆** tab lets the owner save a note for the next dispatch and inspect the sources used on the last one. See the [board API](docs/collaboration.md#任务记忆与交接记录).
 
 ## Check a claim against the original evidence
 

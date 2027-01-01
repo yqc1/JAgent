@@ -2,7 +2,7 @@ import { formatApproval } from '../../sdk/shared/approval'
 import { runProblem } from '../shared/provider-errors'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { localTool } from './local-capabilities'
-import { AutoProgress, type WorkPanel } from './AutoProgress'
+import { AutoProgress, type CrewView, type WorkPanel } from './AutoProgress'
 import {
   chatWindow,
   leadAwaiting,
@@ -638,6 +638,10 @@ function FirstActions({
           <b>{empty ? '创建第一位员工' : '查看我的员工'}</b>
         </button>
       )}
+      <button type="button" onClick={() => setModal({ kind: 'officePreview' })}>
+        <Icon name="cube" size={16} />
+        <b>体验办公室</b>
+      </button>
       <button type="button" aria-label="本地任务" onClick={() => setModal({ kind: 'local', chatKey })}>
         <Icon name="folder" size={19} />
         <b>本地任务</b>
@@ -739,6 +743,8 @@ export function Chat() {
   )
   const [rail, attachRail] = useState<HTMLDivElement | null>(null)
   const [split, show] = useState<number>()
+  // A live run and its saved report use the same turn index. Mount at most one scene in this chat.
+  const [office, setOffice] = useState<{ turn: number; view: CrewView }>()
   // Keep a just-finished collaboration visible. Restoring an old chat stays compact.
   const [revealTeam, reveal] = useState<number>()
   const active = runs.find((r) => r.session === sessionId && running(r))
@@ -876,6 +882,8 @@ export function Chat() {
   const panelFor = (id: number): WorkPanel => ({
     target: split === id ? rail : null,
     toggle: () => show(split === id ? undefined : id),
+    office: office?.turn === id ? office.view : undefined,
+    setOffice: (view) => setOffice(view && { turn: id, view }),
   })
   async function submit() {
     if (!draft.trim() || submitting || !worker || pendingMention || readback) return
@@ -896,6 +904,7 @@ export function Chat() {
     }
     if (!note) return
     show(undefined)
+    setOffice(undefined)
     markSent(chatKey, { request: note })
     try {
       const result = await api.call('start', {

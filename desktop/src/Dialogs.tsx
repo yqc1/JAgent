@@ -13,9 +13,10 @@ import { AssignmentDialog } from './Assignment'
 import { RunDialog } from './Runs'
 import { ModelSettings } from './ModelSettings'
 import { LocalTasks } from './LocalTasks'
+import { OfficePreview } from './office/OfficePreview'
 
 export function Dialogs() {
-  const { modal } = useDesk()
+  const { modal, setModal } = useDesk()
   if (!modal) return null
   switch (modal.kind) {
     case 'person':
@@ -44,6 +45,8 @@ export function Dialogs() {
       return <ModelSettings />
     case 'local':
       return <LocalTasks />
+    case 'officePreview':
+      return <OfficePreview close={() => setModal(null)} />
     case 'roster':
       return <Roster />
     case 'search':

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { transfers } from './office/state'
 import type { Address, Post, PostKind } from '../shared/contracts'
 import { audienceChanges, broadcastAudience, draftAudience, type Recipient } from '../../sdk/shared/broadcast'
 import { Broadcast } from './Broadcast'
@@ -21,8 +22,18 @@ import {
 } from './model'
 import { Button, cx, Empty, Face, FileRow, Hit, IB, Icon, Options, Pill, Select, time } from './ui'
 
-export function MessageRow({ m, full = false, mini = false }: { m: Post; full?: boolean; mini?: boolean }) {
-  const { board, library, label, addr, openFile, message, inspect, showPost } = useDesk()
+export function MessageRow({
+  m,
+  full = false,
+  mini = false,
+  replayable = false,
+}: {
+  m: Post
+  full?: boolean
+  mini?: boolean
+  replayable?: boolean
+}) {
+  const { board, library, label, addr, openFile, message, inspect, showPost, replayTransfer } = useDesk()
   const file = board.files.find((f) => f.id === m.file)
   const quote = board.messages.find((v) => v.id === m.quote)
   const waiting = taskBy(board, m.from.id)?.pendingQuestion
@@ -135,8 +146,19 @@ export function MessageRow({ m, full = false, mini = false }: { m: Post; full?: 
             </Hit>
           )}
           <p className="wrap">{m.text}</p>
-          <div className="r">
+          <div className="r wrap">
             {attachment}
+            {replayable && (
+              <Hit
+                icon="cube"
+                className="textbtn post-replay"
+                size={14}
+                aria-label={'在办公室回放 ' + m.id}
+                onClick={() => replayTransfer(m.id)}
+              >
+                办公室回放
+              </Hit>
+            )}
             <small>{m.id}</small>
             {m.to === 'all' && <small>送达 {m.audience.length} 位成员</small>}
             <span className="end">{action}</span>
@@ -468,6 +490,7 @@ export function Feed({ full = false }: { full?: boolean }) {
     transferJump,
     setTransferJump,
   } = useDesk()
+  const playback = useMemo(() => new Set(full ? transfers(board).map((h) => h.id) : []), [board, full])
   useLayoutEffect(() => {
     if (!full || !transferJump) return
     const post = document.getElementById(transferJump.id)
@@ -551,7 +574,7 @@ export function Feed({ full = false }: { full?: boolean }) {
         <div className="feed-content box-scroll" key={feedTab + filter}>
           {feedTab === 'messages' ? (
             posts.length ? (
-              posts.map((m) => <MessageRow key={m.id} m={m} full={full} />)
+              posts.map((m) => <MessageRow key={m.id} m={m} full={full} replayable={playback.has(m.id)} />)
             ) : (
               <Empty title="还没有消息" />
             )

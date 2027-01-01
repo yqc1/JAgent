@@ -25,6 +25,86 @@ const final =
   '**建议先确认未来一年的平均席位数。**\n\n如果平均超过 24 人，选择年付。按 30 人计算，全年可节省 7,200 元。若人数波动较大，先确认退款条款再决定。'
 const calls = []
 const errors = []
+
+// The office is another view of this turn. Switching views must not start a
+// run, move the work onto a board or replay the provider requests.
+async function checkOffice({ page, resize, snap }, live, restore = false) {
+  const snapshot = () =>
+    page.evaluate(async () => ({
+      runs: (await window.jagent.call('runs')).map(({ id, status }) => [id, status]),
+      boards: (await window.jagent.call('boards')).boards,
+    }))
+  const count = calls.length
+  const before = await snapshot()
+  assert.ok(before.boards.some((b) => b.id === (live ? 'welcome' : 'unrelated')))
+  const card = page.locator('.auto-progress')
+  const toggle = card.getByRole('button', { name: '本轮办公室', exact: true })
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  await toggle.click()
+  const stage = card.locator('.chat-office .office-stage[data-renderer]')
+  await stage.waitFor()
+  if (restore) {
+    const lost = await stage.locator('canvas').evaluate((el) => {
+      const ext = el.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+      ext?.loseContext()
+      return !!ext
+    })
+    if (lost || (await stage.getAttribute('data-renderer')) === 'still') {
+      await card.locator('.office-stage[data-renderer="still"] img').waitFor()
+      assert.equal(await card.getByRole('button', { name: '复位视角' }).count(), 0)
+      console.log('PASS · restored office retains accessible employee reports after WebGL fallback')
+    }
+  }
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
+  assert.equal(await card.locator('.crew-node:visible').count(), 0)
+  assert.deepEqual(
+    await stage
+      .locator('.office-pin')
+      .evaluateAll((pins) => pins.map(({ dataset }) => [dataset.task, dataset.state]).sort()),
+    [
+      ['t1', live ? 'running' : 'done'],
+      ['t2', live ? 'running' : 'done'],
+      ['t3', live ? 'waiting' : 'done'],
+    ],
+  )
+  if (live) {
+    await snap('auto-office-live')
+    await resize(860, 600)
+    assert(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    await snap('auto-office-small')
+  }
+  await stage.locator('.office-pin[data-task="t3"]').click()
+  const detail = card.locator('.crew-detail')
+  await detail.getByText(live ? '等待 成本分析师、风险专员 的交付' : replies[2], { exact: true }).waitFor()
+  if (live) {
+    await page.waitForFunction(() => {
+      const reader = document.querySelector('.chat-reader').getBoundingClientRect()
+      const mission = document.querySelector('.mission').getBoundingClientRect()
+      return mission.bottom <= reader.bottom + 1 && mission.top >= reader.top - 1
+    })
+    await snap('auto-office-waiting')
+  } else {
+    await snap(restore ? 'auto-office-restored' : 'auto-office-results')
+    const tab = card.locator('.crew-tabs').getByRole('button', { name: '交付复核员' })
+    for (const [i, name] of ['成本分析师', '风险专员'].entries()) {
+      const upstream = detail.getByRole('button', { name: '查看上游分工 ' + name })
+      await upstream.focus()
+      await page.keyboard.press('Enter')
+      await detail.getByText(replies[i], { exact: true }).waitFor()
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), name)
+      await tab.click()
+      await detail.getByText(replies[2], { exact: true }).waitFor()
+    }
+  }
+  await card.getByRole('button', { name: '收起详情' }).click()
+  await toggle.click()
+  await card.locator('.crew-worker').nth(2).waitFor()
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  assert.equal(await card.locator('.chat-office:visible').count(), 0)
+  assert.deepEqual(await snapshot(), before)
+  assert.equal(calls.length, count)
+}
+
 const release = Promise.withResolvers()
 const synthesis = Promise.withResolvers()
 let slow = 0
@@ -230,7 +310,7 @@ try {
     'PASS · directed links, system and explicit motion choices, pause without cancellation, panel keyboard focus',
   )
   await card.locator('.crew-node').first().waitFor()
-  await resize(860, 600)
+  await checkOffice(ui, true)
   await page.waitForFunction(() => {
     const progress = document.querySelector('.auto-progress')?.getBoundingClientRect()
     const reader = document.querySelector('.chat-reader')?.getBoundingClientRect()
@@ -243,6 +323,13 @@ try {
     .locator('.auto-progress[data-phase="collecting"] .crew-worker[data-route="return"]')
     .nth(2)
     .waitFor()
+  const office = card.getByRole('button', { name: '本轮办公室' })
+  await office.click()
+  const stage = card.locator('.office-stage[data-renderer]')
+  await stage.waitFor()
+  const capable = (await stage.getAttribute('data-renderer')) === '3d'
+  if (capable) await click('切换到夜晚')
+  await stage.locator('[data-task="t3"]').click()
   synthesis.resolve()
   await page.locator('.agent-chat').getByText('建议先确认未来一年的平均席位数。', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
@@ -254,6 +341,14 @@ try {
   assert.equal(latest.usage.toolCalls, 1)
   await resize(1334, 852)
   await card.locator('details[open]').waitFor()
+  await stage.locator('[data-task="t3"][aria-pressed="true"]').waitFor()
+  await card.locator('.crew-result').getByText(replies[2], { exact: true }).waitFor()
+  await card.getByText('员工交付', { exact: true }).waitFor()
+  if (capable) await card.getByRole('button', { name: '切换到落日' }).waitFor()
+  await snap('auto-office-finished')
+  await card.getByRole('button', { name: '收起详情' }).click()
+  await office.click()
+  console.log('PASS · saved report keeps the selected worker and lighting through synthesis')
   await card.locator('.crew-worker[data-route="delivered"]').nth(2).waitFor()
   await card.locator('.crew-node[data-state="done"]').nth(2).waitFor()
   await card.locator('summary').click()
@@ -264,6 +359,10 @@ try {
   await card.locator('.crew-worker').first().click()
   await card.getByText(replies[0], { exact: true }).waitFor()
   await snap('auto-result')
+  await page.evaluate(() =>
+    window.jagent.call('create', { id: 'unrelated', title: '独立看板', template: 'blank' }),
+  )
+  await checkOffice(ui, false)
   await click('暂停协作动效')
   assert.equal(await card.getAttribute('data-motion'), 'off')
   await click('自动协作')
@@ -301,7 +400,9 @@ try {
   await ui.page.locator('.auto-progress summary').click()
   await ui.page.locator('.auto-progress .crew-node[data-state="done"]').nth(2).waitFor()
   assert.equal(await ui.page.locator('.auto-progress .crew-node[data-state="done"]').count(), 3)
+  await checkOffice(ui, false, true)
   assert.equal(calls.length, 7)
+  console.log('PASS · live, completed and restored chat offices leave runs and boards unchanged')
   console.log('PASS · restored reports without replaying any tasks')
 } catch (error) {
   console.error(

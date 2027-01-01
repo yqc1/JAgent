@@ -584,6 +584,14 @@
 .ja .provider-form h1 {
   font-size: 28px;
 }
+.ja .provider-heading {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ja .provider-heading .access-link {
+  flex: none;
+  gap: 6px;
+}
 .ja .provider-form .access-fields {
   gap: 15px;
 }

@@ -37,6 +37,7 @@ export type Overlay =
       kind: 'new' | 'search' | 'settings' | 'models' | 'roster' | 'templates'
     }
   | { kind: 'local'; chatKey?: string }
+  | { kind: 'officePreview' }
   | { kind: 'assign'; task?: string; role?: string; preset?: number }
   | {
       kind: 'web'
@@ -161,7 +162,7 @@ function initialTask(view: View) {
 }
 type CrewMotion = 'system' | 'on' | 'off'
 
-function useCrewMotion() {
+export function useCrewMotion() {
   const reduced = useMedia('(prefers-reduced-motion: reduce)')
   const [preference, set] = useState<CrewMotion>(() => {
     const saved = localStorage.getItem('crew-motion')
@@ -252,6 +253,9 @@ export function useWorkbench(props: Props, initial: Initial) {
   const [modal, setModal] = useState<Overlay | null>(null)
   const [selected, setSelected] = useState(() => resume?.memoryTask ?? initialTask(view))
   const [inspection, setInspection] = useState(0)
+  const [officeExpanded, setOfficeExpanded] = useState(false)
+  // A single navigation between the full message feed and a board's office.
+  // Message IDs are only unique within that board.
   const [transferJump, setTransferJump] = useState<{ board: string; id: string; channel: string }>()
   // Drafts are transient. Never put an unsaved note in local storage or a worker input.
   const [memoryDrafts, setMemoryDrafts] = useState(() =>
@@ -632,6 +636,11 @@ export function useWorkbench(props: Props, initial: Initial) {
     setFeedTab('messages')
     setTransferJump({ board: board.id, id, channel })
   }
+  function replayTransfer(id: string) {
+    go('team')
+    setOfficeExpanded(false)
+    setTransferJump({ board: board.id, id, channel: filter })
+  }
   function inspect(id: string, next: Inspector = 'summary', trigger?: HTMLElement) {
     origin.current =
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
@@ -647,6 +656,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     go('panel')
   }
   function message(to: string, quote?: string, full = false) {
+    setOfficeExpanded(false)
     setDestination(destinationFor(board, to, quote))
     setFeedTab('messages')
     if (full || page !== 'team') go('messages')
@@ -670,6 +680,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     setModal({ kind: 'assign', task: t?.id, role })
   }
   function enter(next: View) {
+    setOfficeExpanded(false)
     update(next, true)
     setSelected(initialTask(next))
     setInspector(true)
@@ -764,9 +775,12 @@ export function useWorkbench(props: Props, initial: Initial) {
     focus,
     inspect,
     inspection,
+    officeExpanded,
+    setOfficeExpanded,
     transferJump: transferJump?.board === board.id ? transferJump : undefined,
     setTransferJump,
     showPost,
+    replayTransfer,
     memoryDrafts,
     setMemoryDrafts,
     tab,

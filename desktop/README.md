@@ -15,10 +15,18 @@ JAgent 的协作工作台由 Electron 承载，界面使用 React、TypeScript �
 1. 打开 JAgent，点「通过 GitHub 网页登录」。Windows 便携包内置 GitHub CLI。先核对权限，再点「获取网页授权码」和「复制并打开 GitHub」，在 `github.com/login/device` 粘贴验证码并授权。已有登录记录可点「使用 GitHub CLI 登录」。
 
    GitHub CLI 会申请仓库读写、读取组织和管理 Gist 的权限，并更新当前 CLI 登录。JAgent 仅核对公开账号名和编号。若不希望复制验证码，选「只打开验证页」。
-2. 核对账号，选择 DeepSeek、OpenAI、Anthropic 或兼容服务。核对请求地址，填写自己的 API Key。输入模型 ID 或点「读取模型列表」选择模型。
+2. 核对账号。想先试一遍协作，可在「连接你的模型」标题右侧点「体验办公室」，无需填写密钥。关闭演练后，选择 DeepSeek、OpenAI、Anthropic 或兼容服务。核对请求地址，填写自己的 API Key。输入模型 ID 或点「读取模型列表」选择模型。
 3. 点「验证并进入工作台」。Java 会发送一次简短的模型测试，可能产生少量费用。验证失败时，请检查密钥、模型权限、地址和可用额度。兼容服务不提供模型目录时，请直接填写模型 ID。
 4. 每次启动都需登录。勾选自动核对后，登录时通过模型列表确认已保存的模型，无需再次发送测试消息。关闭自动核对后，可手动点「核对列表并进入工作台」。失效时请更新密钥。无法读取原配置时可重置本账号模型设置，保留会话与任务。
 5. 打开「偏好设置 → 退出登录」，本次连接会结束，未发送的草稿会清空。GitHub CLI 保持登录。切换 CLI 账号可在终端用 `gh auth switch --hostname github.com`。不同账号在本机使用独立目录。0.7.0 的账号设置可继续使用。更早的未绑定账号数据保留在原处，需重新填写密钥。
+
+## 体验办公室
+
+登录后的模型配置页和个人工作区的新会话都能打开「体验办公室」。选择库存核对员，核对 20 件库存中有 2 件冻结。再点「查看补货建议 → 采购回执 PO-208」，查看原定第 3 天到仓的 24 件货物。
+
+点「模拟到货延期」。24 件货物延至第 18 天，超出 14 天的需求窗口。可用库存仍有 18 件，补货建议从 70 件变成 94 件。点「恢复原交期」可再试一次。演练只使用本地示例，不调用模型、不创建员工，也不会提交采购。
+
+实际派工后，在会话的协作卡里点「办公室」查看员工交付。打开有分工的协作看板时，点「协作 → 办公室」，从「交接回放」检查发件任务、收件任务与交付版本。看板上的操作会作用于当前工作区，请核对内容后再验收。
 
 ## 先和主 Agent 说话
 
@@ -111,4 +119,16 @@ npm.cmd start
 
 要验证企业系统接入，在 desktop 目录执行 `npm run example:expense`。它运行源码树中的独立 Java 费用复核服务，在临时目录中完成登录和模型验证后，用「偏好设置 → 返回启动配置」打开其 finance 角色和业务面板。示例使用本地数据，关闭后重置。
 
-开发验证使用 npm test、npm run build、npm run test:e2e。另有可选的 npm run test:local、npm run test:live 与 npm run test:deepseek，最后一项会使用启动环境的 DeepSeek 密钥进行真实调用。端到端用例会启动临时数据目录中的真实 Electron 窗口和 Java 服务。Windows x64 使用 npm run package:win 生成含 Java 运行时的便携包并验证解压结果。
+## 从源码验证办公室
+
+完成上面的 Java 构建和桌面依赖安装后，在 `desktop` 目录运行以下命令。需要图形桌面环境。测试自动操作使用临时数据的 Electron 窗口，窗口可能不可见，结果以终端输出为准。
+
+```powershell
+npm.cmd test
+npm.cmd run build
+npm.cmd run test:office
+```
+
+只检查首次演练时，构建后执行 `node tests/office-preview.mjs`。要留图，在同一终端先设置 `$env:JAGENT_TEST_SCREENSHOTS = '1'`，再运行测试。首次演练截图在 `desktop/test-results/access`，协作看板截图在 `desktop/test-results`。修改界面后重新构建，修改 Java 后先重新打包服务。
+
+桌面完整回归使用 `npm run test:e2e`，包含办公室专项。另有可选的 `npm run test:local`、`npm run test:live` 与 `npm run test:deepseek`，最后一项会使用启动环境的 DeepSeek 密钥进行真实调用。Windows x64 使用 `npm run package:win` 生成含 Java 运行时的便携包并验证解压结果。

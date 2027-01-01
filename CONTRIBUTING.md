@@ -34,6 +34,12 @@ npm run test:e2e
 
 测试会创建临时工作区，分别连接离线服务、本机模拟模型和独立 Java 业务示例。设置环境变量 `JAGENT_TEST_SCREENSHOTS=1` 可在 `desktop/test-results` 查看主要界面。不要把测试工作区或密钥提交到仓库。界面以 V2 设计规范 为基准，发布前复核[验收记录](docs/verification.md)。
 
+### 只验证办公室
+
+完成 Maven 打包、桌面依赖安装和 `npm run build` 后，在 `desktop` 目录执行 `npm run test:office`。它覆盖首次演练、工位与交接回放、任务记忆、断线恢复、交接输入和上游交付截取。涉及登录或模型配置时，再执行 `node tests/access.mjs`。两者均使用临时数据，无需真实模型密钥。查看[演练与截图说明](desktop/README.md#从源码验证办公室)。
+
+在 IntelliJ IDEA 中打开当前工作树根目录的 `pom.xml`，从 Maven 工具窗口运行 `verify`。知识库中的两项 Git 历史测试需要完整历史和项目的合并记录。若这两项被跳过，先检查 `git rev-parse --is-shallow-repository` 和 Surefire 报告中的跳过原因。
+
 ## Vue 3 回归
 
 根目录完成 Maven 打包后，在 `sdk/vue` 目录使用 Node.js 24 运行以下命令。无头浏览器使用本机 Chrome 或 Chromium，必要时设置 `CHROME_PATH`。默认验收不需要模型密钥。

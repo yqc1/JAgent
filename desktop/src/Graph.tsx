@@ -1,8 +1,10 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Task } from '../shared/contracts'
 import { useDesk } from './controller'
-import { colors, current, dispatchNote, related, taskBy, unfinishedDeps } from './model'
+import { activeLink, assignmentPosts, colors, current, dispatchNote, taskBy, unfinishedDeps } from './model'
 import { Button, cx, Empty, Face, Hit, IB, Icon, Options, Pill, State, states } from './ui'
+import { Office } from './office/Office'
+import { boardStatus } from './office/state'
 
 type Point = [number, number]
 type Lens = 'flow' | 'deps' | 'traffic'
@@ -258,10 +260,18 @@ export function Graph() {
     setModal,
     go,
     setFilter,
+    setFeedTab,
+    transferJump,
+    setTransferJump,
     review,
+    approvals,
   } = useDesk()
   const [lens, setLens] = useState<Lens>('flow')
-  const [listing, setListing] = useState(false)
+  const [mode, setMode] = useState<'map' | 'office' | 'list'>(transferJump ? 'office' : 'map')
+  function chooseView(next: typeof mode) {
+    if (next !== 'office') setTransferJump(undefined)
+    setMode(next)
+  }
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState<Point>([0, 0])
   const [positions, setPositions] = useState<Record<string, Point>>({})
@@ -270,7 +280,13 @@ export function Graph() {
   const tasks = board.tasks,
     n = tasks.length
   const done = tasks.filter((t) => t.status === 'done').length
-  const list = listing || n > 6
+  const view = mode === 'map' && n > 6 ? 'list' : mode
+  const status = boardStatus(
+    tasks,
+    !!review?.staleTasks?.length,
+    board.messages.some((m) => m.to === 'me' && m.kind === 'question' && current(board, m)),
+    approvals.some((a) => tasks.some((t) => t.run === a.run.id)),
+  )
   const tone = (t: Task) => colors[library.roles.find((r) => r.id === t.spec.agent)?.avatar ?? ''] ?? 'purple'
   const coords = (id: string): Point =>
     id === 'atlas'
@@ -287,7 +303,7 @@ export function Graph() {
           ))
   const traffic = new Map<string, Edge>()
   for (const m of board.messages)
-    if (m.to !== 'all')
+    if (activeLink(board, m))
       traffic.set([m.from.id, m.to].sort().join('-'), {
         from: m.from.id,
         to: m.to,
@@ -351,6 +367,7 @@ export function Graph() {
   }
   function showHistory(peer: string) {
     setFilter(peer)
+    setFeedTab('messages')
     go('messages')
   }
   if (!n)
@@ -366,14 +383,18 @@ export function Graph() {
     )
   return (
     <section
-      className={cx('graphArea', (n > 4 || lens !== 'flow') && 'many', list ? 'listing' : 'mapping')}
+      className={cx(
+        'graphArea',
+        view === 'map' && (n > 4 || lens !== 'flow') && 'many',
+        view === 'list' ? 'listing' : view === 'office' ? 'station-view' : 'mapping',
+      )}
       aria-label="协作任务"
     >
       <div className="split map-head">
         <div className="r progress-head gap10">
-          <span className={cx(done === n ? 'green' : 'purple', 'r gap6')}>
+          <span className={cx(done === n ? 'green' : status === '协作中' ? 'purple' : 'amber', 'r gap6')}>
             <i className="dot" />
-            <b>{done === n ? '协作完成' : '协作中'}</b>
+            <b>{status}</b>
           </span>
           {n <= 8 && (
             <span className="ticks">
@@ -389,8 +410,8 @@ export function Graph() {
             {done} / {n} 完成
           </span>
         </div>
-        <div className="r gap10">
-          {!list && (
+        <div className="r gap10 map-controls">
+          {view === 'map' && (
             <Options
               label="连线含义"
               className="segments compact"
@@ -406,17 +427,47 @@ export function Graph() {
               }}
             />
           )}
-          {n <= 6 && (
-            <IB
-              icon={list ? 'hub' : 'list'}
-              label={list ? '显示协作图' : '以列表查看任务'}
-              className="toggle-list"
-              onClick={() => setListing(!list)}
-            />
-          )}
+          <div className="segments compact team-views" role="group" aria-label="协作视图">
+            {n <= 6 && (
+              <Hit
+                icon="hub"
+                aria-label="显示协作图"
+                title="显示协作图"
+                aria-pressed={view === 'map'}
+                className={cx(view === 'map' && 'is-on')}
+                onClick={() => chooseView('map')}
+              >
+                <span>协作图</span>
+              </Hit>
+            )}
+            <Hit
+              icon="cube"
+              aria-label="办公室"
+              title="办公室"
+              aria-pressed={view === 'office'}
+              className={cx(view === 'office' && 'is-on')}
+              onClick={() => chooseView('office')}
+            >
+              办公室
+            </Hit>
+            <Hit
+              icon="list"
+              aria-label="以列表查看任务"
+              title="以列表查看任务"
+              aria-pressed={view === 'list'}
+              className={cx(view === 'list' && 'is-on')}
+              onClick={() => chooseView('list')}
+            >
+              <span>列表</span>
+            </Hit>
+          </div>
         </div>
       </div>
-      {list ? (
+      {view === 'office' ? (
+        <Office>
+          <NextAction />
+        </Office>
+      ) : view === 'list' ? (
         <Ledger tasks={tasks} />
       ) : (
         <>
@@ -486,7 +537,7 @@ export function Graph() {
                 const remaining = unfinishedDeps(board, t).length
                 const note =
                   lens === 'traffic'
-                    ? related(board, t.id).length + ' 条消息'
+                    ? assignmentPosts(board, t.id).length + ' 条消息'
                     : lens === 'deps'
                       ? remaining
                         ? remaining + ' 项未完成'
@@ -538,8 +589,8 @@ export function Graph() {
               {lens === 'traffic' ? (
                 <>
                   <Icon name="msg" size={14} />
-                  最近私信方向
-                  <Button icon="out" className="textbtn" onClick={() => go('messages')}>
+                  当前指派的私信方向
+                  <Button icon="out" className="textbtn" onClick={() => showHistory('all')}>
                     全部消息
                   </Button>
                 </>
