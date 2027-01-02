@@ -130,7 +130,8 @@ public final class Team implements Worker {
     }
 
     private static String withHistory(String task, List<Message> history) {
-        var dialogue = history.stream().filter(m -> m.role() == Message.Role.USER
+        var dialogue = history.stream().filter(m -> m.localReferences().isEmpty())
+                .filter(m -> m.role() == Message.Role.USER
                 || (m.role() == Message.Role.ASSISTANT && m.calls().isEmpty())).map(Message::forHistory).toList();
         var recent = HistoryPolicy.recent(24_000).select(dialogue);
         if (recent.isEmpty()) return task;

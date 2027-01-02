@@ -144,7 +144,7 @@ public final class LocalApi implements AutoCloseable {
             if (body.has("autoTeam") && !body.get("autoTeam").isBoolean())
                 throw new IllegalArgumentException("Use boolean autoTeam");
             var access = DesktopAccess.ASK;
-            if (body.has("desktopAccess") || body.has("webEmployees") || body.has("knowledge")) {
+            if (body.has("desktopAccess") || body.has("webEmployees") || body.has("knowledge") || body.has("vision")) {
                 if (!desktopAuthorized(x))
                     throw new IllegalArgumentException("Desktop authorization required");
                 if (body.has("desktopAccess")) access = DesktopAccess.parse(required(body, "desktopAccess"));
@@ -152,7 +152,12 @@ public final class LocalApi implements AutoCloseable {
             if (body.has("knowledge") && (!worker.equals("assistant") || reference != null || body.has("employees")
                     || body.has("webEmployees") || body.path("autoTeam").asBoolean()))
                 throw new IllegalArgumentException("Use one scoped knowledge turn");
-            var handle = body.has("knowledge")
+            if (body.has("vision") && (!worker.equals("assistant") || body.has("record") || body.has("knowledge")
+                    || body.has("employees") || body.has("webEmployees") || body.path("autoTeam").asBoolean()))
+                throw new IllegalArgumentException("Use one scoped vision turn");
+            var handle = body.has("vision")
+                    ? backend.submitVision(required(body, "task"), session, model, body.get("vision"))
+                    : body.has("knowledge")
                     ? backend.submitKnowledge(required(body,"task"),session,model,access,body.get("knowledge"))
                     : backend.submit(worker, required(body, "task"), session, model, reference,
                     body.path("autoTeam").booleanValue(), employees(body), access,

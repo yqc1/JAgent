@@ -16,6 +16,8 @@ import type { Approval, RunEvent, RunInfo, RunView, Session } from '../shared/co
 import { api, useDesk } from './controller'
 import { Answer, FormattedAnswer } from './Answer'
 import { MessageCitations, SaveMessage } from './knowledge/ChatKnowledge'
+import { LocalDetection, VisionHistory, VisionPicker, VisionQuote } from './vision/ChatVision'
+import { visionBusy } from '../shared/vision'
 import { Button, Hit, IB, Icon, Modal, Notice, Pill, Select, time, errorText } from './ui'
 import { riskNames } from './model'
 import { activityFor, type Activity } from './panels/activity'
@@ -630,8 +632,10 @@ export function Chat() {
     toast,
   } = useDesk()
   const local = runtime.localTasks
-  const { knowledge } = useDesk()
+  const { knowledge, vision } = useDesk()
   const attached = knowledge.attachment
+  const quoted = vision.chat.quote
+  const hasMedia = !!(vision.chat.video || vision.chat.playback || visionBusy(vision.chatJob))
   const choiceKey = 'chat-model:' + runtime.namespace + ':' + chatKey
   const welcome = runtime.personal && !local && !session
   const note = chatDrafts.get(chatKey)
@@ -676,6 +680,7 @@ export function Chat() {
   const webStaff = roster.entries.filter((e) => e.automatic)
   const tooManyWeb = webStaff.length > 100
   const collaborate = !!(
+    !quoted &&
     !attached &&
     runtime.workspace &&
     directory &&
@@ -750,6 +755,18 @@ export function Chat() {
     if (!draft.trim() || submitting || !worker) return
     if (active) return toast('上一轮还未结束，已保留当前草稿。')
     if (!access.ready) return toast('正在核对当前会话权限，草稿已保留。')
+    if (vision.chat.video || visionBusy(vision.chatJob))
+      return toast('请先完成本地检测，或移除视频后再发送。原视频不会发送给对话模型。')
+    if (
+      quoted &&
+      (attached ||
+        redirect.kind !== 'model' ||
+        eligible.length ||
+        !selectedModel ||
+        !runtime.personal ||
+        worker !== 'assistant')
+    )
+      return toast('本轮检测结果仅供主 Agent 使用。请先移除其他引用或员工点名。', true)
     if (attached && (attached.scope.model !== selectedModel || !runtime.personal || worker !== 'assistant'))
       return toast('会话或模型已改变，请重新选择引用范围。', true)
     if (attached && (redirect.kind === 'web' || eligible.length))
@@ -767,10 +784,12 @@ export function Chat() {
     show(undefined)
     markSent(chatKey, note)
     try {
+      const citation = quoted && selectedModel ? await vision.authorize(selectedModel) : undefined
       const result = await api.call('start', {
         task: draft,
         worker,
         session: sessionId,
+        ...(citation ? { vision: citation } : {}),
         ...(attached ? { knowledge: { ...attached.scope, namespace: runtime.namespace } } : {}),
         ...(access.enabled ? { displayedAccess: access.level } : {}),
         ...(collaborate
@@ -783,9 +802,10 @@ export function Chat() {
                   : {}),
             }
           : {}),
-        ...(role && role.models.length > 1 && selectedModel ? { model: selectedModel } : {}),
+        ...((citation || (role && role.models.length > 1)) && selectedModel ? { model: selectedModel } : {}),
       })
       if (attached) knowledge.clear()
+      if (citation) vision.patchChat({ quote: undefined, playback: undefined })
       allowModel(undefined)
       setRecover(false)
       editDraft(chatKey, { ...note, text: '' }, note)
@@ -860,7 +880,7 @@ export function Chat() {
   const [override, setOverride] = useState(
     () => attached?.scope.model || note?.model || (runtime.personal && localStorage.getItem(choiceKey)) || '',
   )
-  const home = welcome && !messages.length && !tracked && !submitted
+  const home = welcome && !hasMedia && !messages.length && !tracked && !submitted
   const preferred = override || (latest?.worker === worker && latest.model) || ''
   const selectedModel = role?.models.includes(preferred) ? preferred : role?.models[0]
   const fullSource = selectedModel
@@ -911,7 +931,7 @@ export function Chat() {
                 )}
               </div>
             </div>
-            {!home && !messages.length && !tracked && (
+            {!home && !hasMedia && !messages.length && !tracked && (
               <div className="chat-intro">
                 <AgentArt size={76} />
                 <h1>{local ? '一起处理本地文件' : '开始一段新会话'}</h1>
@@ -957,6 +977,9 @@ export function Chat() {
                 </div>
               ) : (
                 <div className="kb-answer" key={index}>
+                  {runtime.personal && (
+                    <VisionHistory references={m.localReferences} locked={!!active || submitting} />
+                  )}
                   <MessageCitations values={m.localReferences}>
                     {(cite) => (
                       <Answer
@@ -973,6 +996,7 @@ export function Chat() {
                 </div>
               ),
             )}
+            {runtime.personal && <LocalDetection locked={!!active || submitting} />}
             {!!submitted && <pre className="user-bubble wrap">{submitted}</pre>}
             {tracked && (
               <div className="chat-step" data-live={!!active}>
@@ -1017,6 +1041,7 @@ export function Chat() {
               </div>
             )}
             <div className="prompt-box">
+              {quoted && <VisionQuote model={source} locked={submitting} />}
               {attached && (
                 <div className="kb-attached">
                   <Icon name="book" />
@@ -1033,15 +1058,19 @@ export function Chat() {
                 maxLength={128000}
                 rows={2}
                 placeholder={
-                  local
-                    ? '描述需要处理的文件或任务…'
-                    : runtime.personal
-                      ? autoTeam
-                        ? roster.people.length + roster.entries.length
-                          ? '告诉我你的目标，或用 @员工名称 开头点名…'
-                          : '告诉主 Agent 你想完成什么…'
-                        : '给主 Agent 发消息…'
-                      : '输入目标或继续当前任务…'
+                  quoted
+                    ? '根据附上的检测摘要提问…'
+                    : vision.chat.playback
+                      ? '点击「引用检测结果」让主 Agent 解读，也可继续普通聊天…'
+                      : local
+                        ? '描述需要处理的文件或任务…'
+                        : runtime.personal
+                          ? autoTeam
+                            ? roster.people.length + roster.entries.length
+                              ? '告诉我你的目标，或用 @员工名称 开头点名…'
+                              : '告诉主 Agent 你想完成什么…'
+                            : '给主 Agent 发消息…'
+                          : '输入目标或继续当前任务…'
                 }
                 onChange={(e) => {
                   setDraft(e.target.value)
@@ -1069,9 +1098,10 @@ export function Chat() {
                       icon="book"
                       label="引用知识库"
                       title="为本轮选择知识库资料"
-                      disabled={!!active || submitting}
+                      disabled={!!active || submitting || !!quoted}
                       onClick={() => knowledge.open({ pick: true, model: selectedModel })}
                     />
+                    <VisionPicker disabled={!!active || submitting || !!attached} />
                   </>
                 ) : (
                   <Select
@@ -1103,8 +1133,8 @@ export function Chat() {
                         icon="flow"
                         size={15}
                         aria-label="自动协作"
-                        aria-pressed={!attached && autoTeam && !solo}
-                        disabled={!!attached || !!active || submitting}
+                        aria-pressed={!attached && !quoted && autoTeam && !solo}
+                        disabled={!!attached || !!quoted || !!active || submitting}
                         title={
                           autoTeam && !solo
                             ? '主 Agent 根据本轮目标、上下文和已启用员工的职责决定是否分工。点击关闭'
@@ -1115,13 +1145,15 @@ export function Chat() {
                           else resumeCollaboration()
                         }}
                       >
-                        {attached
-                          ? attached.scope.grant
-                            ? '授权员工'
-                            : '仅主 Agent'
-                          : autoTeam && !solo
-                            ? '自动协作'
-                            : '独立处理'}
+                        {quoted
+                          ? '仅主 Agent'
+                          : attached
+                            ? attached.scope.grant
+                              ? '授权员工'
+                              : '仅主 Agent'
+                            : autoTeam && !solo
+                              ? '自动协作'
+                              : '独立处理'}
                       </Hit>
                     )}
                     <span className="grow" />
@@ -1135,7 +1167,7 @@ export function Chat() {
                           badge: id === role.models[0] ? '默认' : undefined,
                         })}
                         value={selectedModel ?? ''}
-                        disabled={!!attached || !!active || submitting}
+                        disabled={!!attached || !!quoted || !!active || submitting}
                         items={role.models.map((id) => [id, modelName(id)])}
                         change={(next) => {
                           setOverride(next)

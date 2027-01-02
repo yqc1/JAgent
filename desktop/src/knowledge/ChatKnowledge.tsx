@@ -81,7 +81,7 @@ export function MessageCitations({
       report(e)
     }
   }
-  if (!key) return children()
+  if (!refs.length && !summary) return children()
   if (!refs.length)
     return (
       <>

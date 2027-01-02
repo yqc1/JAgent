@@ -29,6 +29,9 @@ import type { ModelBook, ModelEntry, FileKind } from '../shared/models'
 import type { Appearance, ConnectionKind, Methods, Topic } from '../shared/contracts'
 import { connect, type RuntimeConnection } from './runtime'
 import { request, route, stream } from './transport'
+import { VisionHost } from './vision'
+import { nativeVisionDialogs } from './vision-dialogs'
+import type { VisionCommands } from '../shared/vision'
 
 const origin = 'jagent://studio/'
 protocol.registerSchemesAsPrivileged([
@@ -112,6 +115,15 @@ let quitting = false
 const headless = verify || (!app.isPackaged && process.env.JAGENT_TEST === '1')
 
 const webpages = new WebWindows(headless)
+let vision: VisionHost | undefined
+let draining: Promise<void> = Promise.resolve()
+
+function stopVision() {
+  if (!vision) return
+  const pending = vision.close()
+  draining = Promise.allSettled([draining, pending]).then(() => {})
+  vision = undefined
+}
 
 function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
   return (
@@ -124,6 +136,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
 }
 
 function unsubscribeAll() {
+  stopVision()
   service?.grants?.reset()
   webpages.reset()
   for (const controller of subscriptions.values()) controller.abort()
@@ -396,6 +409,52 @@ function installModels() {
 }
 
 function installApi() {
+  ipcMain.handle(
+    'vision:invoke',
+    async (
+      event,
+      namespace: string,
+      operation: keyof VisionCommands,
+      input: VisionCommands[keyof VisionCommands][0],
+    ) => {
+      if (!trusted(event) || !main || switching || quitting) throw Error('视觉工作台不可用')
+      const owner = workspace()
+      const target = service
+      if (
+        !target?.info.personal ||
+        !target.authority ||
+        !target.grants ||
+        namespace !== target.info.namespace
+      )
+        throw Error('视觉工作台仅限当前个人工作区')
+      const validWindow = () => {
+        if (
+          !main ||
+          main.isDestroyed() ||
+          target !== service ||
+          owner !== active ||
+          !owner.ready ||
+          switching ||
+          quitting
+        )
+          throw Error('工作区已经变化，请重新选择')
+        return main
+      }
+      await draining
+      validWindow()
+      if (!trusted(event)) throw Error('会话已失效')
+      vision ??= new VisionHost({
+        home: owner.home ?? app.getPath('userData'),
+        namespace,
+        script: join(__dirname, 'vision', 'worker.py'),
+        dialogs: nativeVisionDialogs(validWindow),
+      })
+      const result = await vision.invoke(operation, input)
+      validWindow()
+      if (!trusted(event)) throw Error('会话已失效')
+      return result
+    },
+  )
   webpages.install((event) => {
     if (!trusted(event) || !main || switching || quitting) throw Error('工作区不可用。')
     workspace()
@@ -482,6 +541,24 @@ function installApi() {
     const outgoing = route(method, payload)
     let authority: string | undefined
     const knowledge = method === 'start' && (payload as Methods['start'][0]).knowledge
+    const turn = method === 'start' ? (payload as Methods['start'][0]) : undefined
+    const citation = turn?.vision
+    if (
+      citation !== undefined &&
+      (!citation ||
+        !vision ||
+        !target.grants ||
+        !target.info.personal ||
+        citation.namespace !== target.info.namespace ||
+        turn?.worker !== 'assistant' ||
+        !turn.session ||
+        turn.autoTeam ||
+        turn.employees ||
+        turn.webEmployees ||
+        turn.record ||
+        turn.knowledge)
+    )
+      throw Error('视觉结果只能由当前会话的主 Agent 独立读取')
     if (
       knowledge &&
       (!target.grants ||
@@ -501,7 +578,7 @@ function installApi() {
           level !== 'read' && body.autoTeam && !body.employees
             ? webProfiles((payload as Methods['start'][0]).webEmployees ?? [])
             : []
-        if (level !== 'ask' || web.length || knowledge) {
+        if (level !== 'ask' || web.length || knowledge || citation) {
           if (!target.authority) throw Error('未授权的工作区。')
           authority = target.authority
           outgoing[1] = {
@@ -509,6 +586,9 @@ function installApi() {
             desktopAccess: level,
             ...(web.length ? { webEmployees: web } : {}),
             ...(knowledge ? { knowledge } : {}),
+            ...(citation
+              ? { vision: vision!.claim(citation.namespace, citation.ticket, body.session, body.model) }
+              : {}),
           }
         }
       }
@@ -593,6 +673,7 @@ function installApi() {
           if (kind === 'restart') return service.info
         } catch (error) {
           if (kind !== 'restart' || String(error).includes('结束正在进行')) throw error
+          unsubscribeAll()
           service.close()
           service = null
         }
@@ -760,10 +841,13 @@ else {
       app.exit(2)
     })
   app.on('window-all-closed', () => app.quit())
-  app.on('will-quit', () => {
+  app.on('will-quit', (event) => {
+    event.preventDefault()
+    if (quitting) return
     quitting = true
     active?.models.close()
     unsubscribeAll()
     service?.close()
+    void draining.then(() => app.exit(0))
   })
 }

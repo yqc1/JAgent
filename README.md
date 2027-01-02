@@ -51,6 +51,14 @@ In the source preview, open **知识库** and select a repository, branch and fo
 
 The [knowledge guide and reproducible checks](docs/knowledge.md) follow [PR #2](https://github.com/yqc1/JAgent/pull/2) from a Java method to a release note. They cover source updates, revocation, a dated business rule and a Vue 3 review panel. Build the preview from this checkout.
 
+## Inspect video in chat
+
+The source build supports local YOLO detection in personal workspaces. Bring a trusted Python environment and detection weights, or fine-tune on a labeled dataset in the Vision workbench. Click a matching timestamp to inspect boxes. Share a filtered summary with the main agent for one turn. [Setup, limits and validation](docs/vision.md)
+
+![Local YOLO detection in a live JAgent conversation](docs/images/vision-chat.png)
+
+Video excerpt from [Intel IoT DevKit](https://github.com/intel-iot-devkit/sample-videos/blob/master/car-detection.mp4), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed and transcoded with detection overlays.
+
 ## Integrate with a business system
 
 Use the same Java runtime behind a custom operation panel, an existing web app, or a standalone service.

@@ -64,6 +64,17 @@ public final class Backend implements AutoCloseable {
         return knowledge;
     }
 
+    RunHandle submitVision(String task, String session, String model, JsonNode snapshot) {
+        if (directory == null || !(library instanceof ConfiguredLibrary bindings) || session == null)
+            throw new IllegalArgumentException("A personal workspace and session are required");
+        Names.check(session);
+        String alias = model == null ? bindings.defaultModel("assistant") : Names.check(model);
+        if (!(bindings.bound("assistant", alias) instanceof Agent assistant))
+            throw new IllegalArgumentException("Expected a main agent");
+        var reader = VisionTurn.reader(assistant, snapshot, session, alias);
+        return start("assistant", reader, task, session, options.withPolicy(DesktopAccess.READ.policy(options.policy())), alias);
+    }
+
     RunHandle submitKnowledge(String task, String session, String model, DesktopAccess access, JsonNode scope)
             throws Exception {
         if (directory == null || !(library instanceof ConfiguredLibrary bindings) || session == null)

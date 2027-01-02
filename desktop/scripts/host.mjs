@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { copyFile, mkdir } from 'node:fs/promises'
 
 const githubId = process.env.JAGENT_BUILD_GITHUB_CLIENT_ID ?? ''
 if (githubId && !/^[a-zA-Z0-9]{16,32}$/.test(githubId))
@@ -21,3 +22,9 @@ await build({
   format: 'cjs',
   logLevel: 'info',
 })
+
+// Ship only the two reviewed worker sources. Never copy a local Python environment, models or user data.
+await mkdir('dist/host/vision', { recursive: true })
+for (const file of ['worker.py', 'dataset.py']) {
+  await copyFile('vision/' + file, 'dist/host/vision/' + file)
+}

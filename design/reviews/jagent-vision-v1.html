@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' blob:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>JAgent · 视觉工作台与会话 / 设计评审</title>
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#fff,#171920);--nav:light-dark(#f5f6fa,#12141b);--fg:light-dark(#171d2e,#f2f3fc);--dim:light-dark(#606981,#a2abc2);--faint:light-dark(#f7f8fc,#20232e);--line:light-dark(#e5e8f1,#303445);--violet:light-dark(#6347de,#b6a8ff);--tint:light-dark(#eeeaff,#332b52);--green:light-dark(#087d6b,#62dfcb);--glow:0 6px 26px #22164d0b,0 2px 5px #18214b05;--purple:#7051ec;--soft:light-dark(#f4f2ff,#25233a);font:14px/1.55 "Inter","Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;background:var(--paper);color:var(--fg)}
+*{box-sizing:border-box}body,p,h1,h2,h3{margin:0}button,input,textarea{font:inherit;color:inherit}button{border:0;background:none;border-radius:9px;display:inline-flex;gap:7px;align-items:center;justify-content:center;padding:7px 11px;cursor:pointer;transition:background .16s,transform .16s}button:hover{background:var(--faint)}button:active{transform:scale(.98)}button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--violet);outline-offset:2px}button.active,button.chip{background:var(--tint);color:var(--violet)}button.primary{background:linear-gradient(135deg,#8064f8,#5c40d6);color:white;font-weight:600;box-shadow:0 3px 9px #664df127}button.primary:hover{filter:brightness(1.08)}button.line{border:1px solid var(--line);background:var(--paper)}button.line:hover{border-color:var(--violet)}button:disabled{cursor:default;opacity:.58}a{color:var(--violet)}[hidden]{display:none!important}svg{flex:none;vertical-align:middle}.i{width:17px;height:17px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.muted,small{color:var(--dim)}.num,output,time{font-variant-numeric:tabular-nums}.sm,small{font-size:12px}.sb{display:grid;grid-template-columns:222px minmax(0,1fr);min-height:100vh}aside{background:var(--nav);padding:23px 14px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}aside .logo{font-size:19px;font-weight:650;letter-spacing:-.5px;gap:10px;padding:0 10px 20px}aside .logo svg{width:22px;color:var(--violet)}aside .logo .i{margin-left:auto;color:var(--dim);width:17px}aside button,aside .nav{justify-content:flex-start;font-size:14px;gap:12px;display:flex;align-items:center;padding:9px 12px}aside .nav{color:var(--dim)}aside .label{padding:25px 11px 4px;font-size:12px;color:var(--dim)}aside .last{margin-top:auto;border-top:1px solid var(--line);padding:15px 5px 0}.avatar{border-radius:50%;background:linear-gradient(135deg,#efe8ff,#c4bbfc);color:#473673;width:28px;height:28px;display:grid;place-items:center}main{min-width:0}header{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:12px 26px;font-size:13px}header b{font-weight:600}header .row{gap:9px}.seg{display:flex;padding:3px;border:1px solid var(--line);background:var(--faint);border-radius:12px;gap:3px}.seg button{padding:5px 13px;white-space:nowrap;color:var(--dim);font-size:13px}.seg button[aria-pressed=true]{background:var(--paper);color:var(--fg);box-shadow:0 1px 4px #1a153513;font-weight:600}
+#thread,#studio{width:min(890px,calc(100% - 64px));margin:auto;padding:22px 0 12px}#studio{width:min(1030px,calc(100% - 64px))}.bubble{margin-left:auto;background:var(--soft);padding:12px 17px;border-radius:19px 19px 4px 19px;max-width:88%;width:fit-content;font-size:15px}.file{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:12px;margin-bottom:3px}.agent{margin:14px 0 7px;font-size:15px;gap:9px}.orb{filter:drop-shadow(0 3px 4px #503bd42b)}.agent small{display:flex;gap:5px;align-items:center}.agent small .i{color:var(--green);width:14px}.answer{font-size:15px;line-height:1.85;margin-bottom:15px}.answer button{font-weight:600;font-size:14px;padding:0 7px;vertical-align:1px;font-variant-numeric:tabular-nums}.panel{border:1px solid var(--line);background:var(--paper);box-shadow:var(--glow);border-radius:19px;min-width:0}.vision{padding:0 16px;position:relative;border-color:color-mix(in srgb,var(--violet) 14%,var(--line));background:linear-gradient(105deg,var(--soft),transparent 56%) top/100% 56px no-repeat,var(--paper)}.vhead{min-height:54px;gap:7px}.vhead strong{font-size:14px;letter-spacing:.1px}.vhead .mark,.vision-label{color:var(--violet)}.dot{height:7px;width:7px;border-radius:50%;background:#15b999;box-shadow:0 0 0 3px #17c39516;display:inline-block}.vhead button,.vfoot button{font-size:13px;padding:6px 9px}.media{display:grid;grid-template-columns:minmax(0,1fr) 238px;gap:18px}.screen{position:relative;overflow:hidden;border-radius:12px;isolation:isolate;background:#20222d;aspect-ratio:16/9}.screen video{display:block;width:100%;height:100%;object-fit:contain}.rect{position:absolute;pointer-events:none;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 8%,transparent);box-shadow:0 0 0 1px #12293030,inset 0 0 12px #93f8fc15}.rect span{position:absolute;left:-2px;top:0;transform:translateY(-100%);white-space:nowrap;font-size:11px;font-weight:650;background:var(--c);color:#101d32;padding:2px 6px;border-radius:4px 4px 4px 0}.rect.high span{top:auto;bottom:0;transform:translateY(100%);border-radius:0 4px 4px 4px}.screen .clock{position:absolute;top:10px;right:10px;padding:4px 8px;font-size:11px;color:white;background:#1214279c;backdrop-filter:blur(5px);border-radius:6px}.controls{display:flex;align-items:center;gap:9px;padding:9px 0 4px;font-size:12px}.controls button{padding:4px}.controls .i{width:16px}.controls .track{flex:1;position:relative;display:flex;align-items:center}.track #hits{height:5px;border-radius:8px;position:absolute;left:4px;right:4px;top:-3px;pointer-events:none}.track i{position:absolute;top:0;width:4px;height:4px;border-radius:50%;background:#9573fb}input[type=range]{accent-color:var(--purple);height:18px;width:100%;margin:0;cursor:pointer}.metrics{min-width:0;padding:3px 0 4px;display:flex;flex-direction:column;gap:12px}.metrics .row{gap:6px}.rank{display:flex;align-items:center;gap:8px;font-size:13px}.rank .ind{width:8px;height:8px;border-radius:2px;background:var(--c);box-shadow:inset 0 0 0 1px #10162315}.rank .bar{flex:1;background:var(--line);height:5px;overflow:hidden;border-radius:9px}.rank .bar i{display:block;background:var(--c);height:100%;border-radius:9px}.rank output{width:42px;text-align:end}.timelist{display:flex;flex-wrap:wrap;gap:6px}.timelist button{border-radius:7px;background:var(--faint);padding:5px 8px;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}.timelist button.active{background:var(--tint);color:var(--violet)}.metrics hr{width:100%;border:0;border-top:1px solid var(--line);margin:1px 0}.metrics label{font-size:13px}.metrics output{font-weight:600}.metrics>small{margin-top:auto}.vfoot{border-top:1px solid var(--line);padding:9px 0;gap:5px}.vfoot .row{gap:4px}.composer{margin:20px 0 9px;padding:13px 14px 11px;border-radius:20px;border:1px solid color-mix(in srgb,var(--violet) 18%,var(--line));box-shadow:0 5px 24px #3824800e,0 2px 7px #21095208}.composer textarea{background:none;width:100%;border:0;resize:vertical;min-height:42px;padding:2px 5px;font-size:15px}.composer textarea:focus{outline:0}.composer:focus-within{border-color:var(--violet)}.composer .row{gap:6px}.composer button{font-size:13px;padding:7px 9px}.composer .send{width:33px;height:33px;border-radius:50%}.composer small{padding:0 6px}.compl{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dim);margin-bottom:8px}.compl button{padding:3px}.composer .model{font-weight:550}.note{text-align:center;font-size:12px;color:var(--dim)}.note button{font-size:12px;padding:3px 6px;color:var(--violet)}
+#studio h1{font-size:25px;letter-spacing:-.5px;margin:2px 0}#studio h2{font-size:17px;margin-bottom:9px}#studio>nav{display:flex;gap:17px;margin:24px 0 20px;overflow:auto;border-bottom:1px solid var(--line)}#studio nav button{white-space:nowrap;border-bottom:2px solid transparent;border-radius:0;padding:9px 5px;color:var(--dim)}#studio nav button[aria-pressed=true]{color:var(--violet);border-bottom-color:var(--violet);font-weight:600}.box{padding:22px}.two{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}.box p,dialog p{color:var(--dim);line-height:1.7;margin:7px 0 15px}.drop{background:var(--soft);border:1px dashed color-mix(in srgb,var(--violet) 42%,var(--line));border-radius:14px;padding:33px 14px;display:grid;justify-items:center;gap:10px;text-align:center;margin-top:20px}.drop>.i{width:28px;height:28px;color:var(--violet)}.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;margin:16px 0}label{display:grid;gap:6px}input[type=number],input[type=text]{min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--faint);font-variant-numeric:tabular-nums}details{border-top:1px solid var(--line);margin-top:18px;padding:14px 0}summary{cursor:pointer;color:var(--dim)}.wrow{width:100%;text-align:left;padding:13px 10px;justify-content:space-between;border-radius:10px;margin-bottom:6px}.wrow span{display:grid}.stack{display:grid;gap:15px}.textBtn{color:var(--violet)}.toast{position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:25px;max-width:90%;border:1px solid var(--line);padding:11px 17px;background:var(--fg);color:var(--paper);border-radius:12px;box-shadow:var(--glow)}dialog{max-width:min(435px,94vw);width:100%;border:1px solid var(--line);padding:20px;border-radius:19px;color:var(--fg);background:var(--paper);box-shadow:0 15px 80px #17163832;overflow-wrap:anywhere}dialog::backdrop{background:#16163232;backdrop-filter:blur(4px)}dialog h2{font-size:17px}dialog .actions{display:flex;gap:10px;justify-content:end;margin-top:17px}dialog .lines{background:var(--faint);padding:13px 15px;border-radius:12px;white-space:pre-wrap}dialog video{width:100%;max-height:270px;background:#191922;border-radius:10px}.tick{display:inline-grid;place-items:center;width:18px;height:18px}#marks button{font-size:12px}#studio .vision{margin:16px 0}.wide{width:100%}.wbaction{gap:8px}.softinfo{color:var(--dim);font-size:13px;background:var(--faint);padding:13px;border-radius:12px}
+@media(max-width:1120px){.sb{grid-template-columns:183px minmax(0,1fr)}#thread,#studio{width:calc(100% - 40px)}.media{grid-template-columns:minmax(0,1fr) 205px;gap:14px}.metrics{gap:9px}.metrics>small{margin:0}.vhead .md{display:none}.aside .nav{padding-inline:7px}}
+@media(max-width:960px){aside{display:none}.sb{display:block}header{padding:10px 17px}}
+@media(max-width:730px){.media,.two{grid-template-columns:1fr}.media{gap:5px}.metrics{padding:4px 0 10px}.metrics hr{display:none}.metrics>small{display:none}.wc{display:none}#thread,#studio{width:calc(100% - 24px);padding:14px 0}header{padding:8px 12px}header .crumb{display:none}.box{padding:14px}.vhead{padding:8px 0}.vhead .muted{display:none}.vision{padding:0 11px}.bubble{max-width:95%}.vfoot .detail{display:none}.composer{padding:10px}.composer .row{gap:3px}.composer small{display:none}#studio>nav{gap:9px}.seg button{padding:5px 8px}.composer button{padding:7px}.controls{gap:5px}}
+@media(max-width:440px){.vhead button{padding:5px}.seg button{font-size:12px}.xhide{display:none}.answer{font-size:14px}.vfoot button{padding:5px 6px}.agent small{font-size:11px}.composer .send{width:31px;height:31px}.rect span{font-size:10px;padding:1px 4px}#studio>nav{display:grid;grid-template-columns:1fr 1fr}.wbaction button{font-size:13px}.bubble{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+      <defs>
+        <radialGradient id="ja3-deep" cx=".42" cy=".32" r=".69" fx=".31" fy=".25">
+          <stop stop-color="#f9fdff" />
+          <stop offset=".17" stop-color="#c8dcff" />
+          <stop offset=".37" stop-color="#979dfc" />
+          <stop offset=".65" stop-color="#6947ed" />
+          <stop offset=".85" stop-color="#3830c7" />
+          <stop offset="1" stop-color="#aa83fb" />
+        </radialGradient>
+        <linearGradient id="ja3-ribbon" x1=".03" y1=".15" x2=".94" y2=".87">
+          <stop stop-color="#b6faff" />
+          <stop offset=".16" stop-color="#617dfa" />
+          <stop offset=".33" stop-color="#c2ebff" />
+          <stop offset=".43" stop-color="#fff" />
+          <stop offset=".59" stop-color="#a3a4ff" />
+          <stop offset=".79" stop-color="#6e43fb" />
+          <stop offset=".92" stop-color="#c9aafa" />
+          <stop offset="1" stop-color="#fafcff" />
+        </linearGradient>
+        <linearGradient id="ja3-satin" x1=".24" y1="0" x2=".57" y2="1">
+          <stop stop-color="#f7ffff" />
+          <stop offset=".26" stop-color="#9fdaff" />
+          <stop offset=".5" stop-color="#969dff" />
+          <stop offset=".66" stop-color="#5542d3" />
+          <stop offset=".82" stop-color="#b49dfe" />
+          <stop offset="1" stop-color="#e8f6ff" />
+        </linearGradient>
+        <linearGradient id="ja3-water" x1=".15" y1="0" x2=".7" y2="1">
+          <stop stop-color="#ffffff" stop-opacity=".9" />
+          <stop offset=".37" stop-color="#fff" stop-opacity="0" />
+          <stop offset=".87" stop-color="#fff" stop-opacity=".23" />
+          <stop offset="1" stop-color="#fff" stop-opacity=".95" />
+        </linearGradient>
+        <radialGradient id="ja3-aurora" cx=".5" cy=".33" r=".67">
+          <stop stop-color="#fff" stop-opacity=".2" />
+          <stop offset=".65" stop-color="#fff" stop-opacity="0" />
+          <stop offset=".9" stop-color="#f4feff" stop-opacity=".66" />
+          <stop offset="1" stop-color="#a1fbff" />
+        </radialGradient>
+        <symbol id="ja3-core" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" fill="url(#ja3-deep)" />
+          <path
+            d="M8 62C7 31 41 38 54 19C58 13 60 10 61 6C74 11 84 18 90 30C87 61 61 66 42 65C23 64 14 68 13 76Z"
+            fill="url(#ja3-ribbon)"
+            opacity=".78"
+          />
+          <path
+            d="M4 48C7.5 12 48 8 64 43C78 74 90 64 96 52C96 80 72 97 52 96C43 88 41 60 33 50C25 38 13 37 4 50Z"
+            fill="url(#ja3-satin)"
+            opacity=".95"
+          />
+          <path
+            d="M18 83C28 80 43 70 46 55C52 22 75 11 88 25C94 32 97 44 96 54C90 39 72 34 65 51C56 74 53 91 35 93Z"
+            fill="url(#ja3-ribbon)"
+          />
+          <path
+            d="M10 69Q29 96 45 49T89 26M8 40C31 9 53 37 60 55S84 78 94 58"
+            fill="none"
+            stroke="#fcfeff"
+            stroke-width="1.5"
+            opacity=".88"
+          />
+        </symbol>
+        <symbol id="ja3-core-glass" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="45" fill="url(#ja3-aurora)" stroke="url(#ja3-water)" stroke-width="2.4" />
+          <path
+            d="M18 24Q34 5 59 11"
+            fill="none"
+            stroke="#fff"
+            stroke-linecap="round"
+            stroke-width="3.4"
+            opacity=".85"
+          />
+          <ellipse
+            cx="21"
+            cy="29"
+            rx="4.4"
+            ry="9"
+            transform="rotate(37 21 29)"
+            fill="#f9ffff"
+            opacity=".68"
+          />
+        </symbol>
+        <radialGradient id="ja3-glass" cx=".48" cy=".43" r=".6">
+          <stop stop-color="#f1fcff" />
+          <stop offset=".39" stop-color="#c4e7ff" />
+          <stop offset=".67" stop-color="#79b8fb" />
+          <stop offset=".8" stop-color="#a9d5f7" />
+          <stop offset=".88" stop-color="#2b91ef" />
+          <stop offset="1" stop-color="#5e51d7" />
+        </radialGradient>
+        <linearGradient id="ja3-edge" x1=".15" y1=".1" x2=".75" y2="1">
+          <stop stop-color="#f6ffff" />
+          <stop offset=".2" stop-color="#62edf8" />
+          <stop offset=".36" stop-color="#8d9dff" />
+          <stop offset=".58" stop-color="#fff" />
+          <stop offset=".83" stop-color="#307fff" />
+          <stop offset="1" stop-color="#5e50e9" />
+        </linearGradient>
+        <linearGradient id="ja3-eye" x1=".42" y1="0" x2=".59" y2="1">
+          <stop stop-color="#22337f" />
+          <stop offset=".25" stop-color="#0a1b53" />
+          <stop offset=".7" stop-color="#0b2976" />
+          <stop offset=".9" stop-color="#1a59c7" />
+          <stop offset="1" stop-color="#80deff" />
+        </linearGradient>
+        <radialGradient id="ja3-shine">
+          <stop stop-color="#fff" stop-opacity=".94" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0" />
+        </radialGradient>
+        </defs></svg>
+<div class="sb">
+<aside>
+<div class="row logo"><svg viewBox="0 0 24 25" fill="currentColor"><path d="M4 2h17c2 0 2.4 1.7 1.9 3l-2 4.5H5Q.5 9 4 2M12 12h8l-3.5 8Q15 23 11 23H4Q0 23 1.5 19l1.4-3.2h6Q11 16 12 12"/></svg>JAgent <i data-i="side"></i></div>
+<div class="nav"><i data-i="new"></i>新会话</div><div class="nav"><i data-i="search"></i>搜索</div><div class="nav"><i data-i="inbox"></i>待我处理</div><div class="nav"><i data-i="users"></i>我的员工</div><div class="nav"><i data-i="book"></i>知识库</div><button data-view="studio"><i data-i="focus"></i>视觉工作台</button><div class="nav"><i data-i="blocks"></i>Agent 与技能</div><div class="nav"><i data-i="cube"></i>模型与服务</div>
+<div class="label">工作空间</div><div class="nav"><i data-i="folder"></i>停车场巡检</div><button data-view="chat" class="active"><i data-i="msg"></i>双车同框检查</button>
+<div class="row last"><span class="avatar">我</span>个人工作区</div>
+</aside>
+<main>
+<header><div class="row crumb"><i data-i="folder"></i><span class="muted">停车场巡检</span><i data-i="right"></i><b id="crumb">双车同框检查</b></div><div class="seg"><button data-view="chat" aria-pressed="true"><i data-i="msg"></i>会话</button><button data-view="studio" aria-pressed="false"><i data-i="focus"></i>视觉工作台</button></div><button id="about" class="sm muted"><i data-i="info"></i>设计稿</button></header>
+<div id="thread">
+<div class="bubble"><div class="file"><i data-i="attach"></i>停车场.webm · 00:06</div>帮我找出视频里同时出现两辆车的时刻。</div>
+<div class="agent row"><svg class="orb" width="33" height="33" viewBox="0 0 100 100"><use href="#ja3-core"/><use href="#ja3-core-glass"/></svg><strong>主 Agent</strong><small><i data-i="done"></i>已调用 YOLO11s · 本机</small></div>
+<p class="answer">在 <button class="chip" data-frame="42">00:03.36</button> 和 <button class="chip" data-frame="43">00:03.44</button> 都检出了两辆车。<span class="wc">未检出不代表画面中没有车，</span>建议对照 <button class="chip" data-frame="33">00:02.64</button> 附近的原画。</p>
+<div id="cardSlot">
+<section id="card" class="panel vision" aria-label="检测结果">
+<div class="vhead row spread"><div class="row"><span class="mark"><i data-i="focus"></i></span><strong id="resultWeight">YOLO11s</strong><span class="muted sm md">·</span><small class="md" id="viewMode">原结果</small><span class="dot"></span><small>本机推理</small></div>
+<div class="row"><button id="switch" class="textBtn"><i data-i="swap"></i>对比权重</button><button id="openWB" class="muted" aria-label="在工作台打开"><i data-i="expand"></i></button></div></div>
+<div class="media">
+<div>
+<div class="screen"><video id="vid" muted playsinline preload="auto" src="vision-parking.webm" aria-label="停车场视频"></video><div id="overlay"></div><div class="clock"><time id="tag">00:03.36</time> · <span id="frameNo">43</span>/75</div></div>
+<div class="controls"><button id="play" aria-label="播放"><i data-i="play"></i></button><time id="clock">00:03.36</time><div class="track"><div id="hits"></div><input type="range" id="seek" min="0" max="74" value="42" aria-label="按帧定位"></div><time class="muted">00:06</time><button id="hide" aria-label="对照原画" aria-pressed="false"><i data-i="eye"></i></button></div>
+</div>
+<div class="metrics"><div class="row spread"><b>当前帧</b><small id="count"></small></div><div id="rank" class="stack"></div><hr>
+<label><span class="row spread">置信度阈值<output id="confidence">0.50</output></span><input id="conf" type="range" min="10" max="95" value="50"></label>
+<div class="row spread"><b>双车同框</b><small id="nHits"></small></div><div id="times" class="timelist"></div>
+<small>仅统计单帧检出数，未跨帧去重。</small>
+</div></div>
+<div class="vfoot row spread"><small class="detail">75 帧 · 12.5 fps · car</small><div class="row"><button id="review"><i data-i="flag"></i>标记复核</button><button class="chip" id="quote"><i data-i="reply"></i>引用结果</button></div></div>
+</section>
+</div>
+<div class="composer"><div id="citation" hidden class="compl"><span id="citationText"></span><button id="removeQuote" aria-label="移除引用"><i data-i="close"></i></button></div>
+<textarea rows="1" id="draft" placeholder="追问视频里的细节，或上传另一段视频…" aria-label="消息"></textarea>
+<div class="row spread"><div class="row"><button aria-label="添加本机视频" id="upload"><i data-i="add"></i></button><small class="xhide">请求批准</small><button id="binding" class="chip model"><i data-i="focus"></i><span id="bindingName">YOLO11s</span><i data-i="down"></i></button></div>
+<div class="row"><small>DeepSeek · 对话</small><button class="send primary" id="send" aria-label="预览发送内容"><i data-i="send"></i></button></div></div></div>
+<p class="note">原视频留在本机。<button id="disclosure">查看共享范围</button></p>
+</div>
+<div id="studio" hidden>
+<div class="row spread"><div><h1>视觉工作台</h1><p class="muted">停车场巡检 · 目标检测</p></div><button id="connect" class="primary"><i data-i="link"></i>接入当前会话</button></div>
+<nav><button data-tab="dataset"><i data-i="folder"></i>数据集</button><button data-tab="train"><i data-i="tune"></i>训练与权重</button><button data-tab="verify"><i data-i="play"></i>视频验证</button><button data-tab="publish"><i data-i="link"></i>接入 JAgent</button></nav>
+<div id="dataset" class="two" hidden><div class="panel box"><h2>导入检测数据集</h2><p>带上 data.yaml、图片和标注。原始文件保留在本机。</p><div class="drop"><i data-i="upload"></i><strong id="datasetName">选择 YOLO 数据集</strong><small>包含 train 和 val 划分</small><div class="row"><button id="folder" class="primary">选择目录</button><button id="zip" class="line">选择 ZIP</button></div></div>
+<p id="dsInfo" class="sm muted">正式版将校验类别、坐标、重复图片和越界路径。</p><button class="line" data-tab="train">配置训练<i data-i="right"></i></button></div><div class="panel box"><h2>待复核帧</h2><p>从会话或视频验证中标记。人工复核后，再决定是否补充标注。</p><div id="marks" class="stack"></div></div></div>
+<div id="train" class="two" hidden><form id="training" class="panel box"><h2>微调模型</h2><div class="row spread"><span>数据集</span><button class="textBtn" data-tab="dataset" type="button" id="trainingDataset">选择数据集</button></div><div class="row spread"><span>基础权重</span><button class="chip" id="pickTrain" type="button">YOLO11s</button></div>
+<div class="params"><label>训练轮数<input name="epochs" type="number" value="30" min="1" max="1000" required></label><label>输入尺寸<input name="imgsz" type="number" value="640" min="128" max="1536" step="32" required></label><label>批量大小<input name="batch" type="number" value="4" min="1" max="128" required></label><label>训练设备<input value="CPU" type="text" readonly></label></div>
+<details><summary>高级参数</summary><div class="params"><label>初始学习率<input name="lr" type="number" value="0.001" max="1" min="0.000001" step="any" required></label><label>冻结前 N 层<input name="freeze" type="number" value="0" max="22" min="0" required></label></div></details>
+<button type="submit" class="primary wide">核对训练计划<i data-i="right"></i></button></form>
+<section class="panel box"><div class="row spread"><h2>本机权重</h2><button class="line" id="weightFile"><i data-i="fileUp"></i>导入 .pt</button></div>
+<p>点击选择基础权重。每次训练生成独立版本。</p><div id="models"></div>
+<div class="softinfo">训练完成后，这里会显示验证指标、最佳权重 best.pt 和最近权重 last.pt。</div><button style="margin-top:18px" data-tab="verify" class="chip">用选中的权重验证视频<i data-i="right"></i></button></section></div>
+<div id="verify"><div class="row spread"><div><h2>停车场.webm</h2><small>768 × 432 · 00:06</small></div><div class="row wbaction"><button id="chooseVerify" class="line"><i data-i="swap"></i>切换权重</button><button id="openFile" class="chip"><i data-i="upload"></i>上传视频</button></div></div><div id="validationSlot"></div><div class="row spread"><button data-tab="dataset" class="line">查看待复核帧<i data-i="right"></i></button><button class="primary" id="bringResult"><i data-i="reply"></i>带回此结果并接入会话</button></div></div>
+<div id="publish" hidden class="two"><div class="panel box"><h2>接入主 Agent</h2><p>仅在「双车同框检查」会话中使用。</p><div class="row spread"><b>用于后续视频</b><button id="publishModel" class="chip">YOLO11s</button></div><p id="attachedName"></p><p>要引用新的检测结果，请在视频验证中选择「带回此结果并接入会话」。</p><button id="publishButton" class="primary">仅接入模型，保留历史结果</button></div><div class="panel box"><h2>共享范围</h2><p>本地视觉模型接收原视频。点击引用并发送后，对话模型才会收到筛选后的检测摘要。</p><p>不自动分派给员工。移除接入后，已经发送的历史消息保留。</p><button id="detach" class="line">移除当前接入</button></div></div>
+</div>
+</main>
+</div>
+<dialog id="dialog"><div class="row spread"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-i="close"></i></button></div><div id="dialogBody"></div></dialog>
+<div class="toast" hidden id="notice" role="status"></div>
+<input id="videoFile" type="file" accept="video/*" hidden><input id="pt" type="file" accept=".pt" hidden><input id="zipFile" type="file" accept=".zip" hidden><input id="directory" type="file" webkitdirectory hidden>
+<script>
+const by=id=>document.getElementById(id), icons={"side":"M4 4H20Q22 4 22 6V18Q22 20 20 20H4Q2 20 2 18V6Q2 4 4 4ZM9 4V20","right":"M9.5 6L15.5 12L9.5 18","down":"M5.8 9L12 15.2L18.2 9","send":"M12 20V4M5 11L12 4L19 11","add":"M5 12H19M12 5V19","close":"M6 6L18 18M6 18L18 6","check":"M5 12.5L9.5 17L19 7","done":"M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM7.5 12.4L10.6 15.4L16.7 8.9","new":"M11.5 4H6.2Q3 4 3 7.2V17.8Q3 21 6.2 21H16.8Q20 21 20 17.8V12.5M9.1 15L10 11.4L18.4 3Q19.7 1.7 21.1 3.1Q22.5 4.5 21 6L12.6 14.3ZM17 4.5L19.7 7.2","search":"M17.5 10.5A7.5 7.5 0 1 1 2.5 10.5A7.5 7.5 0 1 1 17.5 10.5ZM16 16L21 21","blocks":"M4 4H9V9H4ZM15.8 1.8L19.8 5.8L15.8 9.8L11.8 5.8ZM4 14H9V19H4ZM14 14H19V19H14Z","inbox":"M2 13L5.5 5Q6 4 7 4H17Q18 4 18.5 5L22 13V18Q22 20 20 20H4Q2 20 2 18ZM2 13H7L9.2 16H14.8L17 13H22","folder":"M4.5 5H9L11.5 7.5H19.5Q22 7.5 22 10V17Q22 20 19 20H5Q2 20 2 17V7.5Q2 5 4.5 5Z","book":"M3 5C6 3.4 9 3.4 12 5C15 3.4 18 3.4 21 5V19C18 17.4 15 17.4 12 19C9 17.4 6 17.4 3 19ZM12 5V19","users":"M12.7 7.7A3.7 3.7 0 1 1 5.3 7.7A3.7 3.7 0 0 1 12.7 7.7ZM2 20V18Q2 14 6 14H12Q16 14 16 18V20M16 4.2A3.8 3.8 0 0 1 16 11.2M18 14.3Q22 15 22 19.6","expand":"M14 4H20V10M20 4L13 11M10 20H4V14M4 20L11 13","swap":"M4 8H20L15 3M20 16H4L9 21","flag":"M5 21V4Q9 2 13 4T21 4V15Q17 17 13 15T5 15","clock":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 7V12L15 14","msg":"M5 4H19Q21 4 21 6V15Q21 17 19 17H9L4 21V17Q3 17 3 15V6Q3 4 5 4Z","tune":"M3 7H7M11 7H21M3 17H13M17 17H21M11 7A2 2 0 1 1 7 7A2 2 0 1 1 11 7ZM17 17A2 2 0 1 1 13 17A2 2 0 1 1 17 17Z","attach":"M7 13.5L14.7 5.8A3 3 0 1 1 19 10.1L9.6 19.5A5.1 5.1 0 1 1 2.4 12.3L13.5 1.5M6.2 15.2L15.7 5.7","focus":"M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15M14.5 12A2.5 2.5 0 1 1 9.5 12A2.5 2.5 0 1 1 14.5 12Z","pause":"M9 5V19M15 5V19","play":"M7 4L20 12L7 20Z","tag":"M4 3H13L22 12L13 21L4 12ZM8 7.6H8.2","file":"M6 2H14L20 8V22H4V4Q4 2 6 2M14 2V8H20","upload":"M12 16V3M7 8L12 3L17 8M4 15V19Q4 21 6 21H18Q20 21 20 19V15","reply":"M10 5L3 12L10 19V15Q18 14 21 20Q21 9 10 9Z","link":"M8.5 10L5 13.5A4 4 0 0 0 10.5 19L14 15.5M10 8.5L13.5 5A4 4 0 0 1 19 10.5L15.5 14M8 16L16 8","cube":"M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22","eye":"M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z","fileUp":"M4 5H10L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18V7Q2 5 4 5ZM12 10V17M9 13L12 10L15 13","info":"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 11V16M12 7.5V7.8"}, results={"s":[[],[],[],[],[[159,0,263,43,0.3986]],[[152,0,265,57,0.388]],[],[],[],[],[[141,0,271,116,0.4827]],[[138,0,269,127,0.5068],[328,354,494,432,0.1435]],[[137,0,270,137,0.3045]],[[133,1,267,153,0.3267],[320,320,503,430,0.2193]],[],[],[],[[122,0,266,208,0.4711]],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[[65,238,239,429,0.1528]],[[63,252,238,430,0.1677]],[[64,266,238,430,0.3094]],[[64,288,236,431,0.6061]],[[64,302,236,431,0.7574],[304,0,447,191,0.5429]],[[304,0,445,174,0.8906],[62,325,234,431,0.6863]],[[64,341,234,431,0.7526]],[[64,356,233,431,0.6667]],[[66,380,227,431,0.2607]],[[68,397,224,431,0.1775]],[],[],[[306,1,430,96,0.2825]],[[305,1,428,83,0.6421]],[[304,0,425,75,0.6077]],[[305,1,421,62,0.7342]],[[305,1,419,53,0.6778]],[[303,1,416,45,0.5501]],[[302,0,410,32,0.1083]],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],"n":[[],[],[],[],[[158,1,266,43,0.5618]],[[154,2,265,56,0.1167]],[],[],[],[],[],[],[],[[133,1,268,155,0.2385]],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[[63,266,238,430,0.2219]],[[306,1,449,200,0.3308],[65,288,236,430,0.2485]],[[65,303,236,430,0.6284]],[[64,324,235,431,0.4205]],[[64,340,234,430,0.2704]],[[65,356,232,432,0.3913]],[],[],[[307,1,434,116,0.1172]],[],[],[[308,3,427,84,0.2167]],[[305,2,425,75,0.342]],[[306,2,421,62,0.4086]],[],[[303,1,416,45,0.1902]],[[303,1,409,31,0.2387]],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]};
+const icon=n=>'<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[n]+'"/></svg>';
+document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i));
+let model='s', bound='s', candidate='s', slot='verify', view='chat', frame=42, raw=false, noteTimer, temp, quote='',dataName='';
+const vid=by('vid'), dialog=by('dialog'), marks=[];
+function notify(text){clearTimeout(noteTimer);by('notice').textContent=text;by('notice').hidden=false;noteTimer=setTimeout(()=>by('notice').hidden=true,3400)}
+function display(title,body){vid.pause();by('dialogTitle').textContent=title;by('dialogBody').innerHTML=body;if(!dialog.open)dialog.showModal()}
+function promptText(title,lines){display(title,'<p class="lines"></p>');by('dialogBody').firstChild.textContent=lines.join(String.fromCharCode(10))}
+by('close').onclick=()=>dialog.close();
+dialog.addEventListener('close',()=>{by('dialogBody').replaceChildren();if(temp)URL.revokeObjectURL(temp);temp=null});
+function label(x){return x?'YOLO11'+x:'视觉模型'}
+function clock(i){return '00:0'+(i*.08).toFixed(2)}
+const value=()=>Number(by('conf').value)/100,filtered=i=>results[model][i].filter(b=>b[4]>=value());
+const hits=()=>results[model].map((_,i)=>i).filter(i=>filtered(i).length>=2);
+const col=['#62eee1','#bdabff'];
+function redraw(){
+ const boxes=filtered(frame);
+ by('clock').textContent=by('tag').textContent=clock(frame);by('frameNo').textContent=frame+1;
+ by('seek').value=frame;by('confidence').textContent=value().toFixed(2);
+ by('resultWeight').textContent=label(model);by('viewMode').textContent=view==='studio'?'视频验证':(model==='s'&&value()===.5?'原结果':'当前查看 · 原回复基于 s / 0.50');
+ by('switch').innerHTML=icon('swap')+(model==='s'?'对比 YOLO11n':'返回 YOLO11s');
+ by('overlay').innerHTML=raw?'':boxes.map(([l,t,r,b,p],i)=>'<div class="rect '+(t<45?'high':'')+'" style="--c:'+col[i]+';left:'+l/7.68+'%;top:'+t/4.32+'%;width:'+(r-l)/7.68+'%;height:'+(b-t)/4.32+'%"><span>汽车 '+(p*100).toFixed(1)+'%</span></div>').join('');
+ by('count').textContent=boxes.length+' 辆车';
+ by('rank').innerHTML=boxes.length?boxes.map((b,i)=>'<div class="rank" style="--c:'+col[i]+'"><span class="ind"></span>汽车 '+(i+1)+'<span class="bar"><i style="width:'+b[4]*100+'%"></i></span><output>'+(b[4]*100).toFixed(1)+'%</output></div>').join(''):'<small>本帧未检出，建议查看原画。</small>';
+ let h=hits();by('nHits').textContent=h.length+' 帧';
+ by('times').innerHTML=h.map(i=>'<button data-frame="'+i+'" class="'+(frame===i?'active':'')+'">'+clock(i)+'</button>').join('')||'<small>当前阈值下未检出</small>';
+ by('hits').innerHTML=h.map(i=>'<i style="left:'+i/74*100+'%"></i>').join('');
+ by('review').innerHTML=icon('flag')+(marks.some(m=>m.frame===frame&&m.model===model)?'已标记':'标记复核');
+}
+function jump(i){vid.pause();frame=i;vid.currentTime=i*.08+.002;redraw()}
+vid.onloadedmetadata=()=>jump(frame);if(vid.readyState>0)jump(frame);
+function tick(){if(vid.paused)return;const f=Math.min(74,Math.floor((vid.currentTime+.001)/.08));if(f!==frame){frame=f;redraw()}requestAnimationFrame(tick)}
+vid.onplay=()=>{by('play').innerHTML=icon('pause');by('play').setAttribute('aria-label','暂停');tick()};
+vid.onpause=()=>{by('play').innerHTML=icon('play');by('play').setAttribute('aria-label','播放')};
+vid.onended=()=>jump(0);
+by('play').onclick=()=>vid.paused?vid.play().catch(()=>notify('浏览器不支持此视频格式')):vid.pause();
+by('hide').onclick=()=>{raw=!raw;by('hide').classList.toggle('active',raw);by('hide').setAttribute('aria-pressed',String(raw));redraw()};
+by('seek').oninput=e=>jump(+e.target.value);by('conf').oninput=redraw;
+by('switch').onclick=()=>{vid.pause();model=model==='s'?'n':'s';if(view==='studio')candidate=model;redraw()};
+function refresh(){
+ by('models').innerHTML=['s','n'].map(k=>'<button data-pick="'+k+'" class="wrow '+(k===candidate?'active':'')+'"><span><b>'+label(k)+'</b><small>COCO · '+(k==='s'?'85a76fe8':'0ebbc80d')+'</small></span>'+(k===candidate?icon('check'):icon('right'))+'</button>').join('');
+ by('attachedName').textContent=bound?'当前接入 '+label(bound):'此会话未接入视觉模型';
+ by('bindingName').textContent=label(bound);
+ by('binding').classList.toggle('chip',!!bound);
+ by('publishModel').textContent=by('pickTrain').textContent=label(candidate);
+ by('marks').innerHTML=marks.map(m=>'<button class="line" data-mark="'+m.frame+'" data-model="'+m.model+'">'+icon('flag')+clock(m.frame)+' · '+label(m.model)+' · '+m.type+icon('right')+'</button>').join('')||'<small>还没有标记的画面</small>';
+}
+function navigate(next,tab=slot,bring=false){
+ vid.pause();view=next;slot=tab;let studio=view==='studio';
+ by('studio').hidden=!studio;by('thread').hidden=studio;
+ by('crumb').textContent=studio?'视觉工作台':'双车同框检查';
+ document.querySelectorAll('[data-view]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.view===view));if(b.closest('aside'))b.classList.toggle('active',b.dataset.view===view)});
+ document.querySelectorAll('nav button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.tab===tab));by(b.dataset.tab).hidden=b.dataset.tab!==tab});
+ if(studio&&slot==='verify')model=candidate;
+ if(!studio&&!bring){model='s';by('conf').value=50}
+ const dest=by(studio?'validationSlot':'cardSlot');
+ if(dest!==by('card').parentElement){dest.append(by('card'));jump(frame)}
+ by('openWB').hidden=studio;by('quote').hidden=studio;
+ refresh();redraw();window.scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.frame!==undefined){if(b.closest('.answer')){model='s';by('conf').value=50}jump(+d.frame)}
+ if(d.view){if(view==='chat')candidate=bound||model;navigate(d.view)}
+ if(d.tab)navigate('studio',d.tab);
+ if(d.mark){candidate=d.model;navigate('studio','verify');jump(+d.mark)}
+ if(d.pick){candidate=d.pick;refresh()}
+});
+by('openWB').onclick=()=>{candidate=model;navigate('studio','verify')};
+by('review').onclick=()=>{
+ display('标记 '+clock(frame),' <p>'+label(model)+' · 当前帧仅进入本地复核队列。</p><div class="row"><button class="line" id="miss">漏检</button><button class="line" id="extra">误检</button><button class="textBtn" id="queue">查看复核队列</button></div>');
+ for(const id of ['miss','extra'])by(id).onclick=()=>{const existing=marks.find(x=>x.frame===frame&&x.model===model);let type=by(id).textContent;if(existing)existing.type=type;else marks.push({frame,model,type});dialog.close();redraw();notify('已标记'+type+'，可在数据集页复核')};
+ by('queue').onclick=()=>{dialog.close();navigate('studio','dataset')};
+};
+function bind(){if(bound!==candidate){quote='';by('citation').hidden=true}bound=candidate;if(dialog.open)dialog.close();navigate('chat');notify('已为后续视频接入 '+label(bound)+'，历史检测结果保持原版本')}
+by('bringResult').onclick=()=>{bound=model;candidate=model;navigate('chat',slot,true);by('quote').click();notify('已带回 '+label(model)+' 的检测结果，仅在发送后共享摘要')};
+function detach(){bound=null;quote='';by('citation').hidden=true;dialog.close();refresh();notify('已移除当前接入')}
+by('connect').onclick=()=>navigate('studio','publish');by('publishButton').onclick=bind;by('detach').onclick=detach;
+function pick(mode){
+ const current=mode==='bind'?bound:candidate;
+ display(mode==='bind'?'本次会话的视觉模型':'选择检测权重','<p>版本只影响之后的操作。</p>'+['s','n'].map(k=>'<button class="wrow '+(k===current?'active':'')+'" data-select="'+k+'"><span><b>'+label(k)+'</b><small>目标检测 · '+(k==='s'?'85a76fe8':'0ebbc80d')+'</small></span>'+icon(k===current?'check':'right')+'</button>').join('')+'<div class="actions"><button id="toModels">管理权重</button>'+(mode==='bind'&&bound?'<button class="line" id="unlink">移除接入</button>':'')+'</div>');
+ document.querySelectorAll('[data-select]').forEach(b=>b.onclick=()=>{candidate=b.dataset.select;dialog.close();mode==='bind'?bind():navigate('studio',slot)});
+ by('toModels').onclick=()=>{dialog.close();navigate('studio','train')};if(by('unlink'))by('unlink').onclick=detach;
+}
+by('binding').onclick=()=>pick('bind');for(const id of ['chooseVerify','publishModel','pickTrain'])by(id).onclick=()=>pick('select');
+const snapshot=()=>label(model)+' · 阈值 '+value().toFixed(2)+' · 汽车同时检出至少 2 辆的采样点 '+(hits().map(clock).join('、')||'无');
+by('quote').onclick=()=>{quote=snapshot();by('citationText').textContent=quote;by('citation').hidden=false;by('draft').focus()};
+by('removeQuote').onclick=()=>{quote='';by('citation').hidden=true};
+by('disclosure').onclick=()=>promptText('共享范围',['仅在引用并发送后将检测摘要交给当前对话模型。',quote||'当前未引用检测结果。','视频、截图、目录和权重均不随消息发送。']);
+by('send').onclick=()=>promptText('发送预览 · 设计稿',[by('draft').value||'尚未输入消息',quote||'本轮不引用检测结果','离线设计稿不会向模型发送内容。']);
+by('upload').onclick=by('openFile').onclick=()=>by('videoFile').click();
+by('videoFile').onchange=e=>{let file=e.target.files[0];if(!file)return;display('本地视频预览','<p id="vname"></p><video controls muted playsinline></video><p>设计稿只预览附件。更换视频不会套用停车场录像的检测结果。</p>');by('vname').textContent=file.name;temp=URL.createObjectURL(file);dialog.querySelector('video').src=temp;e.target.value=''};
+by('weightFile').onclick=()=>by('pt').click();
+by('pt').onchange=e=>{const f=e.target.files[0];if(!f)return;promptText('权重来源确认',[f.name,'请仅使用可信的 PyTorch 检查点。设计稿未加载该文件。']);e.target.value=''};
+by('zip').onclick=()=>by('zipFile').click();by('folder').onclick=()=>by('directory').click();
+for(const t of ['directory','zipFile'])by(t).onchange=e=>{const f=e.target.files[0];if(!f)return;dataName=f.webkitRelativePath?.split('/')[0]||f.name;by('datasetName').textContent=by('trainingDataset').textContent=dataName.slice(0,36);by('dsInfo').textContent='已选择 '+e.target.files.length+' 个文件。设计稿未读取、校验或复制数据内容。';e.target.value=''};
+by('training').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);promptText('核对训练计划',[dataName||'需要先选择并校验数据集',label(candidate)+' · CPU',f.get('epochs')+' 轮 · 输入 '+f.get('imgsz')+' · 批量 '+f.get('batch'),'初始学习率 '+f.get('lr')+' · 冻结 '+f.get('freeze')+' 层','设计稿不启动训练，未生成新权重。'])};
+by('about').onclick=()=>display('JAgent · 设计评审','<p>当前内容为离线交互设计。框和置信度来自两组真实 YOLO11 权重，文字回复为界面文案。调节阈值、播放视频和对比模型都基于本地记录。</p><p>录像来自 <a href="https://github.com/intel-iot-devkit/sample-videos/blob/master/car-detection.mp4" rel="noreferrer" target="_blank">Intel IoT DevKit</a>，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> 使用。截取 14.4–20.4 秒，移除音轨，转为 WebM，叠加了检测框。</p>');
+navigate('chat');
+</script>
+</body>
+</html>

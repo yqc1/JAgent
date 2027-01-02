@@ -37,6 +37,8 @@
     "example:expense": "npm run build && node scripts/launch.mjs --expense",
     "package:win": "npm run build && node scripts/package-win.mjs",
     "test:workspace": "node tests/workspace-tools.mjs && node tests/upgrade-roster.mjs",
+    "test:vision:live": "node --experimental-strip-types tests/vision-live.mjs",
+    "test:vision:desktop": "node tests/vision-desktop.mjs",
     "test:workspace:deepseek": "node tests/workspace-live.mjs"
   },
   "dependencies": {

@@ -28,6 +28,7 @@ import './styles/access.css'
 import './styles/chat.css'
 import './web/web.css'
 import './knowledge/knowledge.css'
+import './vision/vision.css'
 
 type Mode = 'light' | 'dark' | 'system'
 function App() {

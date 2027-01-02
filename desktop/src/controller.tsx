@@ -1,5 +1,6 @@
 import type { PermissionLevel } from '../shared/permissions'
 import { useKnowledgeDesk } from './knowledge/desk'
+import { useVisionDesk } from './vision/desk'
 import { labelSession } from '../../sdk/shared/sessions'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
@@ -27,7 +28,16 @@ import type { Employee, EmployeeIdea } from '../shared/employees'
 import type { WebEmployee, WebMode } from '../shared/web-employee'
 
 export type Page =
-  'employees' | 'team' | 'messages' | 'chat' | 'panel' | 'inbox' | 'agents' | 'history' | 'knowledge'
+  | 'employees'
+  | 'team'
+  | 'messages'
+  | 'chat'
+  | 'panel'
+  | 'inbox'
+  | 'agents'
+  | 'history'
+  | 'knowledge'
+  | 'vision'
 export type Inspector = 'summary' | 'config' | 'messages'
 export type Overlay =
   | {
@@ -370,6 +380,7 @@ export function useWorkbench(props: Props, initial: Initial) {
   const label = (id: string) => roleLabel(library.roles, id)
   const addr = (id: string) => label(taskBy(board, id)?.spec.agent ?? id)
   const toast = useCallback((text: string, error = false) => setNotice({ text, error }), [])
+  const vision = useVisionDesk(runtime, session ?? chatKey, go, toast)
   const report = useCallback((reason: unknown) => toast(errorText(reason), true), [toast])
 
   useEffect(() => {
@@ -683,6 +694,7 @@ export function useWorkbench(props: Props, initial: Initial) {
     planners: catalog.planners ?? [],
     page,
     knowledge,
+    vision,
     go,
     panel,
     showPanel,

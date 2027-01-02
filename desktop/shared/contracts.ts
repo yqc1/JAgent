@@ -19,6 +19,7 @@ export interface Methods extends Omit<ApiMethods, 'act' | 'start'> {
     ApiMethods['start'][0] & {
       displayedAccess?: import('./permissions').PermissionLevel
       knowledge?: import('../../sdk/shared/knowledge').KnowledgeScope & { namespace: string }
+      vision?: { namespace: string; ticket: string }
       webEmployees?: import('./web-employee').WebProfile[]
     },
     ApiMethods['start'][1],
@@ -50,6 +51,7 @@ export type Invoke = <K extends keyof Methods>(
 ) => Promise<Methods[K][1]>
 export type Appearance = 'dark' | 'light'
 export interface Bridge {
+  vision: import('./vision').VisionInvoke
   web: import('./web-employee').WebCall
   access(): Promise<import('./access').AccessState>
   resume(manual?: { revision: number; autoStart: boolean }): Promise<Runtime | null>

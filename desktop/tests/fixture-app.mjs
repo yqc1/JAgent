@@ -1,5 +1,6 @@
 // The fixture host is bundled separately. The production main entry always requires a real GitHub login.
 import { build } from 'esbuild'
+import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { desktop } from '../scripts/paths.mjs'
 
@@ -74,4 +75,7 @@ await build({
     },
   ],
 })
+await mkdir(join(outdir, 'vision'), { recursive: true })
+for (const name of ['worker.py', 'dataset.py'])
+  await copyFile(join(desktop, 'vision', name), join(outdir, 'vision', name))
 export const fixtureApp = join(outdir, 'main.cjs')

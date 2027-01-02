@@ -13,6 +13,7 @@ import { Inspector } from './Inspector'
 
 type Data = Awaited<ReturnType<typeof load>>
 const Knowledge = lazy(async () => ({ default: (await import('./knowledge/Knowledge')).Knowledge }))
+const Vision = lazy(async () => ({ default: (await import('./vision/Workbench')).VisionWorkbench }))
 
 export function Studio(props: Props) {
   const [data, setData] = useState<Data>()
@@ -79,6 +80,7 @@ function Sidebar() {
     pending,
     approvals,
     knowledge,
+    vision,
     sessions,
     sessionTitle,
     chatKey,
@@ -160,6 +162,14 @@ function Sidebar() {
         )}
         {runtime.personal && nav('我的员工', 'users', () => go('employees'), page === 'employees')}
         {runtime.personal && nav('知识库', 'book', () => knowledge.open(), page === 'knowledge')}
+        {runtime.personal &&
+          nav(
+            '视觉工作台',
+            'focus',
+            () => vision.open(),
+            page === 'vision',
+            vision.busy ? <span className="badge purple">运行中</span> : null,
+          )}
         {nav('Agent 与技能', 'blocks', () => go('agents'), page === 'agents')}
         {nav('模型与服务', 'cube', () => {
           if (compact) close()
@@ -381,10 +391,12 @@ function Topbar() {
     chatKey,
     sent,
   } = useDesk()
-  const personalChat = runtime.personal && (page === 'chat' || page === 'employees' || page === 'knowledge')
+  const personalChat =
+    runtime.personal && (page === 'chat' || page === 'employees' || page === 'knowledge' || page === 'vision')
   const sections: Partial<Record<Page, string>> = {
     employees: '我的员工',
     knowledge: '知识库',
+    vision: '视觉工作台',
     messages: '通信中心',
     inbox: '待我处理',
     agents: 'Agent 与技能',
@@ -396,6 +408,7 @@ function Topbar() {
   }
   const options: [Page, string, string][] = []
   if (workers.length) options.push(['chat', '会话', 'msg'])
+  if (runtime.personal && page === 'vision') options.push(['vision', '视觉工作台', 'focus'])
   options.push(['team', '协作', 'hub'])
   if (panel) options.push(['panel', '业务面板', 'panel'])
   return (
@@ -501,6 +514,18 @@ function Body() {
       return <History />
     case 'employees':
       return <Employees />
+    case 'vision':
+      return (
+        <Suspense
+          fallback={
+            <div role="status" className="kb-loading">
+              正在打开本机视觉工作台…
+            </div>
+          }
+        >
+          <Vision />
+        </Suspense>
+      )
     case 'knowledge':
       return (
         <Suspense
